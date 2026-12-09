@@ -311,7 +311,7 @@ describe('setIssueStatus', () => {
 
     const viewer = await addMember(orgId, 'viewer');
     expect(await setIssueStatus({ orgId, userId: viewer, issueId: issue.id, status: 'ignored' })).toMatchObject({ ok: false, code: 'forbidden' });
-    const logs = await db().select().from(schema.auditLogs).where(and(eq(schema.auditLogs.orgId, orgId), eq(schema.auditLogs.targetId, issue.id)));
+    const logs = await db().select().from(schema.auditLogs).where(and(eq(schema.auditLogs.orgId, orgId), eq(schema.auditLogs.targetId, issue.id))).orderBy(schema.auditLogs.id);
     expect(logs.map((l) => l.action)).toEqual(['issue.ignored', 'issue.resolved', 'issue.open']);
     expect(logs[0].meta).toMatchObject({ previous: 'open', manual: true, reason: 'Intentional redirect' });
   });
