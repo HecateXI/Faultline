@@ -163,3 +163,21 @@ export type Artifact = typeof artifacts.$inferSelect;
 export type Lead = typeof leads.$inferSelect;
 export type PlanTier = (typeof planTier.enumValues)[number];
 export type MemberRole = (typeof memberRole.enumValues)[number];
+
+/* --- migrations 0010-0012 (scan service & worker). Staff/system tables: no access for faultline_app. --- */
+export const scanOptoutRequests = pgTable('scan_optout_requests', {
+  id: id(), hostname: text('hostname').notNull(), email: text('email').notNull(), reason: text('reason'),
+  status: text('status').$type<'pending' | 'confirmed' | 'rejected'>().notNull().default('pending'), ipHash: text('ip_hash'),
+  handledBy: uuid('handled_by'), handledAt: ts('handled_at'), createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const contactMessages = pgTable('contact_messages', {
+  id: id(), kind: text('kind').$type<'contact' | 'demo'>().notNull(), name: text('name').notNull(), email: text('email').notNull(),
+  company: text('company'), message: text('message').notNull(), ipHash: text('ip_hash'),
+  handledAt: ts('handled_at'), createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const workerHeartbeats = pgTable('worker_heartbeats', {
+  workerId: text('worker_id').primaryKey(), startedAt: ts('started_at').notNull().defaultNow(),
+  lastSeenAt: ts('last_seen_at').notNull().defaultNow(), activeJobs: integer('active_jobs').notNull().default(0),
+});
