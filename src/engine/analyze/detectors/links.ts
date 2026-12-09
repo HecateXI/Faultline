@@ -1,7 +1,7 @@
 import type { CheckResult, ControlPurpose, Detector, Evidence, FindingDraft, InteractiveRef, PageSnapshot, Viewport } from '../../types';
 import {
   WHO, capFindings, clean, clip, cmpStr, compact, controlShot, ctaCandidates, destIdentity, findControl, getCtx, hostOf, listUrls, mkCheck,
-  normUrl, pathOf, plural, q, reportedAsBrokenLink, shortUrl, uniq, viewsOf, worst, type Ctx, type DestResult,
+  every, normUrl, pathOf, plural, q, reportedAsBrokenLink, shortUrl, uniq, verb, viewsOf, worst, type Ctx, type DestResult,
 } from '../util';
 
 interface Source { pageUrl: string; text: string; selector: string; inNav: boolean }
@@ -170,7 +170,7 @@ export const linksDetector: Detector = {
       if (mine.length === 0) checks.push(mkCheck(key, 'not_applicable', `No ${where} were found on the pages we visited.`, details));
       else if (own.length > 0) checks.push(mkCheck(key, 'failed', `${plural(own.length, 'link target')} of ${judged} checked ${own.length === 1 ? 'is' : 'are'} broken${partial ? `; ${partial}` : ''}.`, details));
       else if (judged === 0) checks.push(mkCheck(key, 'untested', `None of the ${plural(mine.length, 'link target')} could be judged${partial ? `: ${partial}` : ''}.`, details));
-      else checks.push(mkCheck(key, 'passed', `All ${plural(ok, 'checked link target')} for ${where} responded normally${partial ? `; ${partial}` : ''}.`, details));
+      else checks.push(mkCheck(key, 'passed', `${every(ok, 'checked link target')} for ${where} responded normally${partial ? `; ${partial}` : ''}.`, details));
     }
 
     /* ---- dead controls */
@@ -190,23 +190,15 @@ export const linksDetector: Detector = {
             const nav = navSelectors.has(c.selector) || c.purpose === 'menu';
             if (!(c.purpose !== 'other' || c.isPrimaryCta || nav)) continue;
             if (ctas.has(`${p.url}|${c.selector}`)) { if (!seenSelectors.has(c.selector)) ctaSkipped++; seenSelectors.add(c.selector); continue; }
-            evaluated++;
-            if (!c.deadControlHint || seenSelectors.has(c.selector)) continue;
+            if (seenSelectors.has(c.selector)) continue; // same control in the other viewport
             seenSelectors.add(c.selector);
+            evaluated++;
+            if (!c.deadControlHint) continue;
             push(`${c.purpose}|${clean(c.text).toLowerCase()}`, { page: p, viewport: vp, control: c, selector: c.selector, text: clean(c.text), purpose: c.purpose, primary: c.isPrimaryCta, nav });
           }
         }
-        const controls = viewsOf(p).flatMap(([, v]) => v.interactive);
-        for (const l of p.links) {
-          if (!l.inNav || l.kind !== 'empty' || !clean(l.text)) continue;
-          evaluated++;
-          if (seenSelectors.has(l.selector)) continue;
-          // If the rendered control was inspected and has a handler, trust that.
-          if (controls.some((c) => c.selector === l.selector && !c.deadControlHint)) continue;
-          seenSelectors.add(l.selector);
-          const c = controls.find((x) => x.selector === l.selector);
-          push(`${c?.purpose ?? 'other'}|${clean(l.text).toLowerCase()}`, { page: p, viewport: null, control: null, selector: l.selector, text: clean(l.text), purpose: c?.purpose ?? 'other', primary: false, nav: true });
-        }
+        // Menu links that were not rendered as visible controls (collapsed sub-menus, hidden mobile menus) are
+        // not judged: we cannot tell whether a visitor could ever press them.
       }
       const own: FindingDraft[] = [];
       for (const [, hits] of Array.from(groups.entries()).sort((a, b) => cmpStr(a[0], b[0]))) {
@@ -252,7 +244,7 @@ export const linksDetector: Detector = {
       const details = { inspected: evaluated, suspectedDead: own.length, callToActionsCheckedUnderJourneys: ctaSkipped };
       if (evaluated === 0) checks.push(mkCheck('links.dead_controls', anyViews ? 'not_applicable' : 'untested', anyViews ? `No menu links or other important controls were found to inspect.${ctaNote}` : 'No rendered page view was captured, so controls could not be inspected.', details));
       else if (own.length) checks.push(mkCheck('links.dead_controls', 'suspected', `${plural(own.length, 'control')} of ${evaluated} inspected ${own.length === 1 ? 'has' : 'have'} no destination and no detectable action.${ctaNote}`, details));
-      else checks.push(mkCheck('links.dead_controls', 'passed', `All ${plural(evaluated, 'menu link and important control')} inspected have a destination or an action.${ctaNote}`, details));
+      else checks.push(mkCheck('links.dead_controls', 'passed', `${every(evaluated, 'menu link or important control', 'menu links and important controls')} inspected ${verb(evaluated, 'has', 'have')} a destination or an action.${ctaNote}`, details));
     }
 
     /* ---- missing anchors */
@@ -315,7 +307,7 @@ export const linksDetector: Detector = {
       findings.push(...out);
       if (evaluated === 0) checks.push(mkCheck('links.anchor_missing', unknown > 0 ? 'untested' : 'not_applicable', unknown > 0 ? 'In-page jump links were found but their targets could not be inspected.' : 'No in-page jump links were found.'));
       else if (own.length) checks.push(mkCheck('links.anchor_missing', 'failed', `${plural(own.length, 'jump link')} of ${evaluated} point to a section that does not exist.`, { evaluated, missing: own.length }));
-      else checks.push(mkCheck('links.anchor_missing', 'passed', `All ${plural(evaluated, 'jump link')} have a matching section.`, { evaluated }));
+      else checks.push(mkCheck('links.anchor_missing', 'passed', `${every(evaluated, 'jump link')} ${verb(evaluated, 'has', 'have')} a matching section.`, { evaluated }));
     }
 
     /* ---- malformed mailto / tel */
@@ -365,7 +357,7 @@ export const linksDetector: Detector = {
       findings.push(...own);
       if (evaluated === 0) checks.push(mkCheck('links.contact_links_valid', 'not_applicable', 'No tap-to-call or email links were found.'));
       else if (own.length) checks.push(mkCheck('links.contact_links_valid', 'failed', `${plural(own.length, 'call or email link')} ${own.length === 1 ? 'is' : 'are'} malformed (format check only; we never call or email).`, { evaluated, malformed: own.length }));
-      else checks.push(mkCheck('links.contact_links_valid', 'passed', `All ${plural(evaluated, 'call and email link')} are well-formed (format check only; we never call or email).`, { evaluated }));
+      else checks.push(mkCheck('links.contact_links_valid', 'passed', `${every(evaluated, 'call or email link', 'call and email links')} ${verb(evaluated, 'is', 'are')} well-formed (format check only; we never call or email).`, { evaluated }));
     }
 
     return { checks, findings };

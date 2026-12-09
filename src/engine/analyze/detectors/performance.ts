@@ -1,5 +1,5 @@
 import type { CheckResult, Detector, Evidence, FindingDraft, PageSnapshot, Viewport } from '../../types';
-import { WHO, cmpStr, compact, getCtx, listUrls, mkCheck, pageShot, plural, viewsOf } from '../util';
+import { WHO, cmpStr, compact, every, getCtx, listUrls, mkCheck, pageShot, plural, verb, viewsOf } from '../util';
 
 export const PERF_THRESHOLDS = {
   /** Largest Contentful Paint (or load time) above this is "slower than recommended". */
@@ -46,7 +46,8 @@ export const performanceDetector: Detector = {
       }
       const byMax = <X extends { max: number; p: PageSnapshot }>(a: X, b: X) => b.max - a.max || cmpStr(a.p.url, b.p.url);
       slow.sort(byMax); borderline.sort(byMax);
-      const metricEvidence = (list: Array<{ samples: Sample[] }>, threshold: number): Evidence[] => list.slice(0, 5).flatMap((x) => x.samples.map((s): Evidence => ({
+      // Slowest sample first; the other viewport of the same page is kept as context.
+      const metricEvidence = (list: Array<{ samples: Sample[] }>, threshold: number): Evidence[] => list.slice(0, 5).flatMap((x) => [...x.samples].sort((a, b) => b.value - a.value).map((s): Evidence => ({
         kind: 'metric', label: `${s.metric === 'lcp' ? 'Time until main content is visible (LCP)' : 'Time until the page finished loading'}, ${VP_LABEL[s.viewport]}`,
         value: Math.round(s.value), unit: 'ms', threshold, pageUrl: s.p.url,
       })));
@@ -86,7 +87,7 @@ export const performanceDetector: Detector = {
       if (perPage.length === 0) checks.push(mkCheck('performance.page_load', 'untested', 'No load timings were recorded, so speed could not be judged.'));
       else if (slow.some((x) => x.confirmed)) checks.push(mkCheck('performance.page_load', 'failed', `${plural(slow.length, 'page')} of ${perPage.length} took more than 4 s to show the main content in our single lab run.`, details));
       else if (slow.length || borderline.length) checks.push(mkCheck('performance.page_load', 'suspected', `${plural(slow.length + borderline.length, 'page')} of ${perPage.length} loaded slower than the 2.5 s recommendation in our single lab run.`, details));
-      else checks.push(mkCheck('performance.page_load', 'passed', `All ${plural(perPage.length, 'page')} showed their main content within 2.5 s in our single lab run.`, details));
+      else checks.push(mkCheck('performance.page_load', 'passed', `${every(perPage.length, 'page')} measured showed ${verb(perPage.length, 'its', 'their')} main content within 2.5 s in our single lab run.`, details));
     }
 
     /* ---- server_response */
@@ -126,7 +127,7 @@ export const performanceDetector: Detector = {
       }).filter((x) => x.bytes > 0);
       const heavy = rows.filter((x) => x.bytes > T.pageWeightBytes).sort((a, b) => b.bytes - a.bytes || cmpStr(a.p.url, b.p.url));
       if (rows.length === 0) checks.push(mkCheck('performance.page_weight', 'untested', 'Download size was not recorded for any page.'));
-      else if (heavy.length === 0) checks.push(mkCheck('performance.page_weight', 'passed', `All ${plural(rows.length, 'page')} are under 5 MB to download.`, { pagesMeasured: rows.length }));
+      else if (heavy.length === 0) checks.push(mkCheck('performance.page_weight', 'passed', `${every(rows.length, 'page')} measured ${verb(rows.length, 'is', 'are')} under 5 MB to download.`, { pagesMeasured: rows.length }));
       else {
         const top = heavy[0]!;
         const mb = (b: number) => Math.round(b / 100_000) / 10;

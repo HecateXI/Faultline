@@ -45,6 +45,14 @@ GitHub's API are reachable; Railway, Supabase, Stripe, Cloudflare, Resend, Fly a
   mode. All three have free tiers; current limits and prices must be confirmed at sign-up.
 - Nothing above is needed until there is something to deploy. Until then the cost is zero.
 
+## Cloud environment
+
+This project now runs in a personal cloud environment named **faultline** (created 2026-12-09 with the
+founder's approval). Same as Default, plus read access to: design references (antigravity.google,
+www.apple.com, linear.app, stripe.com, www.awwwards.com and their asset hosts) and competitor sites
+(funnelsguard.com, clunky.ai, insites.com, ohdear.app). Railway, Stripe, Cloudflare, Resend and Supabase
+remain blocked until they are needed. No variables, secrets or setup script are stored on it.
+
 ## Completed configuration
 
 - [x] Local Postgres roles (`faultline_owner`, `faultline_app`) and databases
@@ -61,5 +69,7 @@ None right now.
 ## Approvals log
 
 - 2026-12-09: founder created the private GitHub repo and connected it; code pushed to `main`.
+- 2026-12-09: founder approved the `faultline` cloud environment (extra read-only hosts for design references and competitor pages).
+- 2026-12-09: restore point before the frontend overhaul: commit `6ebe942` on `main`.
 
 Nothing else external has been created, purchased, deployed or contacted.

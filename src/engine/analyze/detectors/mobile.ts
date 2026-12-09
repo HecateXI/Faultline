@@ -1,6 +1,6 @@
 import type { CheckResult, ControlPurpose, Detector, Evidence, FindingDraft, InteractiveRef, PageSnapshot, Severity, ViewSnapshot, Viewport } from '../../types';
 import {
-  WHO, capFindings, clean, clip, cmpStr, compact, controlShot, getCtx, listUrls, mkCheck, pageShot, plural, q, uniq, worst, type Ctx,
+  WHO, capFindings, clean, clip, cmpStr, compact, controlShot, every, getCtx, listUrls, mkCheck, pageShot, plural, q, uniq, verb, worst, type Ctx,
 } from '../util';
 
 const CRITICAL_PURPOSES: ControlPurpose[] = ['booking', 'checkout', 'quote', 'contact'];
@@ -106,7 +106,7 @@ export const mobileDetector: Detector = {
       const known = mviews.filter((x) => x.v.hasViewportMeta !== undefined);
       const missing = known.filter((x) => x.v.hasViewportMeta === false);
       if (known.length === 0) checks.push(mkCheck('mobile.viewport_meta', 'untested', mviews.length ? 'The viewport setting was not recorded for any page.' : `${none}, so the phone display setting could not be checked.`));
-      else if (missing.length === 0) checks.push(mkCheck('mobile.viewport_meta', 'passed', `All ${plural(known.length, 'page')} tell phones to display at phone width.`, { pages: known.length }));
+      else if (missing.length === 0) checks.push(mkCheck('mobile.viewport_meta', 'passed', `${every(known.length, 'page')} checked ${verb(known.length, 'tells', 'tell')} phones to display at phone width.`, { pages: known.length }));
       else {
         const { p } = missing.find((x) => x.p === ctx.home) ?? missing[0]!;
         const wide = missing.some((x) => x.p === ctx.home) || missing.length * 2 > known.length;
@@ -174,7 +174,7 @@ export const mobileDetector: Detector = {
         affectedCount: rest.length,
       })));
       if (own.length) checks.push(mkCheck('mobile.horizontal_overflow', 'failed', `${plural(over.length, 'page')} of ${mviews.length} ${over.length === 1 ? 'is' : 'are'} wider than a phone screen.`, { pages: mviews.length, overflowing: over.length, maxOverflowPx: Math.max(...over.map((x) => Math.round(x.v.horizontalOverflowPx))) }));
-      else checks.push(mkCheck('mobile.horizontal_overflow', 'passed', `All ${plural(mviews.length, 'page')} fit the width of a phone screen.`, { pages: mviews.length }));
+      else checks.push(mkCheck('mobile.horizontal_overflow', 'passed', `${every(mviews.length, 'page')} checked ${verb(mviews.length, 'fits', 'fit')} the width of a phone screen.`, { pages: mviews.length }));
     }
 
     /* ---- obstruction (phone + desktop) */
@@ -201,7 +201,7 @@ export const mobileDetector: Detector = {
       const ratio = total ? small.length / total : 0;
       const details = { controls: total, small: small.length, smallShare: Math.round(ratio * 100) / 100, smallMainButtonsOrMenu: important.length };
       if (total === 0) checks.push(mkCheck('mobile.tap_targets', 'not_applicable', 'No buttons or links were found to measure.'));
-      else if (important.length === 0 && ratio <= 0.3) checks.push(mkCheck('mobile.tap_targets', 'passed', small.length ? `${small.length} of ${total} buttons and links are smaller than 24 x 24 px, none of them main buttons or menu items.` : `All ${total} buttons and links are at least 24 x 24 px.`, details));
+      else if (important.length === 0 && ratio <= 0.3) checks.push(mkCheck('mobile.tap_targets', 'passed', small.length ? `${small.length} of ${total} buttons and links are smaller than 24 x 24 px, none of them main buttons or menu items.` : `${every(total, 'button or link', 'buttons and links')} measured ${verb(total, 'is', 'are')} at least 24 x 24 px.`, details));
       else {
         const sample = (important.length ? important : small);
         const distinct = Array.from(new Map(sample.map((x) => [clean(x.c.text).toLowerCase() || x.c.selector, x])).values()).slice(0, 5);

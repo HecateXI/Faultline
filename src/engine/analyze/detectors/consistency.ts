@@ -554,7 +554,11 @@ function hoursCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } 
   else if (findings.length) check = mkCheck('consistency.opening_hours', 'suspected', `Opening hours differ for ${plural(conflicts.length, 'weekday')} between pages or structured data.`, details);
   else if (sets.length === 0) check = mkCheck('consistency.opening_hours', unparsed > 0 ? 'untested' : 'not_applicable', unparsed > 0 ? 'Opening hours were found but not in a format we could read.' : 'No opening hours were found on the pages visited.', details);
   else if (sets.length === 1) check = mkCheck('consistency.opening_hours', 'passed', 'Opening hours are stated in one place only, so they cannot contradict each other.', details);
-  else check = mkCheck('consistency.opening_hours', 'passed', `${plural(sets.length, 'set')} of opening hours compared; they agree for every weekday they share.`, details);
+  else {
+    const pagesWithHours = uniq(sets.filter((x) => x.mention.source !== 'jsonld').map((x) => x.page.url)).length;
+    const structured = sets.some((x) => x.mention.source === 'jsonld');
+    check = mkCheck('consistency.opening_hours', 'passed', `Opening hours stated on ${plural(pagesWithHours, 'page')}${structured ? ' and in structured data' : ''} agree for every weekday they share.`, details);
+  }
   return { check, findings };
 }
 

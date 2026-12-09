@@ -98,7 +98,7 @@ export const accessibilityDetector: Detector = {
     for (const key of A11Y_KEYS) {
       const rules = byKey.get(key);
       if (!rules || rules.size === 0) {
-        checks.push(mkCheck(key as CheckKey, 'passed', `Automated checks found no ${PLAIN[key].what} on ${plural(audited.length, 'page')} (automated checks cover only part of accessibility).`, { pagesAudited: audited.length }));
+        checks.push(mkCheck(key as CheckKey, 'passed', `Automated checks of ${plural(audited.length, 'page')} found no ${PLAIN[key].what} (automated checks cover only part of accessibility).`, { pagesAudited: audited.length }));
         continue;
       }
       const own: FindingDraft[] = [];

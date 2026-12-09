@@ -1,7 +1,7 @@
 import type { CheckResult, Detector, Evidence, FindingDraft, ImageRef, PageSnapshot } from '../../types';
 import {
-  WHO, capFindings, classifyLinkCheck, clip, cmpStr, compact, destIdentity, getCtx, isNoiseHost, listUrls, mkCheck, normUrl, pageShot,
-  plural, q, shortUrl, uniq, worst,
+  WHO, capFindings, classifyLinkCheck, clip, cmpStr, compact, destIdentity, every, getCtx, isNoiseHost, listUrls, mkCheck, normUrl, pageShot,
+  plural, q, shortUrl, uniq, verb, worst,
 } from '../util';
 
 const TRACKING_SRC = /pixel|beacon|track(ing|er)?\b|\/tr[/?]|1x1|spacer|blank\.gif|collect\?|analytics/i;
@@ -75,7 +75,7 @@ export const imagesDetector: Detector = {
     }));
     if (evaluated === 0) checks.push(mkCheck('images.broken', 'not_applicable', 'No visible pictures were found on the pages we visited.', { ignored }));
     else if (own.length) checks.push(mkCheck('images.broken', 'failed', `${plural(own.length, 'picture')} of ${evaluated} checked ${own.length === 1 ? 'does' : 'do'} not display.`, { evaluated, broken: own.length, ignored }));
-    else checks.push(mkCheck('images.broken', 'passed', `All ${plural(evaluated, 'picture')} checked display correctly.`, { evaluated, ignored }));
+    else checks.push(mkCheck('images.broken', 'passed', `${every(evaluated, 'picture')} checked ${verb(evaluated, 'displays', 'display')} correctly.`, { evaluated, ignored }));
     return { checks, findings };
   },
 };

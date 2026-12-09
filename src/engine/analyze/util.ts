@@ -95,6 +95,12 @@ export function plural(n: number, one: string, many?: string): string {
   return `${n} ${n === 1 ? one : many ?? `${one}s`}`;
 }
 export function uniq<T>(items: T[]): T[] { return Array.from(new Set(items)); }
+/** "All 4 pages" / "The only page" (pair with `verb` for agreement). */
+export function every(n: number, one: string, many?: string): string {
+  return n === 1 ? `The only ${one}` : `All ${n} ${many ?? `${one}s`}`;
+}
+/** Verb agreement: verb(1, 'is', 'are') -> 'is'. */
+export function verb(n: number, singular: string, pluralForm: string): string { return n === 1 ? singular : pluralForm; }
 export function cmpStr(a: string, b: string): number { return a < b ? -1 : a > b ? 1 : 0; }
 
 /* ------------------------------------------------------------------ urls */

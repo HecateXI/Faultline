@@ -150,7 +150,8 @@ function judgeCta(ctx: Ctx, p: PageSnapshot, c: InteractiveRef): Omit<CtaHit, 'p
       if (anchor && anchor.anchorTargetExists === false) return { ...none, dest: abs.href, state: 'dead', why: `jumps to "${clip(abs.hash, 40)}", a section that is not on the page` };
       return { ...none, dest: abs.href, state: anchor?.anchorTargetExists ? 'ok' : 'unverified', why: 'jumps to a section of the same page' };
     }
-    return c.deadControlHint ? { ...none, state: 'dead', why: 'only links back to the same page' } : { ...none, state: 'unverified', why: 'links to the same page' };
+    // A button that points at the page it is on works as long as that page loads (it did: we are on it).
+    return c.deadControlHint ? { ...none, state: 'dead', why: 'only links back to the same page' } : { ...none, dest: abs.href, status: p.status, method: 'BROWSER', state: 'ok', why: 'links to this page, which loads' };
   }
   const r = ctx.resolve(abs.href, ctx.isInternal(abs.href));
   const base = { dest: abs.href, status: r.status, error: r.error, method: r.method };

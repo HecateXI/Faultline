@@ -638,6 +638,8 @@ export function locateTexts(arg: { snippets: string[] }): Array<{ snippet: strin
   for (const snippet of arg.snippets.slice(0, 20)) {
     const needle = collapse(snippet).slice(0, 60);
     const head = needle.slice(0, 16);
+    // Short snippets ("undefined", "NaN") must be the element's whole text, not part of a sentence.
+    const exact = needle.length < 16;
     let found: Element | null = null;
     if (body && head) {
       // Text nodes that contain the start of the snippet; climb a few ancestors until the whole snippet fits
@@ -647,7 +649,8 @@ export function locateTexts(arg: { snippets: string[] }): Array<{ snippet: strin
         if (!collapse(n.nodeValue || '').includes(head)) continue;
         for (let el = n.parentElement, d = 0; el && d < 5; el = el.parentElement, d++) {
           if (/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/i.test(el.tagName)) break;
-          if (!collapse(el.textContent || '').includes(needle)) continue;
+          const content = collapse(el.textContent || '');
+          if (exact ? content !== needle : !content.includes(needle)) { if (exact) break; continue; }
           if (!el.closest('pre, code, textarea, kbd, samp') && lib.visible(el) && collapse((el as HTMLElement).innerText || '').includes(needle)) found = el;
           break;
         }

@@ -1,0 +1,82 @@
+/**
+ * Transparent scoring. Every point deducted is traceable to one stored check (ScoreBreakdown.deductions),
+ * untested / not-applicable checks never move a score, and the method text says exactly how it works.
+ * Pure: no Node or browser imports, so the UI can import it to explain a score.
+ */
+import { CATEGORY_LABELS, type Category, type CategoryScore, type CheckResult, type CheckStatus, type FindingDraft, type ScoreBreakdown, type Severity } from '../types';
+import { CATEGORY_ORDER, CATEGORY_WEIGHTS } from './catalog';
+
+/** Points deducted for a failed check, by the worst severity among its findings, for a check of weight 3. */
+export const SEVERITY_POINTS: Record<Severity, number> = { critical: 40, high: 25, medium: 12, low: 5 };
+export const SCORING = {
+  /** A check of weight w deducts SEVERITY_POINTS × w / REFERENCE_WEIGHT. */
+  referenceWeight: 3,
+  /** No single check can take more than this from its category. */
+  maxPerCheck: 50,
+  /** Suspected checks deduct this share of the failed amount. */
+  suspectedFactor: 0.5,
+  /** Severity assumed for a failed/suspected check that has no finding attached (should not happen). */
+  fallbackSeverity: 'medium' as Severity,
+  minCategories: 3,
+  minTestedChecks: 6,
+  capConfirmedCritical: 59,
+  capConfirmedHigh: 79,
+} as const;
+
+const SEV_ORDER: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3 };
+const TESTED: CheckStatus[] = ['passed', 'failed', 'suspected'];
+
+export function checkDeduction(check: Pick<CheckResult, 'status' | 'weight'>, worstSeverity: Severity | null): number {
+  if (check.status !== 'failed' && check.status !== 'suspected') return 0;
+  const sev = worstSeverity ?? SCORING.fallbackSeverity;
+  const raw = Math.min(SCORING.maxPerCheck, (SEVERITY_POINTS[sev] * Math.max(1, check.weight)) / SCORING.referenceWeight);
+  return Math.round(raw * (check.status === 'suspected' ? SCORING.suspectedFactor : 1));
+}
+
+export const SCORE_METHOD = [
+  'Each category starts at 100. Every failed check deducts points by the most severe problem it found',
+  `(critical ${SEVERITY_POINTS.critical}, high ${SEVERITY_POINTS.high}, medium ${SEVERITY_POINTS.medium}, low ${SEVERITY_POINTS.low}),`,
+  `scaled by the check's weight (weight ÷ ${SCORING.referenceWeight}) and capped at ${SCORING.maxPerCheck} points per check;`,
+  'a suspected check (a strong signal that needs a human look) deducts half. Category scores never go below 0.',
+  'Checks we could not test, and checks that do not apply, never add or remove points; a category with nothing tested has no score.',
+  'The overall score is the average of the category scores, weighted journeys 22, availability 18, links & buttons 15, mobile 15,',
+  'errors 10, business information 8, speed 7, accessibility 5 (categories without a score are left out).',
+  `There is no overall score when fewer than ${SCORING.minCategories} categories or fewer than ${SCORING.minTestedChecks} checks could be tested.`,
+  `Finally, the overall score is capped at ${SCORING.capConfirmedCritical} when any confirmed critical problem exists,`,
+  `and at ${SCORING.capConfirmedHigh} when any confirmed high-severity problem exists.`,
+].join(' ');
+
+/**
+ * Score breakdown from the stored checks. `findings` supplies the worst severity per check and the
+ * confirmed critical/high caps; without it every failed check counts as medium and no cap applies.
+ */
+export function computeScore(checks: CheckResult[], findings: FindingDraft[] = []): ScoreBreakdown {
+  const worstByKey = new Map<string, Severity>();
+  for (const f of findings) {
+    const cur = worstByKey.get(f.checkKey);
+    if (!cur || SEV_ORDER[f.severity] < SEV_ORDER[cur]) worstByKey.set(f.checkKey, f.severity);
+  }
+  const categories: CategoryScore[] = CATEGORY_ORDER.map((category: Category) => {
+    const mine = checks.filter((c) => c.category === category);
+    const counts: Record<CheckStatus, number> = { passed: 0, failed: 0, suspected: 0, untested: 0, not_applicable: 0 };
+    for (const c of mine) counts[c.status]++;
+    const deductions = mine
+      .map((c) => ({ checkKey: c.key, title: c.title, points: checkDeduction(c, worstByKey.get(c.key) ?? null), status: c.status }))
+      .filter((d) => d.points > 0)
+      .sort((a, b) => b.points - a.points || (a.checkKey < b.checkKey ? -1 : a.checkKey > b.checkKey ? 1 : 0));
+    const tested = TESTED.reduce((n, s) => n + counts[s], 0);
+    const score = tested === 0 ? null : Math.max(0, 100 - deductions.reduce((n, d) => n + d.points, 0));
+    return { category, label: CATEGORY_LABELS[category], score, weight: CATEGORY_WEIGHTS[category], counts, deductions };
+  });
+  const testedChecks = checks.filter((c) => TESTED.includes(c.status)).length;
+  const untestedChecks = checks.filter((c) => c.status === 'untested').length;
+  const scored = categories.filter((c) => c.score !== null);
+  let score: number | null = null;
+  if (scored.length >= SCORING.minCategories && testedChecks >= SCORING.minTestedChecks) {
+    const wsum = scored.reduce((n, c) => n + c.weight, 0);
+    score = Math.round(scored.reduce((n, c) => n + (c.score as number) * c.weight, 0) / wsum);
+    if (findings.some((f) => f.confidence === 'confirmed' && f.severity === 'critical')) score = Math.min(score, SCORING.capConfirmedCritical);
+    else if (findings.some((f) => f.confidence === 'confirmed' && f.severity === 'high')) score = Math.min(score, SCORING.capConfirmedHigh);
+  }
+  return { score, categories, testedChecks, untestedChecks, method: SCORE_METHOD };
+}
