@@ -1,7 +1,7 @@
 import type { CheckResult, Detector, Evidence, FindingDraft, PageSnapshot, SiteSnapshot } from '../../types';
 import {
   WHO, capFindings, classifyStatus, clip, compact, getCtx, isKeyPage, isLoaded, isLocalHost, isSoft404, listUrls, mkCheck, pageLabel,
-  pageShot, parseUrl, pathOf, plural, shortUrl, statusFromFindings, worst,
+  pageShot, parseUrl, pathOf, plural, reportedAsBrokenLink, shortUrl, statusFromFindings, worst,
 } from '../util';
 
 function failureWords(status: number | null, error: string | null): string {
@@ -60,8 +60,9 @@ export const availabilityDetector: Detector = {
       if (isLoaded(p)) continue;
       const state = classifyStatus(p.status, p.navError, true);
       if (state === 'inconclusive') { inconclusive++; continue; }
-      // A missing page (404/410) that we reached through a link is a broken link: reported once, under links.
-      if ((p.status === 404 || p.status === 410) && p.discoveredFrom) { missingLinked.push(p.url); continue; }
+      // A missing page (404/410) that we reached through a link is a broken link: reported once, under links
+      // (key pages such as contact or booking stay here, as critical).
+      if (reportedAsBrokenLink(p)) { missingLinked.push(p.url); continue; }
       const key = isKeyPage(p);
       own.push({
         checkKey: 'availability.pages_load', category: 'availability', fingerprintParts: ['availability.pages_load', 'error', pathOf(p.url)],

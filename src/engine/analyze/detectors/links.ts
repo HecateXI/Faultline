@@ -1,7 +1,7 @@
 import type { CheckResult, ControlPurpose, Detector, Evidence, FindingDraft, InteractiveRef, PageSnapshot, Viewport } from '../../types';
 import {
-  WHO, capFindings, clean, clip, cmpStr, compact, controlShot, destIdentity, findControl, getCtx, hostOf, listUrls, mkCheck, normUrl,
-  pathOf, plural, q, shortUrl, uniq, viewsOf, worst, type Ctx, type DestResult,
+  WHO, capFindings, clean, clip, cmpStr, compact, controlShot, ctaCandidates, destIdentity, findControl, getCtx, hostOf, listUrls, mkCheck,
+  normUrl, pathOf, plural, q, reportedAsBrokenLink, shortUrl, uniq, viewsOf, worst, type Ctx, type DestResult,
 } from '../util';
 
 interface Source { pageUrl: string; text: string; selector: string; inNav: boolean }
@@ -98,7 +98,7 @@ function summarizeBroken(key: 'links.internal_broken' | 'links.external_broken',
     impact: 'A site with many dead links feels neglected, and visitors give up on finding what they came for.',
     recommendation: `Go through the list and fix or remove each link. If many point into one old section, a redirect from the old addresses to the new ones fixes them in one go. ${WHO.developer} for redirects; single links can be fixed in the site editor.`,
     difficulty: 'moderate', viewport: 'both',
-    evidence: rest.map((f) => f.evidence.find((e) => e.kind === 'http')).filter((e): e is Evidence => !!e).slice(0, 25),
+    evidence: compact<Evidence>(rest.map((f) => f.evidence.find((e) => e.kind === 'http'))).slice(0, 25),
     reproSteps: ['Open each "found on" page listed in the evidence.', 'Click the link named there.', 'An error or "not found" page appears.'],
     affectedCount: rest.length,
   };
@@ -154,7 +154,7 @@ export const linksDetector: Detector = {
         else {
           const page = r.via === 'page' ? ctx.pageByUrl.get(normUrl(d.url)) : undefined;
           // Crawled pages with server errors are reported once, under availability.pages_load.
-          if (page && !((page.status === 404 || page.status === 410) && page.discoveredFrom)) { elsewhere++; continue; }
+          if (page && !reportedAsBrokenLink(page)) { elsewhere++; continue; }
           own.push(brokenLinkFinding(ctx, key, d, r));
         }
       }
@@ -177,8 +177,10 @@ export const linksDetector: Detector = {
     {
       interface Hit { page: PageSnapshot; viewport: Viewport | null; control: InteractiveRef | null; selector: string; text: string; purpose: string; primary: boolean; nav: boolean }
       const groups = new Map<string, Hit[]>();
-      let evaluated = 0;
+      let evaluated = 0, ctaSkipped = 0;
       const push = (k: string, h: Hit) => { const g = groups.get(k); if (g) g.push(h); else groups.set(k, [h]); };
+      // Call-to-action controls are judged (once) by journeys.primary_cta_works.
+      const ctas = new Set(ctaCandidates(ctx).map((x) => `${x.page.url}|${x.control.selector}`));
       for (const p of ctx.loaded) {
         const seenSelectors = new Set<string>();
         const navSelectors = new Set(p.links.filter((l) => l.inNav).map((l) => l.selector));
@@ -187,6 +189,7 @@ export const linksDetector: Detector = {
             if (!c.visible || c.disabled) continue;
             const nav = navSelectors.has(c.selector) || c.purpose === 'menu';
             if (!(c.purpose !== 'other' || c.isPrimaryCta || nav)) continue;
+            if (ctas.has(`${p.url}|${c.selector}`)) { if (!seenSelectors.has(c.selector)) ctaSkipped++; seenSelectors.add(c.selector); continue; }
             evaluated++;
             if (!c.deadControlHint || seenSelectors.has(c.selector)) continue;
             seenSelectors.add(c.selector);
@@ -239,14 +242,17 @@ export const linksDetector: Detector = {
         impact: 'Controls that do nothing make the site feel broken.',
         recommendation: `Try each one; fix its destination or remove it. ${WHO.editor}.`,
         difficulty: 'easy', viewport: 'both',
-        evidence: rest.map((f) => f.evidence.find((e) => e.kind === 'element')).filter((e): e is Evidence => !!e).slice(0, 20),
+        evidence: compact<Evidence>(rest.map((f) => f.evidence.find((e) => e.kind === 'element'))).slice(0, 20),
         reproSteps: ['Open each page listed in the evidence.', 'Click the control described there and check whether anything happens.'],
         affectedCount: rest.length,
       }));
       findings.push(...out);
-      if (evaluated === 0) checks.push(mkCheck('links.dead_controls', ctx.loaded.some((p) => viewsOf(p).length > 0) ? 'not_applicable' : 'untested', ctx.loaded.some((p) => viewsOf(p).length > 0) ? 'No main buttons or menu controls were found to inspect.' : 'No rendered page view was captured, so controls could not be inspected.'));
-      else if (own.length) checks.push(mkCheck('links.dead_controls', 'suspected', `${plural(own.length, 'control')} of ${evaluated} inspected ${own.length === 1 ? 'has' : 'have'} no destination and no detectable action.`, { inspected: evaluated, suspectedDead: own.length }));
-      else checks.push(mkCheck('links.dead_controls', 'passed', `All ${plural(evaluated, 'main button and menu control')} inspected have a destination or an action.`, { inspected: evaluated }));
+      const anyViews = ctx.loaded.some((p) => viewsOf(p).length > 0);
+      const ctaNote = ctaSkipped ? ' Call-to-action buttons are checked separately under "Main call-to-action buttons lead somewhere".' : '';
+      const details = { inspected: evaluated, suspectedDead: own.length, callToActionsCheckedUnderJourneys: ctaSkipped };
+      if (evaluated === 0) checks.push(mkCheck('links.dead_controls', anyViews ? 'not_applicable' : 'untested', anyViews ? `No menu links or other important controls were found to inspect.${ctaNote}` : 'No rendered page view was captured, so controls could not be inspected.', details));
+      else if (own.length) checks.push(mkCheck('links.dead_controls', 'suspected', `${plural(own.length, 'control')} of ${evaluated} inspected ${own.length === 1 ? 'has' : 'have'} no destination and no detectable action.${ctaNote}`, details));
+      else checks.push(mkCheck('links.dead_controls', 'passed', `All ${plural(evaluated, 'menu link and important control')} inspected have a destination or an action.${ctaNote}`, details));
     }
 
     /* ---- missing anchors */

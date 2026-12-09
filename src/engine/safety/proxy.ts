@@ -58,7 +58,10 @@ export async function startGuardProxy(guard: NetworkGuard): Promise<GuardProxy> 
       const upstreamSocket = await connectPinned(verdict.addresses, verdict.port);
       track(upstreamSocket);
       const upstream = http.request({ method: req.method, path: url.pathname + url.search, headers, createConnection: () => upstreamSocket, setHost: false, agent: false }, (up) => {
-        res.writeHead(up.statusCode ?? 502, up.statusMessage, up.rawHeaders);
+        // A site must not be able to make its own responses look like guard blocks: drop our marker header.
+        const raw: string[] = [];
+        for (let i = 0; i + 1 < up.rawHeaders.length; i += 2) if (up.rawHeaders[i].toLowerCase() !== GUARD_BLOCK_HEADER) raw.push(up.rawHeaders[i], up.rawHeaders[i + 1]);
+        res.writeHead(up.statusCode ?? 502, up.statusMessage, raw);
         let bytes = 0;
         up.on('data', (c: Buffer) => { bytes += c.length; if (bytes > MAX_HTTP_RESPONSE_BYTES) { up.destroy(); res.destroy(); } });
         up.pipe(res);

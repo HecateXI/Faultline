@@ -1,11 +1,10 @@
-import type { CheckResult, ControlPurpose, Detector, Evidence, FindingDraft, FormPurpose, InteractiveRef, PageSnapshot, Viewport } from '../../types';
+import type { CheckResult, Detector, Evidence, FindingDraft, FormPurpose, InteractiveRef, PageSnapshot, Viewport } from '../../types';
 import {
-  WHO, clean, clip, cmpStr, compact, controlShot, getCtx, isLoaded, isSoft404, listUrls, mkCheck, normUrl, pageShot, parseUrl, pathOf, plural,
-  q, shortUrl, statusFromFindings, uniq, viewsOf, type Ctx,
+  WHO, clean, clip, cmpStr, compact, controlShot, ctaCandidates, getCtx, isLoaded, isSoft404, listUrls, mkCheck, normUrl, pageShot, parseUrl,
+  pathOf, plural, q, shortUrl, statusFromFindings, uniq, viewsOf, type Ctx,
 } from '../util';
 import { mailtoProblem, telProblem } from './links';
 
-const CTA_PURPOSES: ControlPurpose[] = ['booking', 'quote', 'checkout', 'contact'];
 const FORM_PURPOSES: FormPurpose[] = ['contact', 'quote', 'booking', 'checkout'];
 const CONTACT_WORDS = /\bcontact|get in touch|reach us|enquir|inquir|kontakt/i;
 const PURPOSE_GOAL: Record<string, string> = { booking: 'book', quote: 'ask for a quote', checkout: 'pay', contact: 'get in touch' };
@@ -164,17 +163,8 @@ function judgeCta(ctx: Ctx, p: PageSnapshot, c: InteractiveRef): Omit<CtaHit, 'p
 }
 
 function ctaCheck(ctx: Ctx, checks: CheckResult[], findings: FindingDraft[]) {
-  const all: Array<{ page: PageSnapshot; viewport: Viewport; control: InteractiveRef }> = [];
-  for (const p of ctx.loaded) {
-    for (const [vp, view] of viewsOf(p)) {
-      for (const c of view.interactive) {
-        if (c.visible && !c.disabled && CTA_PURPOSES.includes(c.purpose)) all.push({ page: p, viewport: vp, control: c });
-      }
-    }
-  }
-  const primary = all.filter((x) => x.control.isPrimaryCta);
-  // Prefer prominent call-to-action buttons; fall back to any booking/quote/checkout/contact link when none is marked prominent.
-  const ctas = primary.length > 0 ? primary : all.filter((x) => !!x.control.href);
+  // Prominent call-to-action buttons; any booking/quote/checkout/contact link when none is marked prominent.
+  const ctas = ctaCandidates(ctx);
   if (ctas.length === 0) {
     const anyViews = ctx.loaded.some((p) => viewsOf(p).length > 0);
     checks.push(mkCheck('journeys.primary_cta_works', anyViews ? 'not_applicable' : 'untested',

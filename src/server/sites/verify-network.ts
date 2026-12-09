@@ -4,6 +4,7 @@
  * Loaded lazily so importing the sites service never pulls engine internals in until a verification runs.
  */
 import { resolveTxt } from 'node:dns/promises';
+import { BRAND } from '@/lib/brand';
 
 export type FetchTextResult = { ok: true; status: number; body: string; finalUrl: string } | { ok: false; reason: string };
 
@@ -23,7 +24,7 @@ export function defaultVerificationNetwork(): VerificationNetwork {
       const guard = new NetworkGuard();
       const res = await guardedRequest(guard, url, {
         method: 'GET', timeoutMs: 10_000, maxBodyBytes: MAX_BODY_BYTES, maxRedirects: 3,
-        headers: { 'user-agent': `Mozilla/5.0 (compatible; ${process.env.SCANNER_USER_AGENT_SUFFIX || 'FaultlineBot/0.1'})`, accept: 'text/html,text/plain;q=0.9,*/*;q=0.5' },
+        headers: { 'user-agent': `Mozilla/5.0 (compatible; ${process.env.SCANNER_USER_AGENT_SUFFIX || `${BRAND.botName}/0.1`})`, accept: 'text/html,text/plain;q=0.9,*/*;q=0.5' },
       });
       if (res.blockedByGuard) return { ok: false, reason: 'This address cannot be reached for verification (it is not a public website address).' };
       if (res.status === null) return { ok: false, reason: 'The website could not be reached.' };

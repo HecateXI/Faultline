@@ -1,5 +1,8 @@
 import type { Category, Confidence, Severity } from '@/engine/types';
+import { BRAND } from '@/lib/brand';
 import type { TraceStep } from './journey-trace';
+
+const N = BRAND.name;
 
 export interface UseCaseFailure { title: string; detail: string; category: Category; severity: Severity; confidence: Confidence }
 export interface UseCase {
@@ -24,8 +27,8 @@ export const USE_CASES: UseCase[] = [
   {
     slug: 'restaurants', name: 'Restaurants',
     headline: 'A table for four, if the booking button works.',
-    lead: 'Most people decide where to eat on a phone, a few hours before. Faultline walks the same path: menu, opening hours, book a table. It tells you where it stops.',
-    metaTitle: 'Website checks for restaurants', metaDescription: 'Faultline checks a restaurant website the way a hungry customer would: the menu, the opening hours, the booking button, on a phone and on a desktop.',
+    lead: `Most people decide where to eat on a phone, a few hours before. ${N} walks the same path: menu, opening hours, book a table. It tells you where it stops.`,
+    metaTitle: 'Website checks for restaurants', metaDescription: `${N} checks a restaurant website the way a hungry customer would: the menu, the opening hours, the booking button, on a phone and on a desktop.`,
     summary: 'Menus that will not open, hours that disagree, booking buttons hidden on phones.',
     journeys: [
       { name: 'Book a table', steps: ['Home', 'Reservations', 'Booking widget'], risk: 'The widget is loaded from a booking service. If its script fails or the button is covered, the page still looks fine to you.' },
@@ -44,13 +47,13 @@ export const USE_CASES: UseCase[] = [
       { label: 'Reservations', path: '/reserve', note: '"Reserve" is covered', state: 'fault' },
       { label: 'Booking widget', path: 'third-party', note: 'Seen, never used', state: 'unreached' },
     ] },
-    outOfReach: 'Faultline never makes a reservation. It checks that the booking widget loads and that the button leading to it can be tapped. Whether a booking arrives in your system is something only an authorised test could confirm, and that is on the roadmap.',
+    outOfReach: `${N} never makes a reservation. It checks that the booking widget loads and that the button leading to it can be tapped. Whether a booking arrives in your system is something only an authorised test could confirm, and that is on the roadmap.`,
   },
   {
     slug: 'hotels', name: 'Hotels and B&Bs',
     headline: 'Direct bookings start on your own site. Check that they can.',
-    lead: 'A guest who wants to book direct has to find rooms, rates and a "check availability" button that works. Faultline follows that route and records where it gets harder than it should be.',
-    metaTitle: 'Website checks for hotels and B&Bs', metaDescription: 'Faultline checks a hotel or B&B website the way a guest would: rooms, rates and the booking button, on a phone and a desktop, with evidence for every problem.',
+    lead: `A guest who wants to book direct has to find rooms, rates and a "check availability" button that works. ${N} follows that route and records where it gets harder than it should be.`,
+    metaTitle: 'Website checks for hotels and B&Bs', metaDescription: `${N} checks a hotel or B&B website the way a guest would: rooms, rates and the booking button, on a phone and a desktop, with evidence for every problem.`,
     summary: 'Booking-engine links that fail, room rates that disagree, galleries that never load.',
     journeys: [
       { name: 'Check availability', steps: ['Home', 'Rooms', 'Booking engine'], risk: 'The link to the external booking engine carries an old property code or an expired address.' },
@@ -69,13 +72,13 @@ export const USE_CASES: UseCase[] = [
       { label: 'Book now', path: '/rooms/suite', note: 'Link answers 404', state: 'fault' },
       { label: 'Booking engine', path: 'third-party', note: 'Not reached', state: 'unreached' },
     ] },
-    outOfReach: 'Faultline does not search dates or start a booking. It checks that the link to your booking engine answers and that the button can be reached. What happens inside the booking engine is outside a passive scan.',
+    outOfReach: `${N} does not search dates or start a booking. It checks that the link to your booking engine answers and that the button can be reached. What happens inside the booking engine is outside a passive scan.`,
   },
   {
     slug: 'webshops', name: 'Webshops',
     headline: 'Every broken step between product and checkout, found before a shopper finds it.',
-    lead: 'Faultline browses your shop like a first-time visitor: category, product, a look at the cart and checkout pages. It adds nothing to a basket and pays for nothing.',
-    metaTitle: 'Website checks for webshops', metaDescription: 'Faultline browses a webshop like a first-time shopper and reports broken product links, missing images, phone layout problems and conflicting prices, with evidence.',
+    lead: `${N} browses your shop like a first-time visitor: category, product, a look at the cart and checkout pages. It adds nothing to a basket and pays for nothing.`,
+    metaTitle: 'Website checks for webshops', metaDescription: `${N} browses a webshop like a first-time shopper and reports broken product links, missing images, phone layout problems and conflicting prices, with evidence.`,
     summary: 'Dead product links, missing images, prices that disagree, buttons off-screen on phones.',
     journeys: [
       { name: 'Find a product', steps: ['Home', 'Category', 'Product page'], risk: 'Discontinued products stay linked from banners and category pages long after they are removed.' },
@@ -95,13 +98,13 @@ export const USE_CASES: UseCase[] = [
       { label: 'Product', path: '/products/…', note: 'Button cut off', state: 'fault' },
       { label: 'Cart', path: '/cart', note: 'Seen, nothing added', state: 'unreached' },
     ] },
-    outOfReach: 'Faultline never adds to a cart, creates an account or reaches a payment step. Those create real records in your shop. It reports what it can see by looking.',
+    outOfReach: `${N} never adds to a cart, creates an account or reaches a payment step. Those create real records in your shop. It reports what it can see by looking.`,
   },
   {
     slug: 'gyms', name: 'Gyms and studios',
     headline: 'The timetable, the trial offer and the sign-up button, checked from a phone.',
-    lead: 'New members look up classes and prices on a phone, often outside your opening hours. Faultline checks that the timetable shows, the prices agree, and the trial button leads somewhere.',
-    metaTitle: 'Website checks for gyms and studios', metaDescription: 'Faultline checks a gym or studio website like a prospective member: timetable, membership prices and the trial sign-up, on a phone and a desktop.',
+    lead: `New members look up classes and prices on a phone, often outside your opening hours. ${N} checks that the timetable shows, the prices agree, and the trial button leads somewhere.`,
+    metaTitle: 'Website checks for gyms and studios', metaDescription: `${N} checks a gym or studio website like a prospective member: timetable, membership prices and the trial sign-up, on a phone and a desktop.`,
     summary: 'Timetables that stay empty, membership prices that disagree, trial buttons that lead nowhere.',
     journeys: [
       { name: 'Start a trial', steps: ['Home', 'Memberships', 'Trial sign-up'], risk: 'The sign-up form lives at a membership platform, and the link to it changes when the platform is reconfigured.' },
@@ -120,13 +123,13 @@ export const USE_CASES: UseCase[] = [
       { label: 'Start trial', path: '/memberships', note: 'Button has no address', state: 'fault' },
       { label: 'Sign-up form', path: 'third-party', note: 'Not reached', state: 'unreached' },
     ] },
-    outOfReach: 'Faultline does not sign up for a trial or book a class. It checks that the way there exists and can be used.',
+    outOfReach: `${N} does not sign up for a trial or book a class. It checks that the way there exists and can be used.`,
   },
   {
     slug: 'construction-and-trades', name: 'Construction and trades',
     headline: 'Someone with a leak wants a phone number that works. Now.',
-    lead: 'For builders, plumbers, electricians and roofers, the website has one job: get a call or a quote request. Faultline checks the phone links, the quote form and the pages in between.',
-    metaTitle: 'Website checks for construction and trades', metaDescription: 'Faultline checks a trade business website like someone who needs a quote: tap-to-call links, the quote form and the service pages, with evidence for every problem.',
+    lead: `For builders, plumbers, electricians and roofers, the website has one job: get a call or a quote request. ${N} checks the phone links, the quote form and the pages in between.`,
+    metaTitle: 'Website checks for construction and trades', metaDescription: `${N} checks a trade business website like someone who needs a quote: tap-to-call links, the quote form and the service pages, with evidence for every problem.`,
     summary: 'Tap-to-call links that are malformed, quote forms with no send button, old phone numbers.',
     journeys: [
       { name: 'Call now', steps: ['Home', 'Phone number', 'Tap to call'], risk: 'The number shown is right, but the link behind it holds an old number or is not a call link at all.' },
@@ -145,13 +148,13 @@ export const USE_CASES: UseCase[] = [
       { label: 'Quote form', path: '/quote', note: 'No send button', state: 'fault' },
       { label: 'Enquiry sent', path: '—', note: 'Never attempted', state: 'unreached' },
     ] },
-    outOfReach: 'Faultline never sends a quote request or calls a number. It can tell you a form is incomplete; it cannot tell you whether a complete form delivers its message.',
+    outOfReach: `${N} never sends a quote request or calls a number. It can tell you a form is incomplete; it cannot tell you whether a complete form delivers its message.`,
   },
   {
     slug: 'recruitment', name: 'Recruitment',
     headline: 'Candidates and clients both arrive at your site. Check both doors.',
-    lead: 'A recruitment site has two journeys that matter: a candidate finding a vacancy and applying, and a company getting in touch. Faultline follows both as far as a visitor can go without filling anything in.',
-    metaTitle: 'Website checks for recruitment agencies', metaDescription: 'Faultline checks a recruitment website like a candidate and like a client: vacancy links, apply buttons and contact routes, on a phone and a desktop.',
+    lead: `A recruitment site has two journeys that matter: a candidate finding a vacancy and applying, and a company getting in touch. ${N} follows both as far as a visitor can go without filling anything in.`,
+    metaTitle: 'Website checks for recruitment agencies', metaDescription: `${N} checks a recruitment website like a candidate and like a client: vacancy links, apply buttons and contact routes, on a phone and a desktop.`,
     summary: 'Vacancy links that have expired, apply buttons that lead nowhere, job boards that fail to load.',
     journeys: [
       { name: 'Apply for a job', steps: ['Home', 'Vacancies', 'Vacancy', 'Apply'], risk: 'Vacancies close and their pages are removed, but they stay linked from the home page and from other vacancies.' },
@@ -170,13 +173,13 @@ export const USE_CASES: UseCase[] = [
       { label: 'Vacancy', path: '/jobs/…', note: 'Answers 404', state: 'fault' },
       { label: 'Apply', path: '/apply', note: 'Not reached', state: 'unreached' },
     ] },
-    outOfReach: 'Faultline never submits an application or uploads a CV. It checks that vacancies open and that the apply button can be reached.',
+    outOfReach: `${N} never submits an application or uploads a CV. It checks that vacancies open and that the apply button can be reached.`,
   },
   {
     slug: 'agencies-and-freelancers', name: 'Agencies and freelancers',
     headline: 'You built it. Know when it breaks.',
-    lead: 'Client sites break after hand-over: an editor removes a page, a plugin updates, a banner is added. Faultline re-scans them on a schedule so you hear about it from a report, not from the client.',
-    metaTitle: 'Website monitoring for agencies and freelancers', metaDescription: 'Faultline lets agencies and freelancers watch client websites for broken links, phone layout problems and contradictions, with evidence and white-label reports.',
+    lead: `Client sites break after hand-over: an editor removes a page, a plugin updates, a banner is added. ${N} re-scans them on a schedule so you hear about it from a report, not from the client.`,
+    metaTitle: 'Website monitoring for agencies and freelancers', metaDescription: `${N} lets agencies and freelancers watch client websites for broken links, phone layout problems and contradictions, with evidence and white-label reports.`,
     summary: 'Client sites watched on a schedule, issues tracked over time, reports under your own name.',
     journeys: [
       { name: 'After launch', steps: ['Hand-over', 'Weekly scan', 'Issue list'], risk: 'The client edits content for months. Nobody re-tests the booking button after each change.' },
@@ -195,13 +198,13 @@ export const USE_CASES: UseCase[] = [
       { label: 'Contact', path: '/contact-us', note: 'Removed · 404', state: 'fault' },
       { label: 'Contact form', path: '/contact-us', note: 'Not reached', state: 'unreached' },
     ] },
-    outOfReach: 'Faultline sends nothing to your clients or prospects on its own. Reports are yours to review and share.',
+    outOfReach: `${N} sends nothing to your clients or prospects on its own. Reports are yours to review and share.`,
   },
   {
     slug: 'local-services', name: 'Local services',
     headline: 'Hours, address, phone, a way to book. The basics, verified.',
-    lead: 'For a salon, a practice, a garage or a shop, customers come to the website for four facts and one action. Faultline checks that the facts agree with each other and that the action can be taken.',
-    metaTitle: 'Website checks for local service businesses', metaDescription: 'Faultline checks a local business website for conflicting opening hours, phone numbers and addresses, broken booking links and phone layout problems.',
+    lead: `For a salon, a practice, a garage or a shop, customers come to the website for four facts and one action. ${N} checks that the facts agree with each other and that the action can be taken.`,
+    metaTitle: 'Website checks for local service businesses', metaDescription: `${N} checks a local business website for conflicting opening hours, phone numbers and addresses, broken booking links and phone layout problems.`,
     summary: 'Opening hours, phone numbers and addresses that disagree; booking links that fail.',
     journeys: [
       { name: 'Book an appointment', steps: ['Home', 'Book', 'Booking tool'], risk: 'The booking tool is a separate service and the link to it breaks when the account or plan changes.' },
@@ -220,7 +223,7 @@ export const USE_CASES: UseCase[] = [
       { label: 'Book online', path: '/book', note: 'Link answers 404', state: 'fault' },
       { label: 'Booking tool', path: 'third-party', note: 'Not reached', state: 'unreached' },
     ] },
-    outOfReach: 'Faultline does not make an appointment. It also cannot know which opening hours are the right ones: it shows you both, and where each was found.',
+    outOfReach: `${N} does not make an appointment. It also cannot know which opening hours are the right ones: it shows you both, and where each was found.`,
   },
 ];
 

@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { schema } from '@/db/client';
 import { resolveShareToken, withOrg, withScanScope } from '@/db/tenant';
 import type { Artifact } from '@/db/schema';
+import { BRAND } from '@/lib/brand';
 import { getSession } from '@/server/auth';
 import { ARTIFACT_CONTENT_TYPES } from '@/server/scans/artifact-sink';
 import { isUuid } from '@/server/scans/service';
@@ -9,6 +10,7 @@ import { getObject } from '@/server/storage';
 import { handler, notFound } from '../../_lib/http';
 
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+const FILE_PREFIX = BRAND.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 /**
  * GET /api/artifacts/[id]?t=<shareToken> -> the stored image, when the share token resolves to the artifact's
@@ -49,7 +51,7 @@ export const GET = handler('GET /api/artifacts/[id]', async (req: Request, ctx: 
       'Content-Length': String(data.length),
       'Cache-Control': 'private, max-age=3600',
       'X-Content-Type-Options': 'nosniff',
-      'Content-Disposition': `inline; filename="faultline-${artifact.id}.${EXT[artifact.contentType]}"`,
+      'Content-Disposition': `inline; filename="${FILE_PREFIX}-${artifact.id}.${EXT[artifact.contentType]}"`,
       'Content-Security-Policy': "default-src 'none'; sandbox",
       'X-Robots-Tag': 'noindex',
     },

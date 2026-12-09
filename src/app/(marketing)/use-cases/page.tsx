@@ -3,12 +3,12 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { FinalCta } from '@/components/marketing/final-cta';
 import { Container, PageHero } from '@/components/marketing/layout';
-import { pageMeta } from '@/components/marketing/site';
+import { SITE, pageMeta } from '@/components/marketing/site';
 import { USE_CASES } from '@/components/marketing/use-cases-data';
 
 export const metadata: Metadata = pageMeta({
   title: 'Use cases by industry',
-  description: 'How Faultline checks websites for restaurants, hotels, webshops, gyms, trades, recruitment, agencies and local services: the journeys it follows and the failures it can find.',
+  description: `How ${SITE.name} checks websites for restaurants, hotels, webshops, gyms, trades, recruitment, agencies and local services: the journeys it follows and the failures it can find.`,
   path: '/use-cases',
 });
 

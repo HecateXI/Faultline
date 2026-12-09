@@ -1,21 +1,22 @@
 import type { Metadata } from 'next';
-import { PLANS, type PlanId } from '@/lib/plans';
+import { BRAND } from '@/lib/brand';
+import { PLANNED_FEATURES, PLANS, PLAN_ORDER, type PlanId } from '@/lib/plans';
 
+/** Everything the marketing site says about itself. The brand name is a codename: render it from BRAND only. */
 export const SITE = {
-  name: 'Faultline',
-  tagline: 'Find the problems before your customers do.',
-  description:
-    'Faultline visits your website the way a customer would, on a phone and on a desktop, records evidence of what is broken or contradictory, and tells you what to fix first.',
-  botName: 'FaultlineBot',
+  name: BRAND.name,
+  tagline: BRAND.tagline,
+  botName: BRAND.botName,
+  description: `${BRAND.name} visits your website the way a customer would, on a phone and on a desktop, records evidence of what is broken or contradictory, and tells you what to fix first.`,
 } as const;
 
 export function siteUrl(): string {
   return (process.env.APP_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
 }
 
-/** User-agent suffix the scanner appends to its browser user-agent (configured per deployment). */
-export function botUserAgentSuffix(): string {
-  return process.env.SCANNER_USER_AGENT_SUFFIX ?? `FaultlineBot/0.1 (+${siteUrl()}/bot)`;
+/** Token the scanner adds to its User-Agent (configured per deployment, see .env.example). */
+export function botUserAgentToken(): string {
+  return process.env.SCANNER_USER_AGENT_SUFFIX?.trim() || `${BRAND.botName}/0.1 (+${siteUrl()}/bot)`;
 }
 
 export const NAV_PRIMARY = [
@@ -27,6 +28,7 @@ export const NAV_PRIMARY = [
 
 export const SIGN_IN_HREF = '/login';
 export const SIGN_UP_HREF = '/signup';
+export const SCAN_HREF = '/#scan';
 
 export const FOOTER_GROUPS: Array<{ title: string; links: Array<{ href: string; label: string }> }> = [
   { title: 'Product', links: [
@@ -37,7 +39,7 @@ export const FOOTER_GROUPS: Array<{ title: string; links: Array<{ href: string; 
     { href: '/faq', label: 'FAQ' },
   ] },
   { title: 'Scanner', links: [
-    { href: '/bot', label: 'FaultlineBot' },
+    { href: '/bot', label: BRAND.botName },
     { href: '/bot#opt-out', label: 'Opt out of scans' },
     { href: '/security', label: 'Security' },
   ] },
@@ -53,24 +55,30 @@ export const FOOTER_GROUPS: Array<{ title: string; links: Array<{ href: string; 
   ] },
 ];
 
+export const titleTemplate = `%s · ${BRAND.name}`;
+
 /** Per-page metadata with canonical, Open Graph and Twitter cards. */
 export function pageMeta({ title, description, path, absoluteTitle }: { title: string; description: string; path: string; absoluteTitle?: boolean }): Metadata {
-  const full = absoluteTitle ? title : `${title} · ${SITE.name}`;
+  const full = absoluteTitle ? title : `${title} · ${BRAND.name}`;
+  const image = { url: '/opengraph-image', width: 1200, height: 630, alt: `${BRAND.name}: ${BRAND.tagline}` };
   return {
     title: absoluteTitle ? { absolute: title } : title,
     description,
     alternates: { canonical: path },
-    openGraph: { type: 'website', siteName: SITE.name, title: full, description, url: path, locale: 'en', images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: `${SITE.name} — ${SITE.tagline}` }] },
-    twitter: { card: 'summary_large_image', title: full, description, images: ['/opengraph-image'] },
+    openGraph: { type: 'website', siteName: BRAND.name, title: full, description, url: path, locale: 'en', images: [image] },
+    twitter: { card: 'summary_large_image', title: full, description, images: [image.url] },
   };
 }
 
-export const PLAN_ORDER: PlanId[] = ['free', 'starter', 'professional', 'agency'];
+/** Plans in display order, straight from src/lib/plans.ts. */
+export const PLAN_IDS: readonly PlanId[] = PLAN_ORDER;
+export const PAID_PLAN_IDS: readonly PlanId[] = PLAN_ORDER.filter((id) => PLANS[id].priceEur > 0);
 
 export const PLAN_BLURB: Record<PlanId, string> = {
-  free: 'See what a customer sees. One site, scanned by hand when you want.',
-  starter: 'One business website, checked every week without you remembering to.',
-  professional: 'Several sites or a busy one, checked daily, with deeper scans.',
+  free: 'See what a customer sees. One site, re-scanned by hand when you want.',
+  starter: 'One business website, re-scanned every week without anyone remembering to.',
+  professional: 'A busy site or a few of them, scanned daily and more deeply.',
+  studio: 'For a freelancer looking after up to ten client sites.',
   agency: 'Client sites in one workspace, with reports under your own name.',
 };
 
@@ -83,16 +91,34 @@ export function scheduleLabel(id: PlanId): string {
 
 export function historyLabel(days: number): string {
   if (days >= 730) return `${Math.round(days / 365)} years`;
-  if (days >= 365) return '12 months';
+  if (days > 365) return `${Math.round(days / 30.4)} months`;
+  if (days === 365) return '12 months';
   if (days >= 60) return `${Math.round(days / 30)} months`;
   return `${days} days`;
 }
 
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+export const earlyAccessHref = (id: PlanId) => `/contact?kind=demo&plan=${id}`;
+
+/**
+ * Planned features from src/lib/plans.ts, with the plans each one is meant for (plan names mentioned in the
+ * text; none mentioned = every paid plan). Online checkout is handled separately: it is not a plan feature.
+ */
+export const PLANNED_ROWS: Array<{ label: string; plans: PlanId[] }> = PLANNED_FEATURES
+  .filter((f) => !/^online checkout/i.test(f))
+  .map((f) => {
+    const named = PLAN_ORDER.filter((id) => new RegExp(`\\b${PLANS[id].name}\\b`).test(f));
+    const label = f.replace(/\s+on\s+[A-Z]\w+(?:\s+and\s+[A-Z]\w+)?\s*$/, '').replace(/\s*\((?:[A-Z]\w+(?:,\s*)?)+\)\s*$/, '');
+    return { label, plans: named.length ? named : [...PAID_PLAN_IDS] };
+  });
+
 /** Things we talk about but have not shipped. Always presented as planned, never as included. */
-export const ROADMAP: Array<{ title: string; body: string }> = [
-  { title: 'Authorised customer-journey tests', body: 'With your written permission and proof that you own the site, Faultline would go further than looking: sending a clearly marked test enquiry or walking a booking flow to its last step. Today every scan is passive.' },
-  { title: 'Document and brochure checks', body: 'Comparing what your menu, price list or brochure PDF says with what your pages say. Today Faultline compares pages with each other only.' },
-  { title: 'Email alerts', body: 'A message when a scheduled scan finds something new. Today new issues appear in your dashboard after each scan.' },
-  { title: 'Integrations', body: 'Sending issues to the tools your team already works in. None exist today.' },
-  { title: 'Online checkout', body: 'Paying for a plan by card on this site. Today paid plans are activated by hand during early access.' },
+export const ROADMAP: Array<{ title: string; body: string; stage: 'Next' | 'Later' }> = [
+  { stage: 'Next', title: 'Authorised customer-journey tests', body: `With your written permission and proof that the site is yours, ${BRAND.name} would go one step further than looking: sending a clearly marked test enquiry and confirming that it arrives. Today every scan is passive and nothing is ever submitted.` },
+  { stage: 'Next', title: 'Email alerts', body: 'A message when a scheduled scan finds something new, sent only after the problem has been seen a second time. Today new issues appear in your dashboard after each scan.' },
+  { stage: 'Next', title: 'Daily key-page check', body: 'A short daily look at your home, contact and booking or checkout pages on the Starter and Studio plans, between the weekly full scans.' },
+  { stage: 'Later', title: 'Documents and approved facts', body: 'Comparing your pages with facts you have confirmed and with your own price lists or brochures. Today pages are compared with each other only.' },
+  { stage: 'Later', title: 'Integrations', body: 'Sending issues to the tools your team already works in. None exist today.' },
+  { stage: 'Next', title: 'Online checkout', body: 'Paying for a plan by card on this site. Today paid plans are activated by hand during early access.' },
 ];

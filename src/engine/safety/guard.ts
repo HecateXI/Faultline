@@ -1,3 +1,4 @@
+import { lookup } from 'node:dns/promises';
 import { ALLOWED_PORTS, assertPublicHost, cleanHostname, defaultPort, isFixtureAllowed } from './url';
 
 export type GuardVerdict =
@@ -5,16 +6,26 @@ export type GuardVerdict =
   | { ok: false; reason: string; dnsFailure?: boolean };
 
 const WEB_SCHEMES = new Set(['http:', 'https:', 'ws:', 'wss:']);
+/** Names that always resolve on a working resolver; used to tell "dead domain" from "no DNS at all". */
+const DNS_CANARIES = ['example.com', 'iana.org', 'wikipedia.org'];
 
 /**
  * Per-scan network guard: one instance per collectSite() call. Every outbound request (browser route
  * handler, the in-process egress proxy, the Node link checker, robots.txt) asks this object, and all of
  * them connect to the addresses it returned, so one DNS answer is validated once and then pinned for the
  * whole scan (no second resolution = no DNS-rebinding window inside a scan).
+ *
+ * Residual risk (documented on purpose): the pinned answer is only as good as the resolver. A hostile
+ * authoritative server can still answer differently to different scans, and anything that bypasses this
+ * process (a Chromium feature that opens its own sockets) is not covered. Production therefore runs the
+ * worker as non-root in an isolated container whose egress firewall denies private, link-local and
+ * metadata ranges; this guard is the in-process layer, not the only one.
  */
 export class NetworkGuard {
   private cache = new Map<string, Promise<GuardVerdict>>();
+  private dnsHealth: Promise<boolean> | null = null;
   readonly blockedLog: Array<{ url: string; reason: string }> = [];
+  private blockedHosts = new Set<string>();
 
   checkHost(hostname: string, port: number): Promise<GuardVerdict> {
     const host = cleanHostname(hostname);
@@ -47,5 +58,37 @@ export class NetworkGuard {
 
   noteBlocked(url: string, reason: string): void {
     if (this.blockedLog.length < 500) this.blockedLog.push({ url: url.slice(0, 500), reason });
+    try {
+      const u = new URL(url.includes('://') ? url : `http://${url}`);
+      this.blockedHosts.add(cleanHostname(u.hostname));
+    } catch { /* not a URL */ }
+  }
+
+  /** Was any request to this host refused by the guard during this scan? (Correlates tunnel failures.) */
+  wasBlockedHost(hostname: string): boolean {
+    return this.blockedHosts.has(cleanHostname(hostname));
+  }
+
+  /**
+   * Does this process have a working resolver at all? Checked once per scan, only after a DNS failure.
+   * When no canary resolves either, a DNS failure says nothing about the site (it is the scanner's
+   * network), so callers must treat it as inconclusive instead of "broken".
+   */
+  dnsResolverWorks(): Promise<boolean> {
+    if (!this.dnsHealth) {
+      this.dnsHealth = (async () => {
+        for (const name of DNS_CANARIES) {
+          try {
+            const res = await Promise.race([
+              lookup(name, { all: true }),
+              new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000).unref()),
+            ]);
+            if (res.length) return true;
+          } catch { /* try the next canary */ }
+        }
+        return false;
+      })();
+    }
+    return this.dnsHealth;
   }
 }

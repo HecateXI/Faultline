@@ -4,11 +4,11 @@ import { ALL_FAQ, FAQ_GROUPS } from '@/components/marketing/faq-data';
 import { FaqList } from '@/components/marketing/faq-list';
 import { FinalCta } from '@/components/marketing/final-cta';
 import { Container, JsonLd, PageHero } from '@/components/marketing/layout';
-import { pageMeta } from '@/components/marketing/site';
+import { SITE, pageMeta } from '@/components/marketing/site';
 
 export const metadata: Metadata = pageMeta({
   title: 'Questions and answers',
-  description: 'What a Faultline scan does and does not do to your website, how the report and score work, how plans are activated, and how to opt out of scans.',
+  description: `What a ${SITE.name} scan does and does not do to your website, how the report and score work, how plans are activated, and how to opt out of scans.`,
   path: '/faq',
 });
 

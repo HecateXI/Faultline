@@ -1,7 +1,8 @@
 import Link from 'next/link';
-import { Logo } from '@/components/brand/logo';
+import { BRAND } from '@/lib/brand';
 import { Container, FaultRule } from './layout';
-import { FOOTER_GROUPS, SITE } from './site';
+import { FOOTER_GROUPS } from './site';
+import { Wordmark } from './wordmark';
 
 export function SiteFooter() {
   return (
@@ -9,8 +10,8 @@ export function SiteFooter() {
       <Container className="pb-10 pt-14 lg:pt-16">
         <div className="grid gap-x-6 gap-y-12 lg:grid-cols-12">
           <div className="lg:col-span-4">
-            <Link href="/" aria-label="Faultline home" className="inline-block rounded-sm"><Logo /></Link>
-            <p className="mt-4 max-w-[22rem] text-sm leading-6 text-ink-2">{SITE.tagline} A read-only crash-test for business websites, with evidence for everything it reports.</p>
+            <Link href="/" aria-label={`${BRAND.name} home`} className="inline-block rounded-sm"><Wordmark /></Link>
+            <p className="mt-4 max-w-[22rem] text-sm leading-6 text-ink-2">{BRAND.tagline} A read-only crash-test for business websites, with evidence for everything it reports.</p>
           </div>
           <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4 lg:col-span-8">
             {FOOTER_GROUPS.map((g) => (
@@ -27,7 +28,7 @@ export function SiteFooter() {
         </div>
         <FaultRule className="mt-14" />
         <div className="mt-5 flex flex-col gap-2 text-xs text-ink-3 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} Faultline. Early access. Prices are introductory.</p>
+          <p>© {new Date().getFullYear()} {BRAND.name}. Early access. Prices are introductory and exclude VAT.</p>
           <p>Scans are passive: no forms submitted, no logins, no security testing.</p>
         </div>
       </Container>

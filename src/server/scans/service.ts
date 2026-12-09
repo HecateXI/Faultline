@@ -139,27 +139,28 @@ export async function createFreeScan(input: { url: string; ipHash: string | null
   if (existing) return { ok: true, token: existing, reused: true };
 
   const limited = (retryAfterSec: number, message: string): CreateFreeScanResult => ({ ok: false, code: 'rate_limited', message, retryAfterSec });
-  const ipHour = await rateLimit(`freescan:ip:h:${ip}`, FREE_SCAN_RATE.perIpPerHour, 3600);
-  if (!ipHour.ok) return limited(ipHour.retryAfterSec, 'You have started several free scans in the last hour. Please try again later, or create an account to scan more.');
-  const ipDay = await rateLimit(`freescan:ip:d:${ip}`, FREE_SCAN_RATE.perIpPerDay, 86400);
-  if (!ipDay.ok) return limited(ipDay.retryAfterSec, 'You have reached the daily limit for free scans. Please try again tomorrow, or create an account to scan more.');
-  const hostDay = await rateLimit(`freescan:host:d:${host}`, FREE_SCAN_RATE.perHostPerDay, 86400);
-  if (!hostDay.ok) return limited(hostDay.retryAfterSec, 'This website has already been scanned today. Please try again tomorrow.');
-  const global = await rateLimit('freescan:global:h', FREE_SCAN_RATE.globalPerHour, 3600);
-  if (!global.ok) return limited(global.retryAfterSec, 'Free scans are in high demand right now. Please try again in a little while.');
-
-  return withAnon(async (tx) => {
-    // Serialize creation per host so two simultaneous requests share one scan.
+  return withAnon(async (tx): Promise<CreateFreeScanResult> => {
+    // Serialize creation per host so simultaneous requests share one scan (and only the creator is rate limited).
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${'freescan:' + host}))`);
     const again = await findReusableFreeScan(tx, host);
-    if (again) return { ok: true, token: again, reused: true } as const;
+    if (again) return { ok: true, token: again, reused: true };
+
+    const ipHour = await rateLimit(`freescan:ip:h:${ip}`, FREE_SCAN_RATE.perIpPerHour, 3600);
+    if (!ipHour.ok) return limited(ipHour.retryAfterSec, 'You have started several free scans in the last hour. Please try again later, or create an account to scan more.');
+    const ipDay = await rateLimit(`freescan:ip:d:${ip}`, FREE_SCAN_RATE.perIpPerDay, 86400);
+    if (!ipDay.ok) return limited(ipDay.retryAfterSec, 'You have reached the daily limit for free scans. Please try again tomorrow, or create an account to scan more.');
+    const hostDay = await rateLimit(`freescan:host:d:${host}`, FREE_SCAN_RATE.perHostPerDay, 86400);
+    if (!hostDay.ok) return limited(hostDay.retryAfterSec, 'This website has already been scanned today. Please try again tomorrow.');
+    const global = await rateLimit('freescan:global:h', FREE_SCAN_RATE.globalPerHour, 3600);
+    if (!global.ok) return limited(global.retryAfterSec, 'Free scans are in high demand right now. Please try again in a little while.');
+
     const token = randomToken(24);
     await tx.insert(schema.scans).values({
       orgId: null, siteId: null, createdBy: null, targetUrl: n.url, hostname: host, kind: 'public', origin: 'free',
       limits: FREE_SCAN_LIMITS, progress: { phase: 'queued', message: 'Waiting to start', percent: 0, pagesVisited: 0, pagesPlanned: 0, events: [] },
       shareToken: token, shareExpiresAt: new Date(Date.now() + FREE_SHARE_DAYS * DAY_MS), requesterIpHash: input.ipHash,
     });
-    return { ok: true, token, reused: false } as const;
+    return { ok: true, token, reused: false };
   });
 }
 

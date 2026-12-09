@@ -6,19 +6,21 @@ import {
 const CRITICAL_PURPOSES: ControlPurpose[] = ['booking', 'checkout', 'quote', 'contact'];
 const PURPOSE_GOAL: Record<string, string> = { booking: 'book', quote: 'ask for a quote', checkout: 'pay', contact: 'get in touch', call: 'call you', email: 'email you', menu: 'open the menu' };
 
-/** Describe the covering element in words a site owner recognises. */
+/** Describe the covering element in words a site owner recognises, e.g. "a fixed banner containing the text 'We use cookies…'". */
 export function describeCover(o: NonNullable<InteractiveRef['obstruction']>): { short: string; long: string } {
   const text = clean(o.byText);
-  const hay = `${text} ${o.bySelector}`.toLowerCase();
+  const sel = o.bySelector.toLowerCase();
+  const hay = `${text} ${sel}`.toLowerCase();
   const pos = /fixed/i.test(o.byPosition) ? 'fixed ' : /sticky/i.test(o.byPosition) ? 'sticky ' : '';
-  let short = `another ${pos}element`.replace('another fixed', 'a fixed').replace('another sticky', 'a sticky');
-  if (/cookie|consent|gdpr|privacy/.test(hay)) short = 'the cookie banner';
-  else if (/chat|messenger|whatsapp|intercom|tawk|crisp|livechat/.test(hay)) short = 'the chat widget';
-  else if (/newsletter|subscribe|sign up|signup|popup|pop-up|modal|overlay/.test(hay)) short = 'a pop-up';
-  else if (/\bheader\b|navbar|\bnav\b/.test(o.bySelector.toLowerCase())) short = `the ${pos}header bar`;
-  else if (/\bfooter\b|bottom-bar|sticky-bar/.test(o.bySelector.toLowerCase())) short = `a ${pos}bar at the bottom of the screen`;
-  const kind = pos ? `a ${pos}element` : 'an element';
-  const long = text ? `${kind} containing the text ${q(text, 70)}` : `${kind} with no text (${clip(o.bySelector, 60)})`;
+  let short: string; let noun: string;
+  if (/cookie|consent|gdpr|privacy|cookiebot|onetrust/.test(hay)) { short = 'the cookie banner'; noun = 'banner'; }
+  else if (/chat|messenger|whatsapp|intercom|tawk|crisp|livechat|zendesk|drift/.test(hay)) { short = 'the chat widget'; noun = 'chat widget'; }
+  else if (/newsletter|subscribe|sign up|signup|popup|pop-up|modal|overlay|lightbox|dialog/.test(hay)) { short = 'a pop-up'; noun = 'pop-up'; }
+  else if (/\bheader\b|navbar|\bnav\b|top-?bar|masthead/.test(sel)) { short = `the ${pos}header bar`; noun = 'header bar'; }
+  else if (/\bfooter\b|bottom-?bar|sticky-?bar|\bbar\b/.test(sel)) { short = `a ${pos}bar at the bottom of the screen`; noun = 'bar'; }
+  else { short = pos ? `a ${pos}element` : 'another element'; noun = 'element'; }
+  const article = /^[aeiou]/.test(`${pos}${noun}`) ? 'an' : 'a';
+  const long = text ? `${article} ${pos}${noun} containing the text ${q(text, 70)}` : `${article} ${pos}${noun} with no text (${clip(o.bySelector, 60)})`;
   return { short, long };
 }
 

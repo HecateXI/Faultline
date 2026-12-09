@@ -1,3 +1,4 @@
+import { BRAND } from '@/lib/brand';
 import { getSession, hasRole } from '@/server/auth';
 import { audit } from '@/server/audit';
 import { rateLimit } from '@/server/rate-limit';
@@ -15,7 +16,7 @@ export const GET = handler('GET /api/app/export', async () => {
   const data = await exportOrgData(session.org.id);
   if (!data) return notFound();
   await audit({ orgId: session.org.id, userId: session.user.id, action: 'org.export', targetType: 'organization', targetId: session.org.id });
-  const filename = `faultline-export-${session.org.slug.replace(/[^a-z0-9-]/g, '')}-${new Date().toISOString().slice(0, 10)}.json`;
+  const filename = `${BRAND.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-export-${session.org.slug.replace(/[^a-z0-9-]/g, '')}-${new Date().toISOString().slice(0, 10)}.json`;
   return new Response(JSON.stringify(data, null, 2), {
     status: 200,
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="${filename}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },

@@ -16,6 +16,7 @@ import { schema, type Tx } from '@/db/client';
 import { withOrg } from '@/db/tenant';
 import type { Site } from '@/db/schema';
 import { normalizeTargetUrl } from '@/engine/safety/url';
+import { BRAND } from '@/lib/brand';
 import { PLANS } from '@/lib/plans';
 import { audit } from '@/server/audit';
 import { randomToken } from '@/server/crypto';
@@ -190,9 +191,10 @@ export type VerifySiteResult =
   | { ok: true; method: VerificationMethod; alreadyVerified?: boolean }
   | (Fail<'not_found' | 'forbidden' | 'rate_limited' | 'not_verified'> & { attempts?: VerificationAttempt[] });
 
-export const VERIFICATION_META_NAME = 'faultline-verification';
-export const VERIFICATION_FILE_PATH = '/.well-known/faultline-verification.txt';
-export const verificationTxtRecord = (token: string) => `faultline-verification=${token}`;
+/** "faultline-verification" while the product name is the codename; derived from the single brand constant. */
+export const VERIFICATION_META_NAME = `${BRAND.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-verification`;
+export const VERIFICATION_FILE_PATH = `/.well-known/${VERIFICATION_META_NAME}.txt`;
+export const verificationTxtRecord = (token: string) => `${VERIFICATION_META_NAME}=${token}`;
 
 /** Extract the content of <meta name="faultline-verification"> tags from HTML, as text. The HTML is never rendered. */
 export function extractVerificationMeta(html: string): string[] {
@@ -201,7 +203,8 @@ export function extractVerificationMeta(html: string): string[] {
   for (const m of head.matchAll(/<meta\b[^>]{0,2000}>/gi)) {
     const tag = m[0];
     const attr = (name: string): string | null => {
-      const a = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i').exec(tag);
+      // Preceded by whitespace (or a slash), so "data-name=" or "xcontent=" never match.
+      const a = new RegExp(`[\\s/]${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i').exec(tag);
       return a ? (a[1] ?? a[2] ?? a[3] ?? '').trim() : null;
     };
     if (attr('name')?.toLowerCase() === VERIFICATION_META_NAME) { const c = attr('content'); if (c) out.push(c); }
@@ -265,7 +268,7 @@ export async function verifySite(input: { orgId: string; siteId: string; userId?
       const records = await network.resolveTxt(target.hostname);
       if (records === null) attempts.push({ method: 'dns', ok: false, detail: 'DNS verification is not possible for this address.' });
       else if (records.some((r) => r.trim() === verificationTxtRecord(token))) { method = 'dns'; attempts.push({ method: 'dns', ok: true, detail: 'Verification TXT record found.' }); }
-      else attempts.push({ method: 'dns', ok: false, detail: records.some((r) => r.trim().startsWith('faultline-verification=')) ? 'A verification TXT record was found, but it does not match this site\'s token.' : 'No verification TXT record was found.' });
+      else attempts.push({ method: 'dns', ok: false, detail: records.some((r) => r.trim().startsWith(`${VERIFICATION_META_NAME}=`)) ? 'A verification TXT record was found, but it does not match this site\'s token.' : 'No verification TXT record was found.' });
     } catch (e) { console.error('[verify] dns check failed', e); attempts.push({ method: 'dns', ok: false, detail: 'The DNS records could not be read.' }); }
   }
 

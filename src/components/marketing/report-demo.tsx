@@ -3,6 +3,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { ConfidenceBadge, SeverityBadge, SeverityGlyph } from '@/components/ui/badge';
 import { ScoreDial, scoreTone, scoreWord } from '@/components/ui/score';
 import { CATEGORY_LABELS, type Category, type Confidence, type Severity } from '@/engine/types';
+import { BRAND } from '@/lib/brand';
 import { cn } from '@/lib/cn';
 
 /* Everything in this file is an illustration for a business that does not exist. */
@@ -75,6 +76,11 @@ const ISSUES: DemoIssue[] = [
   },
 ];
 
+const UNTESTED = [
+  { title: 'Accessibility', count: 5, why: 'the scan reached its time limit before these ran' },
+  { title: 'Forms deliver messages', count: 1, why: 'a public scan never submits a form' },
+];
+
 const BAR_TONE = { pass: 'bg-pass', medium: 'bg-medium', high: 'bg-high', critical: 'bg-critical', untested: '' } as const;
 
 export function ReportDemo({ className }: { className?: string }) {
@@ -95,7 +101,7 @@ export function ReportDemo({ className }: { className?: string }) {
   }
 
   return (
-    <figure className={cn('overflow-hidden rounded-lg border border-line-strong bg-surface shadow-md', className)} aria-label="Example Faultline report for a fictional business">
+    <figure className={cn('overflow-hidden rounded-lg border border-line-strong bg-surface', className)} aria-label={`Example ${BRAND.name} report for a fictional business`}>
       {/* Report chrome */}
       <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-4 py-2.5">
         <div className="flex min-w-0 items-baseline gap-3">
@@ -133,7 +139,7 @@ export function ReportDemo({ className }: { className?: string }) {
             <dl className="mono mt-5 hidden space-y-1.5 border-t border-line pt-4 text-2xs lg:block">
               <div className="flex justify-between gap-3"><dt className="text-ink-3">pages scanned</dt><dd className="tabular text-ink">{DEMO.pages}</dd></div>
               <div className="flex justify-between gap-3"><dt className="text-ink-3">links checked</dt><dd className="tabular text-ink">64</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-ink-3">checks not tested</dt><dd className="tabular text-ink">4</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-ink-3">checks not tested</dt><dd className="tabular text-ink">{UNTESTED.reduce((n, u) => n + u.count, 0)}</dd></div>
             </dl>
           </div>
         </div>
@@ -173,6 +179,15 @@ export function ReportDemo({ className }: { className?: string }) {
                 </button>
               );
             })}
+          </div>
+          <div className="hidden border-t border-line px-4 py-3.5 lg:block">
+            <p className="eyebrow flex items-center gap-2"><span aria-hidden="true" className="size-2 rounded-full border border-dashed border-ink-3" />Not tested · {UNTESTED.reduce((n, u) => n + u.count, 0)} checks</p>
+            <ul className="mt-2 space-y-1.5">
+              {UNTESTED.map((u) => (
+                <li key={u.title} className="text-xs leading-[1.125rem] text-ink-2"><span className="text-ink">{u.title}</span> · {u.why}</li>
+              ))}
+            </ul>
+            <p className="mt-2 text-2xs leading-4 text-ink-3">Left out of the score. Never counted as a pass or a fail.</p>
           </div>
         </div>
 
@@ -234,41 +249,39 @@ function Facts({ rows }: { rows: Array<[string, ReactNode]> }) {
 function PhoneEvidence() {
   return (
     <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
-      <div className="w-[176px] shrink-0 rounded-[20px] border border-line-strong bg-surface p-[5px]" role="img" aria-label="Drawing of a phone screen: a cookie banner covers the Book now button, outlined in red">
+      <div className="w-[176px] shrink-0 rounded-[20px] border border-line-strong bg-surface p-[5px]" role="img" aria-label="Drawing of a phone screen: a cookie banner covers the lower half of the contact page. A red rectangle marks where the Book now button sits underneath it.">
         <div className="relative h-[268px] overflow-hidden rounded-[15px] border border-line bg-bg">
-          <div className="flex items-center justify-between border-b border-line px-2.5 py-2">
+          <div className="flex h-8 items-center justify-between border-b border-line px-2.5">
             <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[2px] bg-ink" /><Bar w="44px" className="bg-ink-3" /></span>
             <span className="flex flex-col gap-[3px]"><span className="h-px w-3 bg-ink-2" /><span className="h-px w-3 bg-ink-2" /><span className="h-px w-3 bg-ink-2" /></span>
           </div>
           <div className="px-2.5 pt-3">
             <span className="block text-[11px] font-semibold leading-none tracking-[-0.02em] text-ink">Contact us</span>
             <div className="mt-2.5 space-y-1.5"><Bar w="100%" /><Bar w="92%" /><Bar w="64%" /></div>
-            <div className="mt-3 h-11 rounded-[3px] border border-line bg-surface-2" />
-            <div className="mt-2.5 space-y-1.5"><Bar w="88%" /><Bar w="70%" /></div>
+            <div className="mt-3 h-9 rounded-[3px] border border-line bg-surface-2" />
           </div>
-          <span className="absolute inset-x-2.5 top-[164px] flex h-7 items-center justify-center rounded-[3px] bg-ink text-[10px] font-medium text-bg">Book now</span>
-          {/* The cookie banner that covers the button */}
-          <div className="absolute inset-x-0 bottom-0 top-[178px] border-t border-line-strong bg-surface px-2.5 pt-3">
+          {/* The cookie banner, drawn on top of the "Book now" button */}
+          <div className="absolute inset-x-0 bottom-0 top-[136px] border-t border-line-strong bg-surface px-2.5 pt-2.5">
             <span className="block text-[9px] font-semibold leading-none text-ink">We value your privacy</span>
             <div className="mt-2 space-y-1"><Bar w="100%" className="h-1" /><Bar w="78%" className="h-1" /></div>
-            <div className="mt-2.5 flex gap-1.5">
+            <div className="absolute inset-x-2.5 bottom-2.5 flex gap-1.5">
               <span className="flex h-5 flex-1 items-center justify-center rounded-[3px] border border-line-strong text-[8px] text-ink-2">Settings</span>
               <span className="flex h-5 flex-1 items-center justify-center rounded-[3px] bg-ink-2 text-[8px] text-bg">Accept all</span>
             </div>
           </div>
-          {/* Highlight rectangle: where the button is */}
-          <span className="absolute inset-x-1.5 top-[160px] h-9 rounded-[3px] border-2 border-critical" />
-          <span className="mono absolute left-1.5 top-[143px] rounded-[2px] bg-critical px-1 py-px text-[8px] leading-[13px] text-white">a.btn-book · covered</span>
+          {/* Highlight: where "Book now" is, underneath the banner */}
+          <span className="absolute inset-x-2 top-[182px] h-10 rounded-[3px] border-2 border-critical" />
+          <span className="mono absolute right-2 top-[167px] rounded-[2px] bg-critical px-1 text-[8px] leading-[13px] text-white">1</span>
         </div>
       </div>
       <div className="w-full min-w-0 sm:pt-1">
         <Facts rows={[
-          ['element', 'a.btn-book'],
+          ['1 element', 'a.btn-book "Book now"'],
           ['covered by', 'div#cookie-banner'],
           ['tap test', '5 of 5 points blocked'],
           ['desktop', 'not affected'],
         ]} />
-        <p className="mt-3 border-t border-line pt-3 text-xs leading-[1.125rem] text-ink-2">Faultline tests whether the centre and corners of each main button can actually be reached, the way a finger would.</p>
+        <p className="mt-3 border-t border-line pt-3 text-xs leading-[1.125rem] text-ink-2">The scanner checks whether the centre and corners of each main button can be reached, the way a finger would. Here every point lands on the banner.</p>
       </div>
     </div>
   );
@@ -295,7 +308,7 @@ function HttpEvidence() {
       <Facts rows={[
         ['link text', '"Treatments & prices"'],
         ['found on', '/, /team, /contact'],
-        ['checked', 'twice, 40 s apart'],
+        ['kind', 'link to a page on the same site'],
       ]} />
     </div>
   );
@@ -320,7 +333,7 @@ function ComparisonEvidence() {
       </div>
       <p className="mt-3 flex gap-2 text-xs leading-[1.125rem] text-ink-2">
         <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full border border-ink-3" />
-        Suspected, not confirmed: Faultline cannot know which price is right, or whether one is a deliberate offer. It reports that they differ and shows where.
+        Suspected, not confirmed: {BRAND.name} cannot know which price is right, or whether one is a deliberate offer. It reports that they differ and shows where.
       </p>
     </div>
   );

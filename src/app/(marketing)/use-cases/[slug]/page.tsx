@@ -7,7 +7,7 @@ import { FinalCta } from '@/components/marketing/final-cta';
 import { JourneyTrace } from '@/components/marketing/journey-trace';
 import { Container, Eyebrow, Section, SectionHeader } from '@/components/marketing/layout';
 import { ScanForm } from '@/components/marketing/scan-form';
-import { pageMeta } from '@/components/marketing/site';
+import { SITE, pageMeta } from '@/components/marketing/site';
 import { USE_CASES, useCaseBySlug } from '@/components/marketing/use-cases-data';
 import { CATEGORY_LABELS } from '@/engine/types';
 
@@ -44,7 +44,7 @@ export default async function UseCasePage({ params }: { params: Promise<{ slug: 
 
       <Section labelledBy="journeys-title" tone="surface">
         <SectionHeader index="01" eyebrow="Journeys" id="journeys-title" title="The paths a customer takes on this kind of site.">
-          <p>Faultline follows each of these as far as a visitor can go by looking and navigating. It stops before anything that would send, book, order or pay.</p>
+          <p>{SITE.name} follows each of these as far as a visitor can go by looking and navigating. It stops before anything that would send, book, order or pay.</p>
         </SectionHeader>
         <ol className="mt-12 grid overflow-hidden rounded-lg border border-line lg:mt-16 lg:grid-cols-3 lg:divide-x lg:divide-line">
           {u.journeys.map((j, i) => (

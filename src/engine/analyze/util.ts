@@ -2,7 +2,7 @@
  * Shared, pure helpers for detectors. No network, no clock, no randomness.
  */
 import type {
-  CheckResult, CheckStatus, Evidence, FindingDraft, InteractiveRef, LinkCheck, PageSnapshot, PageType, Rect,
+  CheckResult, CheckStatus, ControlPurpose, Evidence, FindingDraft, InteractiveRef, LinkCheck, PageSnapshot, PageType, Rect,
   Severity, SiteSnapshot, ViewSnapshot, Viewport,
 } from '../types';
 import { CHECK_CATALOG, type CheckKey } from './catalog';
@@ -206,7 +206,18 @@ export function classifyStatus(status: number | null, error: string | null, inte
 export function classifyLinkCheck(lc: LinkCheck): DestState {
   if (lc.inconclusive) return 'inconclusive';
   if (lc.ok) return 'ok';
+  // Firewalls often answer automated HEAD/GET requests with 503; only a browser visit makes 503 meaningful.
+  if (lc.status === 503 && lc.method !== 'BROWSER') return 'inconclusive';
   return classifyStatus(lc.status, lc.error, lc.internal);
+}
+
+/**
+ * A crawled page that answered 404/410 and was reached through a link is reported once, as a broken link
+ * (links.internal_broken), unless it is a key page (contact, booking, checkout): those are reported under
+ * availability.pages_load with critical severity. Every other failed page is reported under availability.
+ */
+export function reportedAsBrokenLink(p: PageSnapshot): boolean {
+  return (p.status === 404 || p.status === 410) && !!p.discoveredFrom && !isKeyPage(p);
 }
 
 /* ------------------------------------------------------------------ analysis context */
@@ -227,11 +238,11 @@ export interface Ctx {
   pageType(url: string | undefined): PageType | null;
 }
 
-const ctxCache = new WeakMap<SiteSnapshot, Ctx>();
-
+/**
+ * Build the lookup context for a snapshot. Deliberately not cached: detectors must stay pure even when a
+ * caller mutates and re-analyses the same snapshot object, and building it is linear in the snapshot size.
+ */
 export function getCtx(snapshot: SiteSnapshot): Ctx {
-  const cached = ctxCache.get(snapshot);
-  if (cached) return cached;
   const pages = snapshot.pages ?? [];
   const loaded = pages.filter(isLoaded);
   const targetNorm = normUrl(snapshot.target.url);
@@ -272,7 +283,6 @@ export function getCtx(snapshot: SiteSnapshot): Ctx {
     },
     pageType(url) { return url ? pageByUrl.get(normUrl(url))?.pageType ?? null : null; },
   };
-  ctxCache.set(snapshot, ctx);
   return ctx;
 }
 
@@ -342,6 +352,28 @@ export function findControl(p: PageSnapshot, selector: string): { viewport: View
 }
 
 export function compact<T>(items: Array<T | null | undefined | false>): T[] { return items.filter(Boolean) as T[]; }
+
+/** Purposes of the controls customers press when they are ready to act. */
+export const CTA_PURPOSES: ControlPurpose[] = ['booking', 'quote', 'checkout', 'contact'];
+export interface CtaCandidate { page: PageSnapshot; viewport: Viewport; control: InteractiveRef }
+
+/**
+ * The call-to-action controls judged by journeys.primary_cta_works: visible, enabled booking / quote /
+ * checkout / contact controls marked as prominent; when none is marked prominent, any such control that
+ * has a destination. links.dead_controls skips these so the same control is not reported twice.
+ */
+export function ctaCandidates(ctx: Ctx): CtaCandidate[] {
+  const all: CtaCandidate[] = [];
+  for (const p of ctx.loaded) {
+    for (const [vp, view] of viewsOf(p)) {
+      for (const c of view.interactive) {
+        if (c.visible && !c.disabled && CTA_PURPOSES.includes(c.purpose)) all.push({ page: p, viewport: vp, control: c });
+      }
+    }
+  }
+  const primary = all.filter((x) => x.control.isPrimaryCta);
+  return primary.length > 0 ? primary : all.filter((x) => !!clean(x.control.href));
+}
 
 /**
  * Keep reports readable: when a check produces many similar findings, keep the most important `keep`

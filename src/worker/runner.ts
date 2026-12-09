@@ -155,7 +155,8 @@ export async function processScan(scan: Scan, deps: JobDeps): Promise<JobOutcome
   const base = { scanId: scan.id, host: scan.hostname, origin: scan.origin, attempt: scan.attempts };
   const startedAt = Date.now();
   const controller = new AbortController();
-  const hardTimeoutMs = scan.limits.maxDurationMs + deps.timeoutGraceMs;
+  const maxDurationMs = Number(scan.limits?.maxDurationMs);
+  const hardTimeoutMs = (Number.isFinite(maxDurationMs) && maxDurationMs > 0 ? maxDurationMs : 600_000) + deps.timeoutGraceMs;
   let rejectRace: (e: Error) => void = () => {};
   const aborted = new Promise<never>((_, reject) => { rejectRace = reject; });
   aborted.catch(() => {});
@@ -203,6 +204,9 @@ export async function processScan(scan: Scan, deps: JobDeps): Promise<JobOutcome
   const sink = createArtifactSink(db, scan);
   try {
     log('job.start', { ...base, hardTimeoutMs });
+    // Still ours? (A worker that stalled past the stale threshold may have lost the scan to another worker.)
+    const owned = await db.update(schema.scans).set({ heartbeatAt: sql`now()` }).where(mine(scan, workerId)).returning({ id: schema.scans.id });
+    if (!owned.length) throw new LostLockError();
     await sink.reset(); // artifacts of a previous attempt
 
     // The owner may have opted out after the scan was queued.
@@ -219,6 +223,7 @@ export async function processScan(scan: Scan, deps: JobDeps): Promise<JobOutcome
       aborted,
     ]);
     if (controller.signal.aborted) throw controller.signal.reason;
+    sink.close(); // the engine is done; nothing may be added after this point
 
     await closeProgress();
     await db.update(schema.scans).set({ progress: { phase: 'saving', percent: 99, message: 'Saving results', pagesVisited: snapshot.pages.length, pagesPlanned: snapshot.pages.length, events: [] } }).where(mine(scan, workerId));
@@ -237,10 +242,12 @@ export async function processScan(scan: Scan, deps: JobDeps): Promise<JobOutcome
     });
     return { outcome: summary.status, summary };
   } catch (err) {
+    sink.close();
     await closeProgress();
     const reason = controller.signal.aborted && controller.signal.reason instanceof Error ? controller.signal.reason : err;
 
     if (reason instanceof LostLockError || err instanceof ScanNotActiveError) {
+      await sink.discardOwn().catch((e) => console.error(`[worker] could not discard artifacts of lost scan ${scan.id}`, e));
       log('job.lost', { ...base, error: errText(reason) });
       return { outcome: 'lost' };
     }
@@ -255,19 +262,22 @@ export async function processScan(scan: Scan, deps: JobDeps): Promise<JobOutcome
     try {
       if (scan.attempts < deps.maxAttempts) {
         const delayMs = deps.retryBackoffMs(scan.attempts);
-        await db.update(schema.scans).set({
+        const requeued = await db.update(schema.scans).set({
           status: 'queued', lockedBy: null, heartbeatAt: null, queuedAt: sql`now() + make_interval(secs => ${delayMs / 1000})`,
           progress: { phase: 'queued', message: 'Something went wrong; trying again shortly', percent: 0, events: [] },
-        }).where(mine(scan, workerId));
+        }).where(mine(scan, workerId)).returning({ id: schema.scans.id });
+        if (!requeued.length) { log('job.lost', { ...base, error: errText(reason) }); return { outcome: 'lost' }; }
         log('job.retry', { ...base, durationMs: Date.now() - startedAt, delayMs, error: errText(reason) });
         return { outcome: 'retry', delayMs };
       }
-      await db.update(schema.scans).set({
+      const failed = await db.update(schema.scans).set({
         status: 'failed', lockedBy: null, heartbeatAt: null, finishedAt: sql`now()`,
         error: reason instanceof ScanTimeoutError ? USER_ERROR_TIMEOUT : USER_ERROR_INTERNAL,
         progress: { phase: 'done', percent: 100, message: 'Scan failed', events: [] },
-      }).where(mine(scan, workerId));
-      await sink.reset().catch(() => {});
+      }).where(mine(scan, workerId)).returning({ id: schema.scans.id });
+      // Another worker owns the scan now (or it was canceled): leave its rows and files alone.
+      if (!failed.length) { log('job.lost', { ...base, error: errText(reason) }); return { outcome: 'lost' }; }
+      await sink.reset().catch(() => {}); // a failed scan has no report, so its partial screenshots are not kept
       log('job.failed', { ...base, durationMs: Date.now() - startedAt, error: errText(reason) });
       return { outcome: 'failed' };
     } catch (e2) {
@@ -275,6 +285,7 @@ export async function processScan(scan: Scan, deps: JobDeps): Promise<JobOutcome
       return { outcome: 'lost' };
     }
   } finally {
+    sink.close();
     clearTimeout(timeout);
     clearInterval(heartbeat);
     deps.shutdownSignal?.removeEventListener('abort', onShutdown);
@@ -381,7 +392,10 @@ async function deleteScans(db: Db, ids: string[]): Promise<void> {
   }
 }
 
-/** Daily housekeeping: old anonymous scans (+ artifacts), scans beyond the plan's history, expired sessions, rate-limit windows. */
+/**
+ * Daily housekeeping: anonymous free scans older than 30 days (+ stored artifacts), organization scans older than
+ * the plan's historyDays (except each site's latest scan), expired sessions, old rate-limit windows, dead worker rows.
+ */
 export async function runRetention(opts: { log?: LogFn; db?: Db } = {}): Promise<RetentionResult> {
   const db = opts.db ?? ownerDb();
   const free = (await db.execute(sql`
@@ -394,7 +408,9 @@ export async function runRetention(opts: { log?: LogFn; db?: Db } = {}): Promise
     const old = (await db.execute(sql`
       SELECT s.id FROM scans s JOIN organizations o ON o.id = s.org_id
       WHERE o.plan = ${plan.id}::plan_tier AND s.status NOT IN ('queued','running')
-        AND s.created_at < now() - make_interval(days => ${plan.historyDays})`)) as unknown as Array<{ id: string }>;
+        AND s.created_at < now() - make_interval(days => ${plan.historyDays})
+        -- a site's most recent scan is kept so its dashboard and open issues keep their evidence
+        AND NOT EXISTS (SELECT 1 FROM sites st WHERE st.last_scan_id = s.id)`)) as unknown as Array<{ id: string }>;
     await deleteScans(db, old.map((r) => r.id));
     orgScans += old.length;
   }

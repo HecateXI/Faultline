@@ -12,13 +12,17 @@ import { PlanStrip } from '@/components/marketing/pricing';
 import { ReportDemo } from '@/components/marketing/report-demo';
 import { FinalCta } from '@/components/marketing/final-cta';
 import { ScanForm } from '@/components/marketing/scan-form';
-import { PLAN_ORDER, SITE, pageMeta, siteUrl } from '@/components/marketing/site';
+import { SITE, pageMeta } from '@/components/marketing/site';
+import { homeLd } from '@/components/marketing/structured-data';
 import { EvidenceVignette, RankVignette, VisitVignette } from '@/components/marketing/vignettes';
 import { CATEGORY_LABELS, VIEWPORTS } from '@/engine/types';
-import { FREE_SCAN_LIMITS, PLANS } from '@/lib/plans';
+import { FREE_SCAN_LIMITS, PLANS, PLAN_ORDER } from '@/lib/plans';
+
+const whiteLabelPlans = PLAN_ORDER.filter((id) => PLANS[id].whiteLabelReports).map((id) => PLANS[id].name).join(' and ');
+const freeSeconds = Math.round(FREE_SCAN_LIMITS.maxDurationMs / 1000);
 
 export const metadata: Metadata = pageMeta({
-  title: 'Faultline — Find out what is broken on your website before customers do',
+  title: `${SITE.name}: find out what is broken on your website before customers do`,
   description: SITE.description,
   path: '/',
   absoluteTitle: true,
@@ -33,27 +37,17 @@ const STEPS = [
 const BOUNDARIES: Array<{ tag: 'Never' | 'Always'; title: string; body: string }> = [
   { tag: 'Never', title: 'Submits a form, books or orders', body: 'It checks that your form can be found and used. It does not send it, so no test enquiries land in your inbox.' },
   { tag: 'Never', title: 'Logs in', body: 'Only pages any visitor can open without a password are visited.' },
-  { tag: 'Never', title: 'Tests for security vulnerabilities', body: 'Faultline is not a penetration test and does not probe, guess addresses or try inputs.' },
+  { tag: 'Never', title: 'Tests for security vulnerabilities', body: `${SITE.name} is not a penetration test. It does not probe, guess addresses or try inputs.` },
   { tag: 'Always', title: 'Respects robots.txt', body: 'If your site asks crawlers to stay out of a page, or out entirely, the scanner stays out and says so in the report.' },
-  { tag: 'Always', title: 'Identifies itself', body: 'Requests carry the name FaultlineBot and a link to a page that explains it and how to block it.' },
+  { tag: 'Always', title: 'Identifies itself', body: `Requests carry the name ${SITE.botName} and a link to a page that explains it and how to block it.` },
   { tag: 'Never', title: 'Claims to know what you lost', body: 'No invented euro figures. The report describes what a customer would run into, and how sure we are.' },
 ];
 
 export default function HomePage() {
-  const url = siteUrl();
   const teaser = FAQ_TEASER.map((q) => ALL_FAQ.find((f) => f.q === q)).filter((f) => f !== undefined);
   return (
     <>
-      <JsonLd data={{
-        '@context': 'https://schema.org', '@graph': [
-          { '@type': 'Organization', '@id': `${url}/#org`, name: SITE.name, url, slogan: SITE.tagline, description: SITE.description },
-          { '@type': 'WebSite', '@id': `${url}/#site`, name: SITE.name, url, publisher: { '@id': `${url}/#org` } },
-          {
-            '@type': 'SoftwareApplication', name: SITE.name, applicationCategory: 'BusinessApplication', operatingSystem: 'Web', url, description: SITE.description, publisher: { '@id': `${url}/#org` },
-            offers: PLAN_ORDER.map((id) => ({ '@type': 'Offer', name: PLANS[id].name, price: String(PLANS[id].priceEur), priceCurrency: 'EUR', url: `${url}/pricing`, description: `${PLANS[id].maxSites} website(s), ${PLANS[id].scansPerMonth} scans per month, up to ${PLANS[id].scan.maxPages} pages per scan. Introductory price per month, excluding VAT.` })),
-          },
-        ],
-      }} />
+      <JsonLd data={homeLd()} />
 
       {/* Hero */}
       <div id="scan" className="paper-grid scroll-mt-14">
@@ -65,9 +59,9 @@ export default function HomePage() {
                 Find out what&apos;s broken in your business. <span className="text-ink-3 lg:block">Before a customer does.</span>
               </h1>
               <p className="mt-7 max-w-[35rem] text-md leading-7 text-ink-2 sm:text-[1.0625rem]">
-                Faultline visits your website the way a customer would, on a phone and on a desktop. It finds what is broken or contradictory, shows you the evidence, and tells you what to fix first.
+                {SITE.name} visits your website the way a customer would, on a phone and on a desktop. It finds what is broken or contradictory, shows you the evidence, and tells you what to fix first.
               </p>
-              <ScanForm className="mt-9 max-w-[38rem]" />
+              <ScanForm className="mt-9 max-w-[38rem]" focusOnHash="scan" />
             </div>
             <div className="lg:col-span-4 lg:pt-11">
               <SpecSheet title="A free scan, exactly" rows={[
@@ -96,7 +90,7 @@ export default function HomePage() {
       {/* How it works */}
       <Section id="how-it-works" labelledBy="how-title" tone="surface">
         <SectionHeader index="01" eyebrow="How it works" id="how-title" title="Three steps, no setup.">
-          <p>You enter an address. Nothing is installed on your site and nobody needs a password. The scan takes about as long as making a coffee.</p>
+          <p>You enter an address. Nothing is installed on your site and nobody needs a password. A free scan browses for {freeSeconds} seconds at most.</p>
         </SectionHeader>
         <ol className="mt-12 grid overflow-hidden rounded-lg border border-line bg-surface lg:mt-16 lg:grid-cols-3 lg:divide-x lg:divide-line">
           {STEPS.map((s, i) => (
@@ -166,7 +160,7 @@ export default function HomePage() {
         <div className="grid gap-x-6 gap-y-10 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <Eyebrow index="03">Boundaries</Eyebrow>
-            <h2 id="limits-title" className="display mt-4 max-w-[14ch] text-[1.75rem] leading-[1.1] text-ink sm:text-2xl lg:text-[2.5rem] lg:leading-[1.06]">What Faultline does not do.</h2>
+            <h2 id="limits-title" className="display mt-4 max-w-[14ch] text-[1.75rem] leading-[1.1] text-ink sm:text-2xl lg:text-[2.5rem] lg:leading-[1.06]">What {SITE.name} does not do.</h2>
             <p className="mt-5 max-w-[26rem] text-md leading-7 text-ink-2">A tool that visits other people&apos;s websites should be clear about where it stops. These limits are built into the scanner, not left to good intentions.</p>
             <Link href="/bot" className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-accent-ink underline-offset-4 hover:underline">Read exactly how the scanner behaves <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" /></Link>
           </div>
@@ -198,9 +192,9 @@ export default function HomePage() {
             ], href: '/use-cases', cta: 'See examples for your kind of business' },
             { eyebrow: 'Agencies and freelancers', title: 'Catch it on a client site before the client does.', points: [
               ['All client sites in one workspace', 'Labelled per client, scanned on a schedule, with a history of what changed.'],
-              ['Reports under your own name', 'White-label reports on the Agency plan, shareable by link.'],
+              ['Reports under your own name', `White-label reports on the ${whiteLabelPlans} plans, shared by link.`],
               ['A responsible way to open a conversation', 'Scan a prospect’s public site, review every finding yourself, then decide what to send.'],
-            ], href: '/agencies', cta: 'How agencies use Faultline' },
+            ], href: '/agencies', cta: `How agencies use ${SITE.name}` },
           ].map((col, i) => (
             <div key={col.eyebrow} className={`flex flex-col p-6 lg:p-8 ${i > 0 ? 'border-t border-line lg:border-t-0' : ''}`}>
               <p className="eyebrow">{col.eyebrow}</p>
