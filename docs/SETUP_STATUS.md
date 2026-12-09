@@ -16,7 +16,7 @@ GitHub's API are reachable; Railway, Supabase, Stripe, Cloudflare, Resend, Fly a
 | PostgreSQL 16 (local) | Working; `faultline` and `faultline_test` databases migrated | `pg_isready`, migrations applied |
 | Playwright + Chromium 158 | Working | launched a headless browser |
 | Docker | CLI installed, daemon not running | `docker info` failed; not needed (Postgres runs natively) |
-| GitHub | **No access** — the built-in token is invalid and no GitHub account is connected | `gh auth status`, repository listing both failed |
+| GitHub | Working — private repo `HecateXI/Faultline` attached with push access | pushed `main` and read it back |
 | Railway, Supabase, Stripe, Cloudflare, Resend | **No access** — no CLI, no connector, no credentials, hosts blocked | CLI lookup, connector list (empty), HTTPS requests refused by the network policy |
 | Claude connectors | None installed. Railway, Supabase, Stripe, Resend, Cloudflare, Neon and Vercel connectors exist in the directory and sign in through the browser | connector list and directory search |
 | Secrets in the project | `.env` is git-ignored; `.env.example` holds placeholders only | `git check-ignore` |
@@ -26,7 +26,7 @@ GitHub's API are reachable; Railway, Supabase, Stripe, Cloudflare, Resend, Fly a
 | Service | Status | Needed | Blocker / next step |
 |---|---|---|---|
 | Local dev environment | Done | Now | — |
-| GitHub (private repo) | Blocked | **Now** | Founder connects GitHub and creates an empty private repo |
+| GitHub (private repo) | Done | Now | — |
 | Hosting: web app + worker + Postgres | Not started | At first public deploy | Founder approval, account, payment method |
 | Object storage for screenshots | Local disk | At first public deploy | Decide with hosting |
 | Email (alerts, reports) | Not started | Phase 3 | Needs a domain first |
@@ -52,11 +52,14 @@ GitHub's API are reachable; Railway, Supabase, Stripe, Cloudflare, Resend, Fly a
 - [x] `.env` generated locally with random secrets; `.env.example` committed
 - [x] Dev server on port 3000
 - [x] Local git repository with first commit
+- [x] GitHub remote `HecateXI/Faultline` (private); `main` pushed
 
 ## Open blockers
 
-1. GitHub not connected: the code exists only in this temporary container.
+None right now.
 
 ## Approvals log
 
-Nothing external has been created, purchased, deployed or contacted.
+- 2026-12-09: founder created the private GitHub repo and connected it; code pushed to `main`.
+
+Nothing else external has been created, purchased, deployed or contacted.
