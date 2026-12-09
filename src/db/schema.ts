@@ -2,7 +2,7 @@
 import { pgTable, pgEnum, uuid, text, boolean, timestamp, integer, jsonb, bigserial, numeric, primaryKey } from 'drizzle-orm/pg-core';
 import type { Evidence, ScanLimits, ScanProgress, ScanStats, ScoreBreakdown } from '@/engine/types';
 
-export const planTier = pgEnum('plan_tier', ['free', 'starter', 'professional', 'agency']);
+export const planTier = pgEnum('plan_tier', ['free', 'starter', 'professional', 'studio', 'agency']);
 export const orgKind = pgEnum('org_kind', ['business', 'agency']);
 export const memberRole = pgEnum('member_role', ['owner', 'admin', 'member', 'viewer']);
 export const scanKind = pgEnum('scan_kind', ['public', 'authorized']);
