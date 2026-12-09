@@ -3,19 +3,19 @@ import type { Category } from '@/engine/types';
 /** What a scan looks at, grouped by the eight report categories. Keep in step with the engine's detectors. */
 export const CAPABILITIES: Array<{ category: Category; question: string; checks: string[] }> = [
   { category: 'availability', question: 'Can people get in at all?', checks: [
-    'Whether each page loads, and the status code it answers with',
-    'Redirects that end in an error or loop',
-    'A site that cannot be reached: address, certificate or timeout',
+    'Whether the site can be reached at all',
+    'Pages that answer with a server error or an error page',
+    'Whether the site is served over a secure connection',
   ] },
   { category: 'navigation', question: 'Does everything lead somewhere?', checks: [
-    'Links that answer with an error, internal first',
-    'Images that fail to load',
-    'Buttons and links with no destination',
+    'Links that lead to a missing page, internal first',
+    'Images that fail to display',
+    'Buttons and menu links with no destination',
   ] },
   { category: 'journeys', question: 'Can a customer reach you?', checks: [
-    'A route from the home page to contact, booking or checkout',
-    'Main call-to-action buttons present and reachable on both screens',
-    'Forms that have a visible way to send them (never submitted)',
+    'A route from the home page to working contact details',
+    'Main buttons such as "Book now" lead to a page that loads',
+    'Forms are complete and can be sent (never submitted)',
   ] },
   { category: 'mobile', question: 'Does it work on a phone?', checks: [
     'Content wider than the screen, causing sideways scrolling',
@@ -24,13 +24,13 @@ export const CAPABILITIES: Array<{ category: Category; question: string; checks:
   ] },
   { category: 'performance', question: 'Is it quick enough to wait for?', checks: [
     'Time until the main content is visible, per page and device',
-    'Layout that jumps around while loading',
-    'Page weight and number of requests',
+    'How quickly the server answers',
+    'Pages that are heavier than they need to be',
   ] },
   { category: 'consistency', question: 'Does the site agree with itself?', checks: [
     'Phone numbers, emails and addresses that differ between pages',
     'Opening hours or prices stated two different ways',
-    'Out-of-date copyright years',
+    'Out-of-date copyright years and leftover placeholder text',
   ] },
   { category: 'accessibility', question: 'Can everyone use it?', checks: [
     'Automated checks using the open-source axe-core rules',

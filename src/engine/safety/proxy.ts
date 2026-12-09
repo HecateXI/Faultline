@@ -1,0 +1,115 @@
+import http from 'node:http';
+import net from 'node:net';
+import { randomBytes } from 'node:crypto';
+import type { Duplex } from 'node:stream';
+import type { NetworkGuard } from './guard';
+
+export const GUARD_BLOCK_HEADER = 'x-faultline-guard';
+const MAX_HTTP_RESPONSE_BYTES = 40 * 1024 * 1024;
+const MAX_TUNNEL_BYTES = 150 * 1024 * 1024;
+const IDLE_MS = 30_000;
+
+export interface GuardProxy { server: string; username: string; password: string; close(): Promise<void> }
+
+/**
+ * In-process egress proxy for the scan browser. Chromium is launched with this as its ONLY route to the
+ * network (loopback bypass disabled), which gives us what Playwright's route() cannot:
+ *   - every connection is checked, including redirect hops (context.route() does NOT see redirected
+ *     requests in Chromium), WebSockets, iframes, workers, preconnects and anything else;
+ *   - Chromium never resolves DNS itself: the proxy connects to the addresses the guard validated, so a
+ *     hostname cannot be re-bound to a private address between check and connect.
+ * It listens on 127.0.0.1 on an ephemeral port and requires a per-scan random credential, so neither
+ * other local processes nor the scanned page can use it as an open relay (the page reaching the proxy
+ * port through the proxy is itself refused by the guard: loopback).
+ */
+export async function startGuardProxy(guard: NetworkGuard): Promise<GuardProxy> {
+  const username = 'scan';
+  const password = randomBytes(18).toString('hex');
+  const expected = `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`;
+  const sockets = new Set<Duplex>();
+  const track = (s: Duplex) => { sockets.add(s); s.once('close', () => sockets.delete(s)); };
+
+  const connectPinned = (addresses: string[], port: number): Promise<net.Socket> => new Promise((resolve, reject) => {
+    let i = 0;
+    const attempt = () => {
+      const s = net.connect({ host: addresses[i], port, timeout: 10_000 });
+      s.once('connect', () => { s.setTimeout(IDLE_MS); resolve(s); });
+      s.once('timeout', () => s.destroy(Object.assign(new Error('connect timeout'), { code: 'ETIMEDOUT' })));
+      s.once('error', (e) => { if (++i < addresses.length && i < 3) attempt(); else reject(e); });
+    };
+    attempt();
+  });
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      if (req.headers['proxy-authorization'] !== expected) {
+        res.writeHead(407, { 'proxy-authenticate': 'Basic realm="faultline"', connection: 'close' }); res.end(); return;
+      }
+      let url: URL;
+      try { url = new URL(req.url ?? ''); } catch { res.writeHead(400); res.end(); return; }
+      const verdict = url.protocol === 'http:' ? await guard.checkUrl(url.href) : ({ ok: false, reason: 'scheme not allowed' } as const);
+      if (!verdict.ok) {
+        if (!('dnsFailure' in verdict && verdict.dnsFailure)) guard.noteBlocked(url.href, verdict.reason);
+        res.writeHead('dnsFailure' in verdict && verdict.dnsFailure ? 502 : 403, { [GUARD_BLOCK_HEADER]: 'dnsFailure' in verdict && verdict.dnsFailure ? 'dns' : 'blocked', 'content-type': 'text/plain', connection: 'close' });
+        res.end('Blocked by the Faultline network guard.'); return;
+      }
+      const headers = { ...req.headers };
+      delete headers['proxy-authorization']; delete headers['proxy-connection'];
+      const upstreamSocket = await connectPinned(verdict.addresses, verdict.port);
+      track(upstreamSocket);
+      const upstream = http.request({ method: req.method, path: url.pathname + url.search, headers, createConnection: () => upstreamSocket, setHost: false, agent: false }, (up) => {
+        res.writeHead(up.statusCode ?? 502, up.statusMessage, up.rawHeaders);
+        let bytes = 0;
+        up.on('data', (c: Buffer) => { bytes += c.length; if (bytes > MAX_HTTP_RESPONSE_BYTES) { up.destroy(); res.destroy(); } });
+        up.pipe(res);
+      });
+      upstream.on('error', () => { if (!res.headersSent) { res.writeHead(502, { connection: 'close' }); res.end(); } else res.destroy(); });
+      res.on('close', () => upstream.destroy());
+      req.pipe(upstream);
+    } catch {
+      if (!res.headersSent) { res.writeHead(502, { connection: 'close' }); res.end(); } else res.destroy();
+    }
+  });
+
+  server.on('connection', (s) => { track(s); s.setTimeout(IDLE_MS * 2, () => s.destroy()); });
+
+  server.on('connect', async (req, client: Duplex, head: Buffer) => {
+    const deny = (code: number, text: string, extra = '') => { try { client.end(`HTTP/1.1 ${code} ${text}\r\n${extra}connection: close\r\n\r\n`); } catch { /* socket gone */ } };
+    client.on('error', () => client.destroy());
+    try {
+      if (req.headers['proxy-authorization'] !== expected) return deny(407, 'Proxy Authentication Required', 'proxy-authenticate: Basic realm="faultline"\r\n');
+      const m = /^(\[[^\]]+\]|[^:]+):(\d+)$/.exec(req.url ?? '');
+      if (!m) return deny(400, 'Bad Request');
+      const host = m[1]; const port = Number(m[2]);
+      const verdict = await guard.checkHost(host, port);
+      if (!verdict.ok) {
+        if (!verdict.dnsFailure) guard.noteBlocked(`${host}:${port}`, verdict.reason);
+        return deny(verdict.dnsFailure ? 502 : 403, verdict.dnsFailure ? 'Bad Gateway' : 'Forbidden', `${GUARD_BLOCK_HEADER}: blocked\r\n`);
+      }
+      const upstream = await connectPinned(verdict.addresses, verdict.port);
+      track(upstream);
+      let bytes = 0;
+      const kill = () => { upstream.destroy(); client.destroy(); };
+      upstream.on('data', (c: Buffer) => { bytes += c.length; if (bytes > MAX_TUNNEL_BYTES) kill(); });
+      upstream.on('error', kill); upstream.on('timeout', kill); upstream.on('close', () => client.destroy());
+      client.on('close', () => upstream.destroy());
+      client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+      if (head?.length) upstream.write(head);
+      upstream.pipe(client); client.pipe(upstream);
+    } catch {
+      deny(502, 'Bad Gateway');
+    }
+  });
+  server.on('clientError', (_e, s) => s.destroy());
+
+  await new Promise<void>((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', () => resolve()); });
+  const address = server.address() as net.AddressInfo;
+  return {
+    server: `http://127.0.0.1:${address.port}`, username, password,
+    close: () => new Promise<void>((resolve) => {
+      for (const s of sockets) s.destroy();
+      server.close(() => resolve());
+      setTimeout(resolve, 1500).unref();
+    }),
+  };
+}

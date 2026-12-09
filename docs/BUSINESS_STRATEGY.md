@@ -6,6 +6,8 @@ Evidence for every market claim is in [MARKET_RESEARCH.md](MARKET_RESEARCH.md) a
 
 **Trust level.** No source page could be opened in full in any research session; all figures come from web-search extracts. Every external price below needs a manual check before publication. Everything labelled **Assumption** is ours and has not been measured. Nothing in this document is legal advice.
 
+**Review pass, 2026-12-09.** A skeptical review corrected this document. Direct page fetches failed again, so checks were fresh search extracts only; see [MARKET_RESEARCH.md, section 12](MARKET_RESEARCH.md). Three anchors changed status: the Insites price ($99 to $399, unverified), the Oh Dear price (EUR 49 or $27 for 10 sites, conflicting) and Clunky's £495 sprint (not a repair service, and not reconfirmed). FunnelsGuard's monthly prices were not reconfirmed. Section 8 was changed because its customer forecast contradicted sections 5.3 and 10.
+
 ## 1. Decisions in brief
 
 | Question | Decision |
@@ -13,7 +15,7 @@ Evidence for every market claim is in [MARKET_RESEARCH.md](MARKET_RESEARCH.md) a
 | Who do we sell to first? | Small web and marketing agencies and freelancers with 10 to 50 client sites on care plans, in Belgium. Direct sales only to incorporated SMBs with visible online revenue or high lead value. |
 | What do we sell first? | An evidence report on customer-facing problems plus a weekly "what changed" watch. Passive only. |
 | Pricing | Keep EUR 29 / 79 / 249. Strengthen Starter (daily key-page check, consistency checks included). Add a Studio tier at EUR 99 for freelancers. Add a one-off report at EUR 79 and a fixed-price repair service. |
-| Outreach | Founder-reviewed, never automatic. Email only to impersonal addresses of incorporated companies, after legal sign-off. |
+| Outreach | Founder-reviewed, never automatic. Email only to impersonal addresses of incorporated companies, and only if the lawyer confirms that reading of the Belgian exemption. Until then, no cold email. |
 | Name | Rename before public launch. Shortlist: Tripstone, Frayline. |
 | Go / no-go | Decided by the experiments in section 7, at day 45 and day 90. |
 
@@ -31,7 +33,7 @@ Evidence for every market claim is in [MARKET_RESEARCH.md](MARKET_RESEARCH.md) a
 
 - The quadrant "customer experience, usable by an owner" holds only human, per-visit services such as mystery shopping at $40 to $150 per visit (https://trocglobal.com/mystery-shopping-cost/). Automated products that test customer journeys are built for developers ([note 02, section 8](research/02-adjacent-categories.md)).
 - No product found checks whether a business's own pages contradict each other on hours, prices or contact details ([note 01, section 5](research/01-direct-competitors.md)). This is absence of evidence, not proof.
-- The direct competitor FunnelsGuard submits forms and confirms lead arrival (https://funnelsguard.com/). We cannot match that on day one, and doing it without authorisation is over the legal line ([note 04, A.8](research/04-legal-ethics-brand.md)). "We only look" turns our constraint into a promise.
+- The direct competitor FunnelsGuard submits forms and confirms lead arrival (https://funnelsguard.com/). We cannot match that on day one, and in our reading doing it without the owner's authorisation carries a real risk under the Belgian unauthorised-access offence ([note 04, A.8](research/04-legal-ethics-brand.md)) [our inference; not confirmed by a lawyer]. "We only look" turns our constraint into a promise. FunnelsGuard's description is its own; its site was never opened.
 - Clunky, Zuko and Insites are moving toward "AI visibility". We stay on human customers today.
 
 ### 2.4 Messaging rules
@@ -48,7 +50,7 @@ Derived from [note 04, sections D and H](research/04-legal-ethics-brand.md). The
 
 The tagline "Find the problems before your customers do" is consistent with these rules.
 
-What we are not: an uptime monitor (Oh Dear and Semonto sell that at EUR 7 to 49, https://ohdear.app/pricing ; https://www.g2.com/products/semonto-website-monitoring/pricing), an SEO suite, a security scanner, or a form-delivery monitor (yet).
+What we are not: an uptime monitor (Oh Dear and Semonto sell that at roughly EUR 7 to 49 [upper figure conflicting], https://ohdear.app/pricing ; https://www.g2.com/products/semonto-website-monitoring/pricing), an SEO suite, a security scanner, or a form-delivery monitor (yet).
 
 ## 3. Ideal customer profile, ranked
 
@@ -56,7 +58,7 @@ From [note 03, section 8](research/03-demand-and-icp.md).
 
 | Rank | Segment | Why | Entry offer | Sales effort |
 |---|---|---|---|---|
-| 1 | Agencies and freelancers with 10 to 50 client sites on care plans. Belgium first, Netherlands by inbound and partners. | They bill roughly $50 to $150 per site per month (https://managewp.com/2020-wordpress-maintenance-survey-results-services-fees/ ; https://mainwp.com/web-care-survey-2022-results/) [vendor surveys, not Belgian]. They already buy audit tools at up to $399/month (https://insites.com/pricing/). They can fix what we find. One sale covers many sites. | Studio or Agency plan: white-label prospect report plus monthly client report. | High. Founder-led. |
+| 1 | Agencies and freelancers with 10 to 50 client sites on care plans. Belgium first, Netherlands by inbound and partners. | They bill roughly $50 to $150 per site per month (https://managewp.com/2020-wordpress-maintenance-survey-results-services-fees/ ; https://mainwp.com/web-care-survey-2022-results/) [vendor surveys, not Belgian]. Some already buy white-label audit tools: SEOptimer at $39 to $59/month [search extract of vendor page] (https://seoptimer.com/pricing) and Insites on an annual commitment at an unverified price of $99 to $399/month (https://insites.com/pricing/). They can fix what we find. One sale covers many sites. Against this: they already get monitoring and monthly white-label client reports for about EUR 2 per site (https://wp-umbrella.com/pricing), so the ranking is a hypothesis until E2. | Studio or Agency plan: white-label prospect report plus monthly client report. | High. Founder-led. |
 | 2 | WooCommerce and WordPress shops with 2 to 20 staff and visible online revenue. | Money at stake is clear. Faults recur after plugin updates [our inference]. WooCommerce leads Belgian ecommerce platforms on two trackers that disagree on the share (https://www.wmtips.com/technologies/e-commerce/country/be/). | Free scan, then Starter or Professional. | Medium. |
 | 3 | Appointment-driven services with high value per lead: dentists, clinics, lawyers, installers, contractors. | One lost enquiry can be worth more than a year of Starter [our inference]. | Free scan, then Starter; delivery-confirmed form test when it exists. | Medium. Many are sole traders, so email outreach is restricted (section 9.3). |
 | 4 | Hospitality with own booking flow and several pages of hours and prices. | Consistency check has something to find. Thin margins; third-party booking widgets the owner cannot fix. | Free scan as lead magnet. | Low. |
@@ -70,13 +72,17 @@ Qualification criteria are in [SALES_PLAYBOOK.md, section 2](SALES_PLAYBOOK.md).
 
 | Tier | Verdict | Reason |
 |---|---|---|
-| Free | Keep, but make it deeper than a homepage check and gate continuity, not evidence. | Clunky's free scan is homepage-only (https://www.clunky.ai/free-scan). Owners' anchor is free: PageSpeed, UptimeRobot's 50 monitors (https://uptimerobot.com/pricing/). |
-| Starter EUR 29 | Keep the price. **Change the contents.** Add a daily check of key pages and include cross-page consistency checks. | Weekly-only monitoring is beaten by FunnelsGuard's reported free daily tier (https://appsumo.com/products/funnelsguard/) and by Semonto at EUR 7. EUR 29 equals SEOptimer DIY and Ahrefs Starter at $29 (https://seoptimer.com/pricing ; https://ahrefs.com/pricing). Consistency is the one capability no cheap tool has, so it must not sit only in a dearer tier. |
-| Professional EUR 79 | Keep. | Below Ghost Inspector's entry at $109 to $125 (https://www.g2.com/compare/ghost-inspector-vs-testrigor) and FunnelsGuard Agency at $129; near Uptime.com's 5-transaction plan at $67 (https://g2.com/products/uptime-com/pricing) [third-party, conflicting]. |
+| Free | Keep, but make it deeper than a homepage check and gate continuity, not evidence. | Clunky's free scan is reportedly homepage-only (https://www.clunky.ai/free-scan) [unverified]. Owners' anchor is free: PageSpeed, UptimeRobot's 50 monitors (https://uptimerobot.com/pricing/). |
+| Starter EUR 29 | Keep the price. **Change the contents.** Add a daily check of key pages and include cross-page consistency checks. | Weekly-only monitoring is beaten on frequency by FunnelsGuard's reported free daily tier (https://appsumo.com/products/funnelsguard/) [unverified] and by Semonto at EUR 7 [third-party]. Those tools check different things, so this is a perception risk, not a like-for-like comparison. EUR 29 equals SEOptimer DIY and Ahrefs Starter at $29 (https://seoptimer.com/pricing ; https://ahrefs.com/pricing). Consistency is the one capability no cheap tool has, so it must not sit only in a dearer tier. |
+| Professional EUR 79 | Keep the price, but see the warning below the table. | Below Ghost Inspector's entry at $109 to $125 (https://www.g2.com/compare/ghost-inspector-vs-testrigor) and FunnelsGuard Agency at $129 [unverified]; near Uptime.com's 5-transaction plan at $67 (https://g2.com/products/uptime-com/pricing) [third-party, conflicting]. |
 | **Studio EUR 99 (new)** | Add. | A third of maintenance providers manage 6 to 20 sites (https://managewp.com/2021-wordpress-maintenance-survey/). Audit generators anchor at $39 to $109 (https://seoptimer.com/pricing ; https://pricingsaas.com/companies/mywebaudit). EUR 249 is too large a first step for a freelancer. |
 | Agency EUR 249 | Keep, with a published allowance of 25 client sites and EUR 10 per extra site. | Without a site count it cannot be compared. EUR 249 for 25 sites is EUR 9.96 per site (our calculation), below AgencyAnalytics' $20 to $25 per client (https://www.agencyanalytics.com/pricing) [third-party] but five times WP Umbrella's EUR 1.99 per site (https://wp-umbrella.com/pricing). It must therefore be sold as a client-winning and client-keeping tool, not as monitoring. |
 
 All prices exclude VAT. Prices are **provisional until experiments E2, E4 and E6 report** (section 7).
+
+**Warning on Professional.** Its two distinguishing features (authorised journey tests, comparison against approved facts) do not exist yet, and this document moves consistency checks down into Starter. Until those features ship, Professional differs from Starter only by volume: 3 sites, 60 pages, daily full scans. Expect few Professional sales before then, and do not count on EUR 79 revenue in the 90-day plan.
+
+**Warning on Studio and Agency.** At EUR 9.90 to 9.96 per client site they cost about five times what agencies reportedly pay for monitoring with white-label client reports. No evidence was found that agencies pay this much per site for a report tool; the AgencyAnalytics comparison is a client-reporting dashboard, a different product [third-party price]. E2 is the test.
 
 ### 4.2 Plan limits
 
@@ -122,21 +128,22 @@ Each term answers a documented complaint about existing tools ([MARKET_RESEARCH.
 
 **EUR 79 one-off: full report for one site, valid 30 days with live re-checks, credited against the first month of any plan.**
 
-Reason: the main market risk is that a passive scan is a one-off purchase. If owners prefer to pay once, we should learn that early and be paid for it. Clunky sells a one-off (https://www.clunky.ai/). The price sits inside the EUR 49 to 99 range that experiment E6 tests; it is an assumption.
+Reason: the main market risk is that a passive scan is a one-off purchase. If owners prefer to pay once, we should learn that early and be paid for it. Clunky reportedly sells a one-off, though a different one: an AI-visibility sprint (https://www.clunky.ai/) [unverified]. The price sits inside the EUR 49 to 99 range that experiment E6 tests; it is an assumption.
 
 ### 4.5 Paid repair service add-on
 
-Reason: owners often cannot act on findings; about one in four Belgian small businesses relied on a son or daughter for webshop or social media (https://press.telenet.be/one-in-four-smes-makes-use-of-son-or-daughter-to-manage-webshop-and-social-media) [2019]. Clunky's only paid product is a fix sprint at £495 (https://www.clunky.ai/).
+Reason: owners often cannot act on findings; about one in four Belgian small businesses relied on a son or daughter for webshop or social media (https://press.telenet.be/one-in-four-smes-makes-use-of-son-or-daughter-to-manage-webshop-and-social-media) [2019]. The only comparable found is weak: Clunky's one paid product is reportedly an "AI Visibility Sprint" at £495 (https://www.clunky.ai/), which note 01 describes as an AI-visibility implementation sprint, not a repair of scan findings, and which the review pass could not reconfirm. **No price benchmark for small website repairs in Belgium was researched.**
 
 | Offer | Price (assumption, to test in E9) | Scope |
 |---|---|---|
 | Developer brief | Included in every plan | Each finding exported as a short brief the owner can forward to their web person: page, evidence, expected behaviour. |
 | Quick Fix | EUR 120 per finding | One finding from the report, on a supported platform, fixed and confirmed by a re-scan. |
-| Fix Sprint | EUR 390 fixed | Up to 5 findings from one report, done within 5 working days, confirmed by a re-scan. Priced below Clunky's £495. |
+| Fix Sprint | EUR 390 fixed | Up to 5 findings from one report, done within 5 working days, confirmed by a re-scan. The price is a guess; Clunky's £495 is not a like-for-like anchor. |
 
 Conditions:
 
 - Separate written authorisation and scoped access to the site. This is a different authorisation from the scan.
+- Editing a customer's live site creates liability (breakage, data loss, access credentials) that this document has not analysed. Terms, insurance and a backup-first rule are needed before the first repair [for the lawyer].
 - Supported platforms only at first (assumption: WordPress, WooCommerce, Wix, Squarespace, Shopify).
 - Excluded: redesign, hosting moves, email deliverability, third-party booking or payment widgets, anything behind a login we were not given.
 - No fix, no fee: if the re-scan does not show the finding resolved, the owner does not pay for that finding.
@@ -276,7 +283,7 @@ Definition: a paying customer is an organisation on a paid monthly or annual pla
 ### Phase 4, days 61 to 90 (8 February to 9 March): convert and decide
 
 - Convert pilots to paid plans. Ask each for one referral and for consent to a named case study.
-- E3 batches 2 and 3 (100 more prospects) only if batch 1 passed.
+- E3 batches 2 and 3 (100 more prospects) only if batch 1 passed and founder time is not better spent on agency pilots.
 - Deliver repair sprints sold. Record hours.
 - Read E5. Decide monitoring-led or report-and-repair-led.
 - Decide the name. File the trademark.
@@ -289,22 +296,32 @@ Definition: a paying customer is an organisation on a paid monthly or annual pla
 | Agency conversations (E2) | 15 | 3 pilots, 2 to 3 convert | 2 to 3 |
 | Direct outreach (E3, three batches) | 150 | 2 per 50 | 6 |
 | Free scan and fake door (E4) | Unknown | Unknown | 0 to 2 |
-| **Total** | | | **8 to 11** |
+| **Total, if every threshold is met** | | | **8 to 11** |
 
-This only reaches 10 if every experiment meets its pass threshold. If E3 fails, 10 paying customers in 90 days is unlikely and the honest target becomes 3 to 5 agency pilots.
+**Reviewer's correction: this table is a best case, not a forecast, and it contradicts the rest of this document.**
+
+- Six of the ten customers come from cold outreach to owners. That is the channel the research rates worst: owners distrust unsolicited audits ([MARKET_RESEARCH.md, section 5](MARKET_RESEARCH.md)), the only public revenue figure for an owner-facing tool is about $400 MRR, and Belgian rules remove sole traders and named addresses from the list.
+- "2 paying per 50" is a 4% conversion from a cold first email to a paid subscription. No source supports that rate. It was chosen as the pass threshold for E3 and then reused as the expected result.
+- Section 5.3 concludes that manual outreach to EUR 29 customers barely pays for the founder's time, and section 3 ranks agencies first. A plan in which 60% of customers come from manual outreach to owners does not follow from either.
+- 150 prospects at 30 minutes each is 75 founder hours, before replies, demos and the lawyer's conditions.
+- E3 cannot start before legal sign-off, and the eligible list (incorporated, impersonal address, blocking finding, in the E1 sample) may be far smaller than 150. E1 will show how many qualify.
+
+**Planning target: 3 to 5 paying agencies or freelancers by day 90, plus whatever direct and self-serve sales occur.** Treat 10 as a stretch outcome. E3 should be run as a small test of the motion (one batch of 50), not as the main source of customers.
 
 ## 9. International expansion sequence
 
 The sequence follows the outreach rules per country ([MARKET_RESEARCH.md, section 10.3](MARKET_RESEARCH.md)), language already built, and competitor presence. It is a recommendation, not a finding.
 
+**Legal caution.** Every "allowed" or "not allowed" in this table is a one-line reading of a secondary source seen as a search extract. None has been confirmed by a lawyer in that country, and which country's rule applies to a Belgian sender was not researched. Do not start outreach in any country on the strength of this table.
+
 | Step | Market | Motion | Why here | Gate to enter |
 |---|---|---|---|---|
 | 1 | Belgium (Flanders, Brussels, Wallonia) | Agencies by network and interviews; direct email only to impersonal addresses of incorporated companies; phone after Do Not Call Me scrub | Home market, three languages force localisation early. About 1.19 million VAT-registered enterprises, 84% without employees (https://statbel.fgov.be/en/themes/enterprises/vat-registered-businesses/vat-registered-enterprises): a test bed, not the market. | Now |
-| 2 | Netherlands | Inbound (free scan, Dutch content) and agency partners only. No cold email: prior consent applies to businesses since 2009 (https://www.dezaak.nl/marketing-sales/e-mailmarketing/welke-zakelijke-relaties-mag-u-nog-e-mailen/). | Dutch product already exists. | 10 paying Belgian customers; E4 conversion at pass level |
-| 3 | France | Audit-led email to generic professional addresses with notice and opt-out, which French rules allow (https://www.economie.gouv.fr/entreprises/obligation-entreprise-envoi-courriel-newsletters) | French product already exists; friendliest EU regime for our motion. | French-speaking Belgian customers retained 3 months; lawyer check of CNIL guidance |
-| 4 | UK and Ireland | Email to limited companies and LLPs only (https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/business-to-business-marketing/); GBP pricing | English product exists. Clunky is here (https://www.clunky.ai/). | Proven agency plan; UK representative and data-transfer questions answered [unverified what is needed] |
-| 5 | Germany, Austria, Switzerland | Inbound and partners only. Cold email needs prior express consent (https://www.ihk-muenchen.de/email-marketing/). | Large market, needs German and a careful legal setup. | German localisation; self-serve funnel that works without outreach |
-| 6 | United States and other English-speaking markets | Self-serve, opt-out email allowed under CAN-SPAM (https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business) | Largest and most crowded; form monitors and FunnelsGuard price in USD. | Clear differentiation that survives US competition |
+| 2 | Netherlands | Inbound (free scan, Dutch content) and agency partners only. No cold email: prior consent reportedly applies to businesses since 2009 (https://www.dezaak.nl/marketing-sales/e-mailmarketing/welke-zakelijke-relaties-mag-u-nog-e-mailen/). | Dutch product already exists. | 10 paying Belgian customers; E4 conversion at pass level |
+| 3 | France | Audit-led email to generic professional addresses with notice and opt-out, which French rules appear to allow [unconfirmed] (https://www.economie.gouv.fr/entreprises/obligation-entreprise-envoi-courriel-newsletters) | French product already exists; on the sources found, the most permissive EU regime for our motion [unconfirmed]. | French-speaking Belgian customers retained 3 months; lawyer check of CNIL guidance |
+| 4 | UK and Ireland | Email to limited companies and LLPs only, which ICO guidance appears to permit [unconfirmed] (https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/business-to-business-marketing/); GBP pricing | English product exists. Clunky is here (https://www.clunky.ai/). | Proven agency plan; UK representative and data-transfer questions answered [unverified what is needed] |
+| 5 | Germany, Austria, Switzerland | Inbound and partners only. Cold email reportedly needs prior express consent (https://www.ihk-muenchen.de/email-marketing/). | Large market, needs German and a careful legal setup. | German localisation; self-serve funnel that works without outreach |
+| 6 | United States and other English-speaking markets | Self-serve; opt-out email appears to be allowed under CAN-SPAM [unconfirmed; state laws not researched] (https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business) | Largest and most crowded; form monitors and FunnelsGuard price in USD. | Clear differentiation that survives US competition |
 
 ## 10. Key risks and mitigations
 
@@ -313,17 +330,19 @@ The sequence follows the outreach rules per country ([MARKET_RESEARCH.md, sectio
 | 1 | The scan is a one-off purchase; customers fix the list and cancel. | [Note 03, section 7](research/03-demand-and-icp.md). | Measure re-break rate (E5). Sell the one-off report and repairs openly. Lead with agencies, whose need recurs across clients. Weekly "what changed" email even when nothing is wrong. | E5 under 2%; churn in month 2 |
 | 2 | Micro-businesses will not pay. | SiteGuru about $400 MRR in 2019 (https://www.starterstory.com/seo-audit-tool). | No manual sales to rank-5 prospects. Starter is self-serve only. | E4 under 0.5% |
 | 3 | Agencies value monitoring at EUR 1 to 2 per site. | WP Umbrella EUR 1.99 per site (https://wp-umbrella.com/pricing). | Sell the prospect report and the client report, not monitoring. Studio tier lowers the first step. | E2: "EUR 2 is my ceiling" |
-| 4 | FunnelsGuard or a similar entrant adds passive checks, or its free daily tier makes our Starter look weak. | Launched 2026-12-08 (https://www.newsminimalist.com/articles/zoro-launches-funnelsguard-to-test-website-funnels-and-tracking-cc41c2f5). | Daily key-page check in Starter. Consistency checks in every tier. Permission-first stance. EU languages. Re-run E10 monthly. | Agencies mention it in interviews |
+| 4 | FunnelsGuard or a similar entrant adds passive checks, or its free daily tier makes our Starter look weak. | Reportedly launched 2026-12-08; prices unverified (https://www.newsminimalist.com/articles/zoro-launches-funnelsguard-to-test-website-funnels-and-tracking-cc41c2f5). | Daily key-page check in Starter. Consistency checks in every tier. Permission-first stance. EU languages. Re-run E10 monthly. | Agencies mention it in interviews |
 | 5 | Outreach is read as spam. | An owner reports discarding five such pitches a week (https://lr.us.psf.lt/r/smallbusiness/comments/1bwkzv2/can_we_stop_with_the_cold_emailing_offering_seo) [via mirror]. | One reproducible finding first, real sender on a business domain, hosted report, no score in the opening lines. | E3 replies under 2 per 50 |
 | 6 | Outreach breaks Belgian, Dutch or German rules. | [MARKET_RESEARCH.md, section 10.3](MARKET_RESEARCH.md). | Pre-send gate; impersonal addresses of legal persons only; one reminder; suppression list; lawyer sign-off before E3; founder approves every message. | Any complaint or regulator contact |
 | 7 | A false finding sent to a prospect. | A practitioner reports rebuilding an audit engine after sending wrong data (https://dev.to/webperfdev/we-sent-a-prospect-4-emails-with-wrong-data-and-fixed-our-entire-audit-engine-3caa). | E8. Two reproductions for "confirmed". Hand verification before every send. Dispute link. | E8 under 95% |
 | 8 | Scanning is challenged as unauthorised access. | [MARKET_RESEARCH.md, section 10.2](MARKET_RESEARCH.md). | Read-only by construction, robots.txt honoured, honest User-Agent, opt-out list, audit log, no security findings. Lawyer opinion on the new Criminal Code. | A cease-and-desist or a block |
-| 9 | Owners cannot act on findings. | Telenet figure in section 4.5. | Developer brief in every plan; repair add-on; agency channel. | Findings stay open across scans |
+| 9 | Owners cannot act on findings. | Telenet figure in section 4.5 [2019, sponsor survey]; the link from that figure to "cannot act on findings" is our inference. | Developer brief in every plan; repair add-on; agency channel. | Findings stay open across scans |
 | 10 | The pain is email delivery, which we cannot see. | [Note 03, section 4.2](research/03-demand-and-icp.md). | Say so plainly. Build authorised delivery-confirmed form tests next. | Prospects ask "does my form work?" |
 | 11 | Repairs eat the founder's time and compete with agencies. | Our inference. | Capacity cap, fixed scope, channel rule, review at day 90. | Over 30% of founder hours on repairs |
 | 12 | The name must change after launch. | [MARKET_RESEARCH.md, section 9](MARKET_RESEARCH.md). | Decide by day 90; keep the name out of public materials until cleared. | - |
 | 13 | Our evidence is unverified. | All sources were read as search extracts. | Manual check of anchor prices in phase 1. Never publish a statistic we have not opened. | - |
 | 14 | Agency tier compute and storage cost. | Section 5.2 (assumptions). | Self-hosted workers; store screenshots only for findings and changes; measure in E1. | Variable cost over 20% of Agency price |
+| 15 | Owners already have a free or bundled check from their host, site builder or web agency, or have been pitched by accessibility scanners, and see ours as the same thing. | Not researched ([MARKET_RESEARCH.md, section 2.8](MARKET_RESEARCH.md)). | Research the category before E3. Lead with findings those tools do not produce (obstructed buttons on a phone, differing facts). | Prospects say "my host already does this" |
+| 16 | The 90-day customer target depends on cold outreach to owners. | Section 8, reviewer's correction. | Plan on 3 to 5 agencies; run E3 as one batch. | E3 batch 1 under threshold |
 
 ## 11. What this changes in the product
 

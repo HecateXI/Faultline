@@ -1,0 +1,257 @@
+import type { CheckResult, ControlPurpose, Detector, Evidence, FindingDraft, InteractiveRef, PageSnapshot, Severity, ViewSnapshot, Viewport } from '../../types';
+import {
+  WHO, capFindings, clean, clip, cmpStr, compact, controlShot, getCtx, listUrls, mkCheck, pageShot, plural, q, uniq, worst, type Ctx,
+} from '../util';
+
+const CRITICAL_PURPOSES: ControlPurpose[] = ['booking', 'checkout', 'quote', 'contact'];
+const PURPOSE_GOAL: Record<string, string> = { booking: 'book', quote: 'ask for a quote', checkout: 'pay', contact: 'get in touch', call: 'call you', email: 'email you', menu: 'open the menu' };
+
+/** Describe the covering element in words a site owner recognises. */
+export function describeCover(o: NonNullable<InteractiveRef['obstruction']>): { short: string; long: string } {
+  const text = clean(o.byText);
+  const hay = `${text} ${o.bySelector}`.toLowerCase();
+  const pos = /fixed/i.test(o.byPosition) ? 'fixed ' : /sticky/i.test(o.byPosition) ? 'sticky ' : '';
+  let short = `another ${pos}element`.replace('another fixed', 'a fixed').replace('another sticky', 'a sticky');
+  if (/cookie|consent|gdpr|privacy/.test(hay)) short = 'the cookie banner';
+  else if (/chat|messenger|whatsapp|intercom|tawk|crisp|livechat/.test(hay)) short = 'the chat widget';
+  else if (/newsletter|subscribe|sign up|signup|popup|pop-up|modal|overlay/.test(hay)) short = 'a pop-up';
+  else if (/\bheader\b|navbar|\bnav\b/.test(o.bySelector.toLowerCase())) short = `the ${pos}header bar`;
+  else if (/\bfooter\b|bottom-bar|sticky-bar/.test(o.bySelector.toLowerCase())) short = `a ${pos}bar at the bottom of the screen`;
+  const kind = pos ? `a ${pos}element` : 'an element';
+  const long = text ? `${kind} containing the text ${q(text, 70)}` : `${kind} with no text (${clip(o.bySelector, 60)})`;
+  return { short, long };
+}
+
+function obstructionCheck(ctx: Ctx, viewport: Viewport, key: 'mobile.cta_obstructed' | 'layout.cta_obstructed'): { check: CheckResult; findings: FindingDraft[] } {
+  const views = ctx.loaded.filter((p) => p.views[viewport]).map((p) => ({ p, v: p.views[viewport] as ViewSnapshot }));
+  const device = viewport === 'mobile' ? 'phones' : 'desktop screens';
+  if (views.length === 0) {
+    return { check: mkCheck(key, 'untested', `No ${viewport === 'mobile' ? 'phone-size' : 'desktop'} view was captured, so we could not test whether buttons are covered.`), findings: [] };
+  }
+  const groups = new Map<string, Array<{ p: PageSnapshot; c: InteractiveRef }>>();
+  let tested = 0;
+  for (const { p, v } of views) {
+    for (const c of v.interactive) {
+      if (!c.visible || c.disabled || !(c.isPrimaryCta || c.purpose !== 'other')) continue;
+      tested++;
+      if (!c.obstruction || c.obstruction.coveredPoints <= 0) continue;
+      const k = `${c.purpose}|${clean(c.text).toLowerCase()}`;
+      const g = groups.get(k); if (g) g.push({ p, c }); else groups.set(k, [{ p, c }]);
+    }
+  }
+  const own: FindingDraft[] = [];
+  for (const [, hits] of Array.from(groups.entries()).sort((a, b) => cmpStr(a[0], b[0]))) {
+    const { p, c } = hits[0]!;
+    const o = c.obstruction!;
+    const cover = describeCover(o);
+    const pagesOn = uniq(hits.map((x) => x.p.url));
+    const text = clean(c.text);
+    const name = text ? q(text) : `The ${c.purpose} button`;
+    const severity: Severity = CRITICAL_PURPOSES.includes(c.purpose) ? 'critical' : c.purpose !== 'other' ? 'high' : 'medium';
+    const full = o.testedPoints > 0 && o.coveredPoints >= o.testedPoints;
+    own.push({
+      checkKey: key, category: viewport === 'mobile' ? 'mobile' : 'navigation', fingerprintParts: [key, c.purpose, text],
+      severity, confidence: 'confirmed',
+      title: `${name} is covered by ${cover.short} on ${device}`,
+      explanation: `On ${viewport === 'mobile' ? 'a phone-size screen (390 px wide)' : 'a desktop screen (1366 px wide)'} we scrolled ${name} into view on ${listUrls(pagesOn)} and asked the browser what sits on top of it: ${cover.long} covers ${full ? 'all' : `${o.coveredPoints} of ${o.testedPoints}`} tested points of the button${full ? '' : ', including its centre'}. This was tested as the page looks right after loading, before any banner is dismissed.`,
+      impact: `A visitor who tries to ${PURPOSE_GOAL[c.purpose] ?? 'use this button'} taps the covering element instead. Some will dismiss it and try again; others will assume the button is broken and leave.`,
+      recommendation: `Move or shrink the covering element so it does not overlap the button${/cookie|chat|pop-up/.test(cover.short) ? ` (most ${cover.short.replace(/^(the|a) /, '')} tools have a position or size setting)` : ''}, or add space so the button sits clear of it. ${WHO.developer}; position settings of banner and chat tools can often be changed by the site owner.`,
+      difficulty: 'moderate', pageUrl: p.url, viewport,
+      evidence: compact<Evidence>([
+        controlShot(p, viewport, c, `${name} with ${cover.short} on top (${viewport} view)`),
+        { kind: 'element', selector: c.selector, pageUrl: p.url, note: `The covered button: ${clip(text, 80) || '(no text)'}` },
+        { kind: 'element', selector: o.bySelector, pageUrl: p.url, note: `Covering element (${clip(o.byPosition, 30) || 'position unknown'}): ${clip(o.byText, 120) || '(no text)'}; covers ${o.coveredPoints}/${o.testedPoints} tested points.` },
+      ]),
+      reproSteps: [
+        viewport === 'mobile' ? `Open ${p.url} on a phone, or in a browser window 390 px wide, in a private window so banners appear as for a new visitor.` : `Open ${p.url} in a desktop browser window about 1366 px wide, in a private window so banners appear as for a new visitor.`,
+        `Scroll until ${name} is on screen. Do not dismiss any banner.`,
+        `Try to ${viewport === 'mobile' ? 'tap' : 'click'} the middle of the button: ${cover.short} is in the way.`,
+      ],
+      affectedCount: pagesOn.length,
+    });
+  }
+  const findings = capFindings(own, (rest) => ({
+    checkKey: key, category: viewport === 'mobile' ? 'mobile' : 'navigation', fingerprintParts: [key, 'more'],
+    severity: worst(rest.map((f) => f.severity)), confidence: 'confirmed',
+    title: `${plural(rest.length, 'more button')} are covered by another element on ${device}`,
+    explanation: `Besides the buttons listed separately, ${plural(rest.length, 'further control')} had another element on top when scrolled into view.`,
+    impact: 'Covered controls are hard or impossible to use.',
+    recommendation: `Usually one banner or widget causes all of these; moving it fixes them together. ${WHO.developer}.`,
+    difficulty: 'moderate', viewport,
+    evidence: rest.map((f) => f.evidence[0]!).slice(0, 20),
+    reproSteps: ['Open each page listed in the evidence at the stated screen size.', 'Try to use the control described.'],
+    affectedCount: rest.length,
+  }));
+  const check = tested === 0
+    ? mkCheck(key, 'not_applicable', `No main buttons were found to test on ${device}.`)
+    : own.length
+      ? mkCheck(key, 'failed', `${plural(own.length, 'important button')} of ${tested} tested ${own.length === 1 ? 'is' : 'are'} covered by another element on ${device}.`, { tested, obstructed: own.length })
+      : mkCheck(key, 'passed', `None of the ${plural(tested, 'important button')} tested on ${device} is covered by another element.`, { tested });
+  return { check, findings };
+}
+
+export const mobileDetector: Detector = {
+  id: 'mobile',
+  run(snapshot) {
+    const ctx = getCtx(snapshot);
+    const checks: CheckResult[] = [];
+    const findings: FindingDraft[] = [];
+    const mviews = ctx.loaded.filter((p) => p.views.mobile).map((p) => ({ p, v: p.views.mobile as ViewSnapshot }));
+    const none = 'No phone-size view was captured in this scan';
+
+    /* ---- viewport meta */
+    {
+      const known = mviews.filter((x) => x.v.hasViewportMeta !== undefined);
+      const missing = known.filter((x) => x.v.hasViewportMeta === false);
+      if (known.length === 0) checks.push(mkCheck('mobile.viewport_meta', 'untested', mviews.length ? 'The viewport setting was not recorded for any page.' : `${none}, so the phone display setting could not be checked.`));
+      else if (missing.length === 0) checks.push(mkCheck('mobile.viewport_meta', 'passed', `All ${plural(known.length, 'page')} tell phones to display at phone width.`, { pages: known.length }));
+      else {
+        const { p } = missing.find((x) => x.p === ctx.home) ?? missing[0]!;
+        const wide = missing.some((x) => x.p === ctx.home) || missing.length * 2 > known.length;
+        findings.push({
+          checkKey: 'mobile.viewport_meta', category: 'mobile', fingerprintParts: ['mobile.viewport_meta'],
+          severity: wide ? 'high' : 'medium', confidence: 'confirmed',
+          title: missing.length === known.length ? 'Your site is not set up to fit phone screens' : `${plural(missing.length, 'page')} ${missing.length === 1 ? 'is' : 'are'} not set up to fit phone screens`,
+          explanation: `${missing.length === known.length ? 'The pages we checked are' : `${plural(missing.length, 'page')} of ${known.length} ${missing.length === 1 ? 'is' : 'are'}`} missing the "viewport" setting that tells a phone to show the page at phone width (${listUrls(missing.map((x) => x.p.url))}). Without it, phones show a shrunken desktop page.`,
+          impact: 'Phone visitors see tiny text and have to pinch and zoom to read or tap anything. Search engines also rank pages lower in mobile results when they are not mobile-friendly.',
+          recommendation: `Add the standard viewport tag to the page template: <meta name="viewport" content="width=device-width, initial-scale=1">. The layout may then need adjusting for narrow screens. ${WHO.developer}.`,
+          difficulty: 'moderate', pageUrl: p.url, viewport: 'mobile',
+          evidence: compact<Evidence>([
+            { kind: 'text', label: 'Pages without a viewport setting', value: clip(missing.map((x) => x.p.url).join(', '), 600), sourceUrl: p.url },
+            pageShot(p, 'mobile', 'How the page renders at phone size'),
+          ]),
+          reproSteps: [`Open ${p.url} on a phone.`, 'The page appears zoomed out like a small desktop page; text is too small to read without zooming.'],
+          affectedCount: missing.length,
+        });
+        checks.push(mkCheck('mobile.viewport_meta', 'failed', `${plural(missing.length, 'page')} of ${known.length} ${missing.length === 1 ? 'lacks' : 'lack'} the setting that makes pages fit phone screens.`, { pages: known.length, missing: missing.length }));
+      }
+    }
+
+    /* ---- horizontal overflow */
+    if (mviews.length === 0) checks.push(mkCheck('mobile.horizontal_overflow', 'untested', `${none}, so sideways scrolling could not be measured.`));
+    else {
+      const over = mviews.filter((x) => x.v.horizontalOverflowPx > 8);
+      const groups = new Map<string, typeof over>();
+      for (const x of over) {
+        const k = x.v.overflowCulprits[0]?.selector ?? '(unknown)';
+        groups.set(k, [...(groups.get(k) ?? []), x]);
+      }
+      const own: FindingDraft[] = [];
+      for (const [culprit, hits] of Array.from(groups.entries()).sort((a, b) => cmpStr(a[0], b[0]))) {
+        const sorted = [...hits].sort((a, b) => b.v.horizontalOverflowPx - a.v.horizontalOverflowPx || cmpStr(a.p.url, b.p.url));
+        const worstHit = sorted.find((x) => x.p === ctx.home) ?? sorted[0]!;
+        const maxPx = Math.round(sorted[0]!.v.horizontalOverflowPx);
+        const onHome = hits.some((x) => x.p === ctx.home);
+        own.push({
+          checkKey: 'mobile.horizontal_overflow', category: 'mobile', fingerprintParts: ['mobile.horizontal_overflow', culprit],
+          severity: maxPx >= 100 || (onHome && maxPx >= 40) || hits.length >= 3 ? 'high' : 'medium', confidence: 'confirmed',
+          title: hits.length > 1 ? `${plural(hits.length, 'page')} scroll sideways on phones` : `The ${worstHit.p.pageType === 'home' ? 'home page' : 'page'} scrolls sideways on phones`,
+          explanation: `At phone width (390 px) the page is up to ${maxPx} px wider than the screen on ${listUrls(hits.map((x) => x.p.url))}, so part of the content is cut off and the page slides sideways.${culprit !== '(unknown)' ? ` The element sticking out furthest is "${clip(culprit, 80)}".` : ''}`,
+          impact: 'Content that runs off the edge of the screen is easy to miss, and a page that slides sideways feels broken on a phone, where most visitors are likely to be.',
+          recommendation: `Make the element that sticks out fit the screen: give wide pictures and tables a maximum width of 100%, and avoid fixed pixel widths larger than a phone screen. ${WHO.developer}.`,
+          difficulty: 'moderate', pageUrl: worstHit.p.url, viewport: 'mobile',
+          evidence: compact<Evidence>([
+            { kind: 'metric', label: 'Page wider than the phone screen by', value: Math.round(worstHit.v.horizontalOverflowPx), unit: 'px', threshold: 8, pageUrl: worstHit.p.url },
+            ...worstHit.v.overflowCulprits.slice(0, 3).map((c): Evidence => ({ kind: 'element', selector: c.selector, pageUrl: worstHit.p.url, note: `Right edge at ${Math.round(c.rightEdgePx)} px on a ${worstHit.v.width} px wide screen.` })),
+            pageShot(worstHit.p, 'mobile', 'Phone-size view of the page'),
+          ]),
+          reproSteps: [`Open ${worstHit.p.url} on a phone, or in a browser window 390 px wide.`, 'Swipe left: the page moves sideways and shows content or blank space beyond the screen edge.'],
+          affectedCount: hits.length,
+        });
+      }
+      findings.push(...capFindings(own, (rest) => ({
+        checkKey: 'mobile.horizontal_overflow', category: 'mobile', fingerprintParts: ['mobile.horizontal_overflow', 'more'],
+        severity: worst(rest.map((f) => f.severity)), confidence: 'confirmed',
+        title: `${plural(rest.length, 'more element')} make pages scroll sideways on phones`,
+        explanation: `${plural(rest.length, 'further element')} stick out past the edge of a phone screen on other pages.`,
+        impact: 'Pages that slide sideways feel broken on a phone.',
+        recommendation: `Apply the same fix to each: limit the element to the width of the screen. ${WHO.developer}.`,
+        difficulty: 'moderate', viewport: 'mobile',
+        evidence: rest.map((f) => f.evidence[0]!).slice(0, 20),
+        reproSteps: ['Open each page listed in the evidence on a phone.', 'Swipe left to see the page move sideways.'],
+        affectedCount: rest.length,
+      })));
+      if (own.length) checks.push(mkCheck('mobile.horizontal_overflow', 'failed', `${plural(over.length, 'page')} of ${mviews.length} ${over.length === 1 ? 'is' : 'are'} wider than a phone screen.`, { pages: mviews.length, overflowing: over.length, maxOverflowPx: Math.max(...over.map((x) => Math.round(x.v.horizontalOverflowPx))) }));
+      else checks.push(mkCheck('mobile.horizontal_overflow', 'passed', `All ${plural(mviews.length, 'page')} fit the width of a phone screen.`, { pages: mviews.length }));
+    }
+
+    /* ---- obstruction (phone + desktop) */
+    for (const [vp, key] of [['mobile', 'mobile.cta_obstructed'], ['desktop', 'layout.cta_obstructed']] as const) {
+      const r = obstructionCheck(ctx, vp, key);
+      checks.push(r.check);
+      findings.push(...r.findings);
+    }
+
+    /* ---- tap targets */
+    if (mviews.length === 0) checks.push(mkCheck('mobile.tap_targets', 'untested', `${none}, so button sizes could not be measured.`));
+    else {
+      let total = 0;
+      const small: Array<{ p: PageSnapshot; c: InteractiveRef; important: boolean }> = [];
+      for (const { p, v } of mviews) {
+        const nav = new Set(p.links.filter((l) => l.inNav).map((l) => l.selector));
+        for (const c of v.interactive) {
+          if (!c.visible) continue;
+          total++;
+          if (c.smallTapTarget) small.push({ p, c, important: c.isPrimaryCta || c.purpose === 'menu' || nav.has(c.selector) });
+        }
+      }
+      const important = small.filter((x) => x.important);
+      const ratio = total ? small.length / total : 0;
+      const details = { controls: total, small: small.length, smallShare: Math.round(ratio * 100) / 100, smallMainButtonsOrMenu: important.length };
+      if (total === 0) checks.push(mkCheck('mobile.tap_targets', 'not_applicable', 'No buttons or links were found to measure.'));
+      else if (important.length === 0 && ratio <= 0.3) checks.push(mkCheck('mobile.tap_targets', 'passed', small.length ? `${small.length} of ${total} buttons and links are smaller than 24 x 24 px, none of them main buttons or menu items.` : `All ${total} buttons and links are at least 24 x 24 px.`, details));
+      else {
+        const sample = (important.length ? important : small);
+        const distinct = Array.from(new Map(sample.map((x) => [clean(x.c.text).toLowerCase() || x.c.selector, x])).values()).slice(0, 5);
+        const first = distinct[0]!;
+        const cta = important.some((x) => x.c.isPrimaryCta);
+        findings.push({
+          checkKey: 'mobile.tap_targets', category: 'mobile', fingerprintParts: ['mobile.tap_targets'],
+          severity: cta ? 'medium' : 'low', confidence: 'confirmed',
+          title: important.length ? `Some ${cta ? 'main buttons' : 'menu links'} are too small to tap comfortably on phones` : 'Many links and buttons are too small to tap comfortably on phones',
+          explanation: `At phone size, ${small.length} of ${total} buttons and links measure less than 24 x 24 px, the minimum recommended for touch${important.length ? `, including ${distinct.map((x) => q(x.c.text || x.c.selector, 30)).join(', ')}` : ''}.`,
+          impact: 'Small targets lead to mis-taps and frustration, especially for people with larger fingers or reduced dexterity.',
+          recommendation: `Increase the size or padding of these controls so each is at least 24 x 24 px (44 px is more comfortable). ${WHO.developer}.`,
+          difficulty: 'moderate', pageUrl: first.p.url, viewport: 'mobile',
+          evidence: compact<Evidence>([
+            { kind: 'metric', label: 'Share of controls smaller than 24 x 24 px', value: Math.round(ratio * 100), unit: '%', threshold: 30, pageUrl: first.p.url },
+            ...distinct.map((x): Evidence => ({ kind: 'element', selector: x.c.selector, pageUrl: x.p.url, note: `${clip(x.c.text, 60) || '(no text)'}: ${Math.round(x.c.rect.width)} x ${Math.round(x.c.rect.height)} px` })),
+            controlShot(first.p, 'mobile', first.c, `Small tap target ${q(first.c.text || first.c.selector)}`),
+          ]),
+          reproSteps: [`Open ${first.p.url} on a phone.`, `Try to tap ${q(first.c.text || 'the small links')} with your thumb.`, 'Notice how precisely you have to aim.'],
+          affectedCount: small.length,
+        });
+        checks.push(mkCheck('mobile.tap_targets', 'failed', `${small.length} of ${total} buttons and links are smaller than 24 x 24 px${important.length ? `, including ${plural(important.length, 'main button or menu item')}` : ''}.`, details));
+      }
+    }
+
+    /* ---- text size */
+    {
+      const known = mviews.filter((x) => typeof x.v.smallTextRatio === 'number');
+      const bad = known.filter((x) => (x.v.smallTextRatio as number) > 0.3).sort((a, b) => (b.v.smallTextRatio as number) - (a.v.smallTextRatio as number) || cmpStr(a.p.url, b.p.url));
+      if (known.length === 0) checks.push(mkCheck('mobile.text_size', 'untested', mviews.length ? 'Text size was not measured for any page.' : `${none}, so text size could not be measured.`));
+      else if (bad.length === 0) checks.push(mkCheck('mobile.text_size', 'passed', `Text is a readable size on all ${plural(known.length, 'page')} at phone size.`, { pages: known.length }));
+      else {
+        const top = bad[0]!;
+        findings.push({
+          checkKey: 'mobile.text_size', category: 'mobile', fingerprintParts: ['mobile.text_size'],
+          severity: 'low', confidence: 'suspected',
+          title: 'A lot of text may be too small to read on phones',
+          explanation: `On ${listUrls(bad.map((x) => x.p.url))}, more than 30% of the text is rendered smaller than 12 px at phone size (up to ${Math.round((top.v.smallTextRatio as number) * 100)}%). This is a share-of-text measurement, so small print in a long footer can raise it: please check on a phone.`,
+          impact: 'Visitors may need to zoom to read, and some will not bother.',
+          recommendation: `Set body text to at least 16 px and avoid anything below 12 px on phones. ${WHO.developer}.`,
+          difficulty: 'moderate', pageUrl: top.p.url, viewport: 'mobile',
+          evidence: compact<Evidence>([
+            ...bad.slice(0, 5).map((x): Evidence => ({ kind: 'metric', label: 'Share of text smaller than 12 px', value: Math.round((x.v.smallTextRatio as number) * 100), unit: '%', threshold: 30, pageUrl: x.p.url })),
+            pageShot(top.p, 'mobile', 'Phone-size view of the page'),
+          ]),
+          reproSteps: [`Open ${top.p.url} on a phone.`, 'Check whether you can read the text comfortably without zooming.'],
+          affectedCount: bad.length,
+        });
+        checks.push(mkCheck('mobile.text_size', 'suspected', `${plural(bad.length, 'page')} of ${known.length} ${bad.length === 1 ? 'has' : 'have'} more than 30% of text under 12 px at phone size.`, { pages: known.length, affected: bad.length }));
+      }
+    }
+
+    return { checks, findings };
+  },
+};

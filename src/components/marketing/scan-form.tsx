@@ -70,7 +70,7 @@ export function ScanForm({ className, size = 'lg', autoFocus }: { className?: st
           error?.field ? 'border-critical' : 'border-line-strong hover:border-ink-3',
         )}>
           <div className="flex min-w-0 flex-1 items-center">
-            {hasScheme ? <span className="w-3" /> : <span aria-hidden="true" className="mono select-none pl-3 text-base text-ink-3 sm:text-md">https://</span>}
+            {hasScheme ? <span className="w-3" /> : <span aria-hidden="true" className={cn('mono select-none pl-3 text-base text-ink-3', lg && 'sm:text-md')}>https://</span>}
             <input
               ref={inputRef} id={`${id}-url`} name="url" type="text" inputMode="url" autoComplete="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
               placeholder="yourbusiness.com" value={value} readOnly={pending} autoFocus={autoFocus} maxLength={2000}

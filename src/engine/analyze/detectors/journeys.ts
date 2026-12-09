@@ -1,0 +1,335 @@
+import type { CheckResult, ControlPurpose, Detector, Evidence, FindingDraft, FormPurpose, InteractiveRef, PageSnapshot, Viewport } from '../../types';
+import {
+  WHO, clean, clip, cmpStr, compact, controlShot, getCtx, isLoaded, isSoft404, listUrls, mkCheck, normUrl, pageShot, parseUrl, pathOf, plural,
+  q, shortUrl, statusFromFindings, uniq, viewsOf, type Ctx,
+} from '../util';
+import { mailtoProblem, telProblem } from './links';
+
+const CTA_PURPOSES: ControlPurpose[] = ['booking', 'quote', 'checkout', 'contact'];
+const FORM_PURPOSES: FormPurpose[] = ['contact', 'quote', 'booking', 'checkout'];
+const CONTACT_WORDS = /\bcontact|get in touch|reach us|enquir|inquir|kontakt/i;
+const PURPOSE_GOAL: Record<string, string> = { booking: 'book', quote: 'ask for a quote', checkout: 'pay', contact: 'get in touch' };
+
+function hasContactMethod(p: PageSnapshot): { phones: number; emails: number; links: number; forms: number } {
+  return {
+    phones: p.facts.phones.length,
+    emails: p.facts.emails.length,
+    links: p.links.filter((l) => (l.kind === 'tel' && !telProblem(l.rawHref ?? l.href)) || (l.kind === 'mailto' && !mailtoProblem(l.rawHref ?? l.href))).length,
+    forms: p.forms.filter((f) => FORM_PURPOSES.includes(f.purpose) || !!f.embeddedProvider).length,
+  };
+}
+const total = (m: { phones: number; emails: number; links: number; forms: number }) => m.phones + m.emails + m.links + m.forms;
+
+function contactChecks(ctx: Ctx, checks: CheckResult[], findings: FindingDraft[]) {
+  const home = ctx.home;
+  const perPage = ctx.loaded.map((p) => ({ p, m: hasContactMethod(p) }));
+  const withMethod = perPage.filter((x) => total(x.m) > 0);
+
+  /* ---- contact_method_present */
+  if (ctx.loaded.length === 0) {
+    checks.push(mkCheck('journeys.contact_method_present', 'untested', 'No page loaded, so we could not look for contact details.'));
+  } else if (withMethod.length > 0) {
+    const sum = withMethod.reduce((a, x) => ({ phones: a.phones + x.m.phones, emails: a.emails + x.m.emails, links: a.links + x.m.links, forms: a.forms + x.m.forms }), { phones: 0, emails: 0, links: 0, forms: 0 });
+    const kinds = compact([sum.phones || sum.links ? 'phone' : null, sum.emails ? 'email' : null, sum.forms ? 'form' : null]);
+    checks.push(mkCheck('journeys.contact_method_present', 'passed', `We found a way to get in touch (${kinds.join(', ') || 'call or email link'}) on ${plural(withMethod.length, 'page')}.`,
+      { pagesWithContactMethod: withMethod.length, phoneMentions: sum.phones, emailMentions: sum.emails, callOrEmailLinks: sum.links, forms: sum.forms }));
+  } else {
+    const limited = ctx.snapshot.limitsHit.length > 0;
+    findings.push({
+      checkKey: 'journeys.contact_method_present', category: 'journeys', fingerprintParts: ['journeys.contact_method_present'],
+      severity: 'high', confidence: 'suspected',
+      title: 'We could not find any way for a customer to contact you',
+      explanation: `On the ${plural(ctx.loaded.length, 'page')} we visited we found no phone number, no email address, no call or email link and no contact or booking form.${limited ? ' The scan reached its page limit, so contact details may exist on pages we did not visit.' : ''} Details shown only inside a picture cannot be read by our scanner, so please check by eye.`,
+      impact: 'A visitor who wants to ask a question or buy has no obvious way to reach you and may turn to a competitor.',
+      recommendation: `Add your phone number and email address as text (not only as a picture) to the header or footer, and link a contact page from the menu. ${WHO.editor}.`,
+      difficulty: 'easy', ...(home ? { pageUrl: home.url } : {}), viewport: 'both',
+      evidence: compact<Evidence>([
+        { kind: 'text', label: 'Pages searched for contact details', value: clip(ctx.loaded.map((p) => shortUrl(p.url)).join(', '), 600) },
+        home ? pageShot(home, undefined, 'Home page as scanned') : null,
+      ]),
+      reproSteps: [`Open ${home?.url ?? ctx.snapshot.target.url}.`, 'Look in the header, footer and menu for a phone number, email address or contact form.'],
+      affectedCount: 1,
+    });
+    checks.push(mkCheck('journeys.contact_method_present', 'suspected', `No phone number, email address or contact form was found on ${plural(ctx.loaded.length, 'page')}.`, { pagesSearched: ctx.loaded.length }));
+  }
+
+  /* ---- contact_reachable */
+  if (!home) {
+    checks.push(mkCheck('journeys.contact_reachable', 'untested', 'The home page did not load, so we could not follow the path to your contact details.'));
+    return;
+  }
+  const contactPages = ctx.pages.filter((p) => p.pageType === 'contact' && p !== home);
+  const okContact = contactPages.filter((p) => isLoaded(p) && !isSoft404(p));
+  const homeLinks = new Set(home.links.filter((l) => l.kind === 'http').map((l) => normUrl(l.href)));
+  const homeNorm = normUrl(home.url);
+  const linkedFromHome = (p: PageSnapshot) => homeLinks.has(normUrl(p.url)) || homeLinks.has(normUrl(p.finalUrl || p.url))
+    || (!!p.discoveredFrom && normUrl(p.discoveredFrom) === homeNorm) || p.depth <= 1;
+  const homeMethod = total(hasContactMethod(home)) > 0 || home.pageType === 'contact';
+  const reachable = okContact.filter(linkedFromHome);
+  const details = { contactPages: contactPages.map((p) => ({ url: p.url, status: p.status })), contactDetailsOnHomePage: homeMethod };
+
+  if (reachable.length > 0) {
+    checks.push(mkCheck('journeys.contact_reachable', 'passed', `The contact page (${shortUrl(reachable[0]!.url)}) loads and is linked from the home page.`, details));
+    return;
+  }
+  if (homeMethod) {
+    checks.push(mkCheck('journeys.contact_reachable', 'passed', 'Contact details are shown on the home page itself.', details));
+    return;
+  }
+  // Contact links on the home page (by wording, address or control purpose) that lead to an error.
+  const contactControls = new Set(viewsOf(home).flatMap(([, v]) => v.interactive.filter((c) => c.purpose === 'contact').map((c) => c.selector)));
+  const brokenLinks = home.links.filter((l) => l.kind === 'http' && l.internal
+    && (CONTACT_WORDS.test(l.text) || CONTACT_WORDS.test(pathOf(l.href)) || contactControls.has(l.selector))
+    && ctx.resolve(l.href, true).state === 'broken');
+  const brokenPages = contactPages.filter((p) => !isLoaded(p) && ctx.resolve(p.url, true).state === 'broken');
+  if (brokenLinks.length > 0 || brokenPages.length > 0) {
+    const destUrl = brokenPages[0]?.url ?? brokenLinks[0]!.href;
+    const r = ctx.resolve(destUrl, true);
+    const link = brokenLinks.find((l) => normUrl(l.href) === normUrl(destUrl)) ?? brokenLinks[0];
+    findings.push({
+      checkKey: 'journeys.contact_reachable', category: 'journeys', fingerprintParts: ['journeys.contact_reachable'],
+      severity: 'critical', confidence: 'confirmed',
+      title: 'Customers cannot reach your contact page: it shows an error',
+      explanation: `The contact page at ${shortUrl(destUrl)} ${r.status !== null ? `answered with error ${r.status}` : `could not be opened (${clip(r.error ?? 'no response', 80)})`}${link ? ` when reached through the link ${q(link.text || 'contact')} on the home page` : ''}. We also found no phone number, email address or form on the home page itself.`,
+      impact: 'A visitor who wants to get in touch follows the contact link and hits a dead end, with no other contact details in sight. Enquiries may be lost without you ever knowing.',
+      recommendation: `Restore the contact page or point the menu link at the right address, and consider adding your phone number and email to the footer so they are on every page. ${WHO.editor}.`,
+      difficulty: 'easy', pageUrl: home.url, viewport: 'both',
+      evidence: compact<Evidence>([
+        { kind: 'http', url: destUrl, method: r.method, status: r.status, error: r.error, foundOn: home.url, ...(link?.text ? { linkText: clip(link.text, 100) } : {}) },
+        pageShot(home, undefined, 'Home page, where the journey starts'),
+      ]),
+      reproSteps: [`Open ${home.url}.`, link ? `Click ${q(link.text || 'the contact link')}.` : `Open ${destUrl}.`, 'An error appears instead of the contact page.'],
+      affectedCount: 1,
+    });
+    checks.push(mkCheck('journeys.contact_reachable', 'failed', 'The contact page linked from the home page shows an error, and the home page has no contact details of its own.', details));
+    return;
+  }
+  if (contactPages.some((p) => !isLoaded(p))) {
+    checks.push(mkCheck('journeys.contact_reachable', 'untested', 'The contact page answered in a way we could not judge (for example blocked or timed out).', details));
+    return;
+  }
+  if (withMethod.length === 0) {
+    checks.push(mkCheck('journeys.contact_reachable', 'untested', 'No contact page or contact details were found on the pages visited, so there was no path to follow (see "A way to get in touch exists").', details));
+    return;
+  }
+  const where = okContact[0] ?? withMethod[0]!.p;
+  findings.push({
+    checkKey: 'journeys.contact_reachable', category: 'journeys', fingerprintParts: ['journeys.contact_reachable'],
+    severity: 'medium', confidence: 'suspected',
+    title: 'Your contact details are hard to find from the home page',
+    explanation: `The home page shows no phone number, email address or form, and we found no link from it to a contact page. Contact details do exist deeper in the site (for example on ${shortUrl(where.url)}). Menus that only open after a click can hide links from our scanner, so please check by eye.`,
+    impact: 'Visitors who cannot see how to reach you within a few seconds often leave rather than search for it.',
+    recommendation: `Add a clearly named "Contact" link to the main menu and put your phone number or email in the header or footer. ${WHO.editor}.`,
+    difficulty: 'easy', pageUrl: home.url, viewport: 'both',
+    evidence: compact<Evidence>([
+      { kind: 'text', label: 'Where contact details were found', value: clip(withMethod.map((x) => shortUrl(x.p.url)).join(', '), 400), sourceUrl: where.url },
+      pageShot(home, undefined, 'Home page: no contact details or contact link detected'),
+    ]),
+    reproSteps: [`Open ${home.url}.`, 'Without using search, try to find a phone number, email address or a link to a contact page.'],
+    affectedCount: 1,
+  });
+  checks.push(mkCheck('journeys.contact_reachable', 'suspected', 'Contact details exist on the site but we found no path to them from the home page.', details));
+}
+
+type CtaState = 'ok' | 'broken' | 'dead' | 'unverified';
+interface CtaHit { page: PageSnapshot; viewport: Viewport; control: InteractiveRef; state: CtaState; dest: string | null; status: number | null; error: string | null; method: string; why: string }
+
+function judgeCta(ctx: Ctx, p: PageSnapshot, c: InteractiveRef): Omit<CtaHit, 'page' | 'viewport' | 'control'> {
+  const none = { dest: null, status: null, error: null, method: 'GET' };
+  const href = clean(c.href);
+  if (!href || /^javascript:/i.test(href)) {
+    return c.deadControlHint ? { ...none, state: 'dead', why: 'no destination and no detectable action' } : { ...none, state: 'unverified', why: 'works through a script; we do not click buttons' };
+  }
+  if (/^tel:/i.test(href)) return { ...none, state: telProblem(href) ? 'unverified' : 'ok', why: 'call link' };
+  if (/^mailto:/i.test(href)) return { ...none, state: mailtoProblem(href) ? 'unverified' : 'ok', why: 'email link' };
+  const abs = parseUrl(href, p.finalUrl || p.url);
+  if (!abs || !/^https?:$/.test(abs.protocol)) return { ...none, state: c.deadControlHint ? 'dead' : 'unverified', why: 'destination could not be read' };
+  const samePage = normUrl(abs.href) === normUrl(p.finalUrl || p.url) || normUrl(abs.href) === normUrl(p.url);
+  if (samePage) {
+    if (abs.hash && abs.hash !== '#') {
+      const anchor = p.links.find((l) => l.kind === 'anchor' && (l.rawHref ?? l.href).endsWith(abs.hash));
+      if (anchor && anchor.anchorTargetExists === false) return { ...none, dest: abs.href, state: 'dead', why: `jumps to "${clip(abs.hash, 40)}", a section that is not on the page` };
+      return { ...none, dest: abs.href, state: anchor?.anchorTargetExists ? 'ok' : 'unverified', why: 'jumps to a section of the same page' };
+    }
+    return c.deadControlHint ? { ...none, state: 'dead', why: 'only links back to the same page' } : { ...none, state: 'unverified', why: 'links to the same page' };
+  }
+  const r = ctx.resolve(abs.href, ctx.isInternal(abs.href));
+  const base = { dest: abs.href, status: r.status, error: r.error, method: r.method };
+  if (r.state === 'ok') {
+    const target = ctx.pageByUrl.get(normUrl(abs.href));
+    return { ...base, state: 'ok', why: target && isSoft404(target) ? 'loads (but may be a "not found" page)' : 'destination loads' };
+  }
+  if (r.state === 'broken') return { ...base, state: 'broken', why: r.status !== null ? `destination answered with error ${r.status}` : 'destination could not be opened' };
+  return { ...base, state: 'unverified', why: r.state === 'unknown' ? 'destination was not checked within the scan limits' : 'destination could not be judged (blocked or timed out)' };
+}
+
+function ctaCheck(ctx: Ctx, checks: CheckResult[], findings: FindingDraft[]) {
+  const all: Array<{ page: PageSnapshot; viewport: Viewport; control: InteractiveRef }> = [];
+  for (const p of ctx.loaded) {
+    for (const [vp, view] of viewsOf(p)) {
+      for (const c of view.interactive) {
+        if (c.visible && !c.disabled && CTA_PURPOSES.includes(c.purpose)) all.push({ page: p, viewport: vp, control: c });
+      }
+    }
+  }
+  const primary = all.filter((x) => x.control.isPrimaryCta);
+  // Prefer prominent call-to-action buttons; fall back to any booking/quote/checkout/contact link when none is marked prominent.
+  const ctas = primary.length > 0 ? primary : all.filter((x) => !!x.control.href);
+  if (ctas.length === 0) {
+    const anyViews = ctx.loaded.some((p) => viewsOf(p).length > 0);
+    checks.push(mkCheck('journeys.primary_cta_works', anyViews ? 'not_applicable' : 'untested',
+      anyViews ? 'No booking, quote, checkout or contact buttons were found on the pages visited.' : 'No rendered page view was captured, so call-to-action buttons could not be inspected.'));
+    return;
+  }
+  const groups = new Map<string, CtaHit[]>();
+  for (const x of ctas) {
+    const j = judgeCta(ctx, x.page, x.control);
+    const k = `${x.control.purpose}|${clean(x.control.text).toLowerCase()}|${j.dest ? normUrl(j.dest) : ''}|${j.state}`;
+    const hit = { ...x, ...j };
+    const g = groups.get(k); if (g) g.push(hit); else groups.set(k, [hit]);
+  }
+  const own: FindingDraft[] = [];
+  const counts: Record<CtaState, number> = { ok: 0, broken: 0, dead: 0, unverified: 0 };
+  const seenFp = new Set<string>();
+  for (const [, hits] of Array.from(groups.entries()).sort((a, b) => cmpStr(a[0], b[0]))) {
+    const h = hits[0]!;
+    counts[h.state]++;
+    if (h.state !== 'broken' && h.state !== 'dead') continue;
+    const fpKey = `${h.control.purpose}|${clean(h.control.text).toLowerCase()}`;
+    if (seenFp.has(fpKey)) continue;
+    seenFp.add(fpKey);
+    const pagesOn = uniq(hits.map((x) => x.page.url));
+    const text = clean(h.control.text);
+    const goal = PURPOSE_GOAL[h.control.purpose] ?? 'continue';
+    const viewport: Viewport | 'both' = uniq(hits.map((x) => x.viewport)).length > 1 ? 'both' : h.viewport;
+    const shot = controlShot(h.page, h.viewport, h.control, `The ${q(text)} button`);
+    if (h.state === 'broken') {
+      own.push({
+        checkKey: 'journeys.primary_cta_works', category: 'journeys', fingerprintParts: ['journeys.primary_cta_works', h.control.purpose, text],
+        severity: 'critical', confidence: 'confirmed',
+        title: `${q(text)} leads to ${h.status !== null ? `an error page (${h.status})` : 'a page that does not open'}`,
+        explanation: `The ${q(text)} button on ${listUrls(pagesOn)} points to ${shortUrl(h.dest ?? '')}. When we requested that address ${h.status !== null ? `the server answered with error ${h.status}` : `it could not be opened (${clip(h.error ?? 'no response', 80)})`}. We followed the link only; nothing was submitted.`,
+        impact: `This is the button customers press when they are ready to ${goal}. Each one who presses it reaches an error instead, and most will not try a second time.`,
+        recommendation: `Point the button at the correct, working address, or restore the page it should open. Then press it yourself on a phone and a computer to confirm. ${WHO.editor}.`,
+        difficulty: 'easy', pageUrl: h.page.url, viewport,
+        evidence: compact<Evidence>([
+          { kind: 'http', url: h.dest ?? '', method: h.method, status: h.status, error: h.error, foundOn: h.page.url, linkText: clip(text, 100) },
+          shot,
+        ]),
+        reproSteps: [`Open ${h.page.url} on ${h.viewport === 'mobile' ? 'a phone (or a 390 px wide browser window)' : 'a desktop browser'}.`, `Press ${q(text)}.`, 'An error page appears instead of the next step.'],
+        affectedCount: pagesOn.length,
+      });
+    } else {
+      own.push({
+        checkKey: 'journeys.primary_cta_works', category: 'journeys', fingerprintParts: ['journeys.primary_cta_works', h.control.purpose, text],
+        severity: 'high', confidence: 'suspected',
+        title: `${q(text)} does not appear to lead anywhere`,
+        explanation: `The ${q(text)} button on ${listUrls(pagesOn)} has ${h.why}. We never press buttons that could change something during a public scan, so we cannot be certain: please try it yourself.`,
+        impact: `This is the button customers press when they are ready to ${goal}. If nothing happens, they are likely to give up.`,
+        recommendation: `Press the button yourself. If nothing happens, set its destination to your ${h.control.purpose === 'contact' ? 'contact' : h.control.purpose} page or tool in the site editor. ${WHO.editor}; if it should open a booking widget or pop-up, ${WHO.developer.charAt(0).toLowerCase()}${WHO.developer.slice(1)}.`,
+        difficulty: 'easy', pageUrl: h.page.url, viewport,
+        evidence: compact<Evidence>([
+          shot,
+          { kind: 'element', selector: h.control.selector, pageUrl: h.page.url, note: `Button text: ${clip(text, 80)}; ${h.why}.` },
+        ]),
+        reproSteps: [`Open ${h.page.url} on ${h.viewport === 'mobile' ? 'a phone (or a 390 px wide browser window)' : 'a desktop browser'}.`, `Press ${q(text)}.`, 'Check whether anything happens.'],
+        affectedCount: pagesOn.length,
+      });
+    }
+  }
+  findings.push(...own);
+  const details = { callToActions: groups.size, working: counts.ok, broken: counts.broken, noDestination: counts.dead, notVerified: counts.unverified, partiallyUntested: counts.unverified > 0 };
+  const unv = counts.unverified ? `; ${plural(counts.unverified, 'button')} could not be verified without clicking` : '';
+  if (own.length > 0) {
+    checks.push(mkCheck('journeys.primary_cta_works', statusFromFindings(own),
+      `${plural(counts.broken + counts.dead, 'main button')} of ${groups.size} ${counts.broken ? 'lead to an error' : 'appear to lead nowhere'}${unv}.`, details));
+  } else if (counts.ok === 0) {
+    checks.push(mkCheck('journeys.primary_cta_works', 'untested', `We found ${plural(groups.size, 'main button')} but could not verify where ${groups.size === 1 ? 'it leads' : 'they lead'} without clicking.`, details));
+  } else {
+    checks.push(mkCheck('journeys.primary_cta_works', 'passed', `${plural(counts.ok, 'main button')} lead${counts.ok === 1 ? 's' : ''} to a page that loads${unv}.`, details));
+  }
+}
+
+function formChecks(ctx: Ctx, checks: CheckResult[], findings: FindingDraft[]) {
+  const forms = ctx.loaded.flatMap((p) => p.forms.map((f) => ({ p, f })));
+  const distinct = new Map<string, typeof forms>();
+  for (const x of forms) {
+    const k = `${x.f.purpose}|${x.f.selector}|${x.f.action ? pathOf(parseUrl(x.f.action, x.p.url)?.href ?? x.f.action) : ''}|${x.f.embeddedProvider ?? ''}`;
+    distinct.set(k, [...(distinct.get(k) ?? []), x]);
+  }
+  /* ---- forms_submission: never tested in public scans */
+  checks.push(mkCheck('journeys.forms_submission', 'untested',
+    distinct.size === 0
+      ? 'No forms were found; form submissions are never tested in public scans and are only tested in authorized journey tests.'
+      : `${plural(distinct.size, 'form')} found. We did not submit ${distinct.size === 1 ? 'it' : 'them'}: submissions are only tested in authorized journey tests, never in a public scan.`,
+    { formsFound: distinct.size, purposes: uniq(forms.map((x) => x.f.purpose)).sort(), reason: 'public scans are passive' }));
+
+  /* ---- form_integrity */
+  const key = Array.from(distinct.entries()).filter(([, g]) => FORM_PURPOSES.includes(g[0]!.f.purpose)).sort((a, b) => cmpStr(a[0], b[0]));
+  if (key.length === 0) {
+    checks.push(mkCheck('journeys.form_integrity', ctx.loaded.length ? 'not_applicable' : 'untested', ctx.loaded.length ? 'No contact, quote, booking or checkout forms were found.' : 'No page loaded, so forms could not be inspected.'));
+    return;
+  }
+  const own: FindingDraft[] = [];
+  for (const [, g] of key) {
+    const { p, f } = g[0]!;
+    const pagesOn = uniq(g.map((x) => x.p.url));
+    const name = `${f.purpose} form`;
+    const fieldNote = `Fields: ${clip(f.fields.map((x) => x.label || x.name || x.type).join(', '), 160) || 'none detected'}`;
+    if (!f.hasSubmitControl && !f.embeddedProvider) {
+      own.push({
+        checkKey: 'journeys.form_integrity', category: 'journeys', fingerprintParts: ['journeys.form_integrity', 'no_submit', f.purpose, pathOf(p.url)],
+        severity: 'high', confidence: 'suspected',
+        title: `The ${name} on ${shortUrl(p.url, 40)} has no send button`,
+        explanation: `We found a ${name} with ${plural(f.fields.length, 'field')} but could not detect any button to send it. Some forms send in unusual ways our scanner cannot see, so please check it by eye. We did not submit anything.`,
+        impact: 'If visitors fill in the form and then find no way to send it, the enquiry is lost and they may not try another route.',
+        recommendation: `Open the form and check a clearly labelled send button is visible on both phone and computer. If it is missing, add it back in the form settings. ${WHO.editor}.`,
+        difficulty: 'easy', pageUrl: p.url, viewport: 'both',
+        evidence: compact<Evidence>([
+          { kind: 'element', selector: f.selector, pageUrl: p.url, note: `${fieldNote}. No submit control detected.` },
+          pageShot(p, undefined, `Page containing the ${name}`),
+        ]),
+        reproSteps: [`Open ${p.url}.`, `Scroll to the ${name}.`, 'Look for a button to send it.'],
+        affectedCount: pagesOn.length,
+      });
+      continue;
+    }
+    const action = f.action ? parseUrl(f.action, p.finalUrl || p.url) : null;
+    if (action && /^https?:$/.test(action.protocol) && ctx.isInternal(action.href) && normUrl(action.href) !== normUrl(p.url)) {
+      const r = ctx.resolve(action.href, true);
+      if (r.state === 'broken') {
+        own.push({
+          checkKey: 'journeys.form_integrity', category: 'journeys', fingerprintParts: ['journeys.form_integrity', 'action', f.purpose, pathOf(action.href)],
+          severity: 'high', confidence: 'confirmed',
+          title: `The ${name} on ${shortUrl(p.url, 40)} sends to an address that returns an error`,
+          explanation: `The form is set to send its contents to ${shortUrl(action.href)}. When we requested that address (without submitting anything) ${r.status !== null ? `the server answered with error ${r.status}` : 'it could not be opened'}. A real submission is therefore likely to fail, though we did not submit the form to prove it.`,
+          impact: 'Visitors may fill in the form and see an error, or believe it was sent when nothing arrives. Lost enquiries like this are easy to miss.',
+          recommendation: `Send a test message through the form yourself and confirm it arrives. If it does not, correct the form's destination in its settings. ${WHO.developer}.`,
+          difficulty: 'moderate', pageUrl: p.url, viewport: 'both',
+          evidence: compact<Evidence>([
+            { kind: 'http', url: action.href, method: r.method, status: r.status, error: r.error, foundOn: p.url },
+            { kind: 'element', selector: f.selector, pageUrl: p.url, note: `Form destination: ${clip(f.action, 120)}. ${fieldNote}.` },
+          ]),
+          reproSteps: [`Open ${p.url}.`, `Fill in the ${name} with a test message and send it.`, 'Check whether a confirmation appears and whether the message arrives.'],
+          affectedCount: pagesOn.length,
+        });
+      }
+    }
+  }
+  findings.push(...own);
+  if (own.length) checks.push(mkCheck('journeys.form_integrity', statusFromFindings(own), `${plural(own.length, 'form')} of ${key.length} inspected ${own.length === 1 ? 'looks' : 'look'} incomplete or send${own.length === 1 ? 's' : ''} to a broken address.`, { formsInspected: key.length, problems: own.length }));
+  else checks.push(mkCheck('journeys.form_integrity', 'passed', `${plural(key.length, 'form')} inspected: each has a send button and no known-broken destination (nothing was submitted).`, { formsInspected: key.length }));
+}
+
+export const journeysDetector: Detector = {
+  id: 'journeys',
+  run(snapshot) {
+    const ctx = getCtx(snapshot);
+    const checks: CheckResult[] = [];
+    const findings: FindingDraft[] = [];
+    contactChecks(ctx, checks, findings);
+    ctaCheck(ctx, checks, findings);
+    formChecks(ctx, checks, findings);
+    return { checks, findings };
+  },
+};

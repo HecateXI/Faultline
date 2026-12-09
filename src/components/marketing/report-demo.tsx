@@ -130,6 +130,11 @@ export function ReportDemo({ className }: { className?: string }) {
                 </li>
               ))}
             </ul>
+            <dl className="mono mt-5 hidden space-y-1.5 border-t border-line pt-4 text-2xs lg:block">
+              <div className="flex justify-between gap-3"><dt className="text-ink-3">pages scanned</dt><dd className="tabular text-ink">{DEMO.pages}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-ink-3">links checked</dt><dd className="tabular text-ink">64</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-ink-3">checks not tested</dt><dd className="tabular text-ink">4</dd></div>
+            </dl>
           </div>
         </div>
 
@@ -238,22 +243,22 @@ function PhoneEvidence() {
           <div className="px-2.5 pt-3">
             <span className="block text-[11px] font-semibold leading-none tracking-[-0.02em] text-ink">Contact us</span>
             <div className="mt-2.5 space-y-1.5"><Bar w="100%" /><Bar w="92%" /><Bar w="64%" /></div>
-            <div className="mt-3 h-12 rounded-[3px] border border-line bg-surface-2" />
+            <div className="mt-3 h-11 rounded-[3px] border border-line bg-surface-2" />
             <div className="mt-2.5 space-y-1.5"><Bar w="88%" /><Bar w="70%" /></div>
-            <span className="mt-3 flex h-7 items-center justify-center rounded-[3px] bg-ink text-[10px] font-medium text-bg">Book now</span>
           </div>
+          <span className="absolute inset-x-2.5 top-[164px] flex h-7 items-center justify-center rounded-[3px] bg-ink text-[10px] font-medium text-bg">Book now</span>
           {/* The cookie banner that covers the button */}
-          <div className="absolute inset-x-0 bottom-0 h-[92px] border-t border-line-strong bg-surface px-2.5 pt-2 shadow-md">
+          <div className="absolute inset-x-0 bottom-0 top-[178px] border-t border-line-strong bg-surface px-2.5 pt-3">
             <span className="block text-[9px] font-semibold leading-none text-ink">We value your privacy</span>
-            <div className="mt-1.5 space-y-1"><Bar w="100%" className="h-1" /><Bar w="78%" className="h-1" /></div>
-            <div className="mt-2 flex gap-1.5">
+            <div className="mt-2 space-y-1"><Bar w="100%" className="h-1" /><Bar w="78%" className="h-1" /></div>
+            <div className="mt-2.5 flex gap-1.5">
               <span className="flex h-5 flex-1 items-center justify-center rounded-[3px] border border-line-strong text-[8px] text-ink-2">Settings</span>
               <span className="flex h-5 flex-1 items-center justify-center rounded-[3px] bg-ink-2 text-[8px] text-bg">Accept all</span>
             </div>
           </div>
           {/* Highlight rectangle: where the button is */}
-          <span className="absolute left-[6px] right-[6px] top-[161px] h-[36px] rounded-[3px] border-2 border-critical" />
-          <span className="mono absolute left-[6px] top-[145px] rounded-[2px] bg-critical px-1 py-px text-[8px] leading-[12px] text-white">Book now · covered</span>
+          <span className="absolute inset-x-1.5 top-[160px] h-9 rounded-[3px] border-2 border-critical" />
+          <span className="mono absolute left-1.5 top-[143px] rounded-[2px] bg-critical px-1 py-px text-[8px] leading-[13px] text-white">a.btn-book · covered</span>
         </div>
       </div>
       <div className="w-full min-w-0 sm:pt-1">

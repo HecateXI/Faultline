@@ -7,7 +7,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
     { q: 'Is it safe to run on a live website?', a: 'Yes. A scan is read-only and deliberately small: a free scan visits at most five pages, waits between requests, and stops after ninety seconds. To your server it looks like one slow, polite visitor.' },
     { q: 'Do I need to install anything or give you access?', a: 'No. A scan needs only the public address of the site. There is no plugin, no script to add, and no password to share.' },
     { q: 'How long does a scan take?', a: 'A free scan is capped at ninety seconds of browsing, plus a short wait if other scans are queued. Larger scans on paid plans are capped at five to eight minutes depending on the plan.' },
-    { q: 'Can I scan a website that is not mine?', a: 'Only if you own it or are permitted to assess it. Scans only ever read public pages, but our terms ask you to scan sites you are responsible for or have a legitimate reason to review, such as an agency preparing a proposal. Any site owner can opt out permanently on the scanner page.' },
+    { q: 'Can I scan a website that is not mine?', a: 'Only if you own it or are permitted to assess it. Scans only ever read public pages, but our terms ask you to scan sites you are responsible for or have a legitimate reason to review, such as an agency preparing a proposal. Any site owner can block the scanner or ask to be excluded on the scanner page.' },
     { q: 'Does it test my contact form or checkout?', a: 'It checks that the form or checkout can be found, is visible, is not covered by something else, and has a way to send it. It never sends it. Testing a real submission needs your permission and proof that the site is yours; that is on the roadmap, not in the product today.' },
   ] },
   { id: 'report', title: 'The report', items: [
@@ -25,7 +25,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
   ] },
   { id: 'scanned', title: 'If your site was scanned', items: [
     { q: 'I saw FaultlineBot in my logs. What is it?', a: 'It is this scanner. Someone asked for a report on that address, or the site is being monitored from a Faultline account. The scanner page explains exactly what it does, and how to block it.' },
-    { q: 'How do I stop Faultline scanning my site?', a: 'Add two lines to your robots.txt file (the exact lines are on the scanner page), or send an opt-out request from that page. Opt-outs apply to the whole domain and are checked before every scan.' },
+    { q: 'How do I stop Faultline scanning my site?', a: 'Add two lines to your robots.txt file (the exact lines are on the scanner page); the scanner reads that file before every scan, so it takes effect immediately. You can also send an opt-out request from that page. Requests are reviewed by hand, confirmed by email, and then apply to the whole domain.' },
   ] },
 ];
 
