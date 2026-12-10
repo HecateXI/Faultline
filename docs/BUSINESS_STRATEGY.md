@@ -1,3 +1,5 @@
+> **Founder priorities (2026-12-10) override this document where they conflict:** see `FOUNDER_PRIORITIES.md` (US and UK first for outreach, minimal cost, accuracy first, recurring revenue via monitoring and agencies).
+
 # Faultline: business strategy
 
 Date: 2026-12-09. Working name "Faultline" is a codename; see [MARKET_RESEARCH.md, section 9](MARKET_RESEARCH.md).
