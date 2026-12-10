@@ -31,7 +31,7 @@ GitHub's API are reachable; Railway, Supabase, Stripe, Cloudflare, Resend, Fly a
 | Object storage for screenshots | Local disk | At first public deploy | Decide with hosting |
 | Email (alerts, reports) | Not started | Phase 3 | Needs a domain first |
 | Stripe (test mode) | Not started | Phase 3 | Account sign-up |
-| Domain + DNS | Not started | Before public launch | Name decision (brand check in `research/04-legal-ethics-brand.md`), purchase approval |
+| Domain + DNS | Founder prefers **nullora.io** (appeared unregistered on 2026-12-10; nullora.com is taken). Not purchased | Before public launch | Name decision (brand check in `research/04-legal-ethics-brand.md`), purchase approval |
 | AI API (optional) | Off | Later, optional | Separate key and budget; product works without it |
 | Error monitoring | Not started | At first public deploy | Choose a free tier |
 
@@ -71,5 +71,7 @@ None right now.
 - 2026-12-09: founder created the private GitHub repo and connected it; code pushed to `main`.
 - 2026-12-09: founder approved the `faultline` cloud environment (extra read-only hosts for design references and competitor pages).
 - 2026-12-09: restore point before the frontend overhaul: commit `6ebe942` on `main`.
+
+- 2026-12-10: founder named the product **Nullora** and chose **nullora.io** as the preferred domain (not purchased).
 
 Nothing else external has been created, purchased, deployed or contacted.

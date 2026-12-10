@@ -323,6 +323,11 @@ function checkUrl(url: string): Promise<LinkStatus> {
 const stripHash = (u: string) => u.split('#')[0] as string;
 const isHtmlPath = (p: string) => !/\.(png|jpe?g|svg|gif|webp|ico|css|js|json|xml|txt|zip|pdf)$/i.test(p);
 
+function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  return Promise.race([p, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`timed out after ${ms} ms: ${what}`)), ms); })]).finally(() => clearTimeout(timer));
+}
+
 interface SiteRun { truth: FixtureSiteTruth; obs: Observation[]; linked: Map<string, { status: LinkStatus; from: string; text: string }>; blocked: string[] }
 
 async function crawlSite(browser: Browser, truth: FixtureSiteTruth): Promise<SiteRun> {
@@ -346,14 +351,15 @@ async function crawlSite(browser: Browser, truth: FixtureSiteTruth): Promise<Sit
     const head = await checkUrl(url);
     if (head.status !== 200) continue;
     for (const vp of ['desktop', 'mobile'] as const) {
-      const o = await observe(contexts[vp], truth.name, url, vp, sink);
+      const o = await withTimeout(observe(contexts[vp], truth.name, url, vp, sink), 90_000, `${truth.name} ${url} [${vp}]`);
       obs.push(o);
       if (vp !== 'desktop') continue;
       for (const l of o.links) {
         if (!/^https?:/i.test(l.abs)) continue;
         const target = stripHash(l.abs);
         if (!linked.has(target)) linked.set(target, { status: await checkUrl(target), from: o.path, text: l.text });
-        if (target.startsWith(`${origin}/`) && isHtmlPath(new URL(target).pathname)) queue.push(target);
+        // The hostile site is full of traps (/huge, /hang, endless calendars): only its listed pages are visited.
+        if (truth.name !== 'hostile' && target.startsWith(`${origin}/`) && isHtmlPath(new URL(target).pathname)) queue.push(target);
       }
       for (const img of o.images) if (img.src && !linked.has(img.src) && /^https?:/.test(img.src)) linked.set(img.src, { status: await checkUrl(img.src), from: o.path, text: `img ${img.alt ?? ''}` });
     }
