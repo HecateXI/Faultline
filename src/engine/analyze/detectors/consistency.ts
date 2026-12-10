@@ -5,7 +5,7 @@
  */
 import type { CheckResult, Detector, Evidence, FactMention, FindingDraft, OpeningHoursMention, PageSnapshot, PriceMention } from '../../types';
 import {
-  WHO, clean, clip, cmpStr, compact, getCtx, isKeyPage, levenshtein, listUrls, mkCheck, pageShot, placeOf, plural, q, shortUrl, uniq, type Ctx,
+  WHO, clean, clip, cmpStr, compact, getCtx, isKeyPage, levenshtein, listUrls, mkCheck, pageShot, placeOf, plural, q, uniq, type Ctx,
 } from '../util';
 
 /* ------------------------------------------------------------------ shared helpers */
@@ -144,7 +144,9 @@ function gatherPhones(ctx: Ctx): Fact[] {
     for (const m of p.facts.phones) {
       const key = phoneKey(m.normalized || m.raw);
       if (!key || isPlaceholderPhone(m.normalized || m.raw)) continue;
-      out.push({ page: p, key, display: clean(m.raw) || m.normalized, context: m.context, source: m.source, selector: m.selector, region: regionOf(m.selector) });
+      // Tap-to-call facts carry the dialled digits as raw and the link text as context: show what visitors read.
+      const shown = m.source === 'link' ? phoneCandidates(m.context).find((c) => phoneKey(c) === key) ?? '' : '';
+      out.push({ page: p, key, display: shown || clean(m.raw) || m.normalized, context: m.context, source: m.source, selector: m.selector, region: factRegion(p, m.selector) });
       seen.add(`${m.source}|${key}`);
     }
     for (const t of jsonLdValues(p.jsonLd, 'telephone')) {
@@ -157,6 +159,11 @@ function gatherPhones(ctx: Ctx): Fact[] {
   return out;
 }
 
+/** Phone-number-shaped substrings of a text (7-16 digits), as written. */
+function phoneCandidates(text: string): string[] {
+  return Array.from(clean(text).matchAll(/(?:\+|00)?\(?\d[\d\s().\-/]{5,20}\d/g), (m) => m[0].trim()).filter((c) => { const n = c.replace(/\D/g, '').length; return n >= 7 && n <= 16; });
+}
+
 /** Numbers shown as link text that differ from the number the link actually dials. */
 function telLinkMismatches(ctx: Ctx): Array<{ page: PageSnapshot; shown: string; dials: string; selector?: string }> {
   const out: Array<{ page: PageSnapshot; shown: string; dials: string; selector?: string }> = [];
@@ -165,7 +172,7 @@ function telLinkMismatches(ctx: Ctx): Array<{ page: PageSnapshot; shown: string;
       if (l.kind !== 'tel') continue;
       const hrefKey = phoneKey(l.rawHref ?? l.href);
       if (!hrefKey) continue;
-      const candidates = Array.from(clean(l.text).matchAll(/(?:\+|00)?\(?\d[\d\s().\-/]{5,20}\d/g), (m) => m[0]).filter((c) => { const n = c.replace(/\D/g, '').length; return n >= 7 && n <= 16; });
+      const candidates = phoneCandidates(l.text);
       if (candidates.length === 0 || candidates.some((c) => phoneKey(c) === hrefKey)) continue;
       out.push({ page: p, shown: candidates[0]!, dials: clean(l.rawHref ?? l.href).replace(/^tel:/i, ''), selector: l.selector });
     }
@@ -303,7 +310,7 @@ function gatherEmails(ctx: Ctx): Fact[] {
     for (const m of p.facts.emails) {
       const key = clean(m.normalized || m.raw).toLowerCase();
       if (!key.includes('@') || isPlaceholderEmail(key)) continue;
-      out.push({ page: p, key, display: key, context: m.context, source: m.source, selector: m.selector, region: regionOf(m.selector) });
+      out.push({ page: p, key, display: key, context: m.context, source: m.source, selector: m.selector, region: factRegion(p, m.selector) });
       seen.add(`${m.source}|${key}`);
     }
     for (const t of jsonLdValues(p.jsonLd, 'email')) {
@@ -710,9 +717,14 @@ function copyrightCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[
 interface PlaceholderRule { id: string; re: RegExp; label: string; keyPagesOnly?: boolean }
 const PLACEHOLDER_RULES: PlaceholderRule[] = [
   { id: 'lorem_ipsum', re: /\blorem ipsum\b|\bdolor sit amet\b|\bconsectetur adipiscing elit\b/i, label: '"Lorem ipsum" dummy text' },
-  { id: 'coming_soon', re: /\b(coming soon|under construction|work in progress|binnenkort beschikbaar|in opbouw|bient[ôo]t disponible|en construction|demn[äa]chst verf[üu]gbar|im aufbau)\b/i, label: '"Coming soon" or "under construction" notice', keyPagesOnly: true },
-  { id: 'template_text', re: /\b(your company name|your business name|company name here|your name here|insert (?:text|name|content|title) here|add your (?:own )?text here|edit this text|click (?:here )?to edit(?: this)?(?: text)?|this is (?:a )?sample (?:text|page)|just another wordpress site|hello world!|sample page)\b/i, label: 'Template text that was never replaced' },
+  { id: 'coming_soon', re: /\b(coming soon|under construction|binnenkort beschikbaar|in opbouw|bient[ôo]t disponible|en construction|demn[äa]chst verf[üu]gbar|im aufbau)\b/i, label: '"Coming soon" or "under construction" notice', keyPagesOnly: true },
+  { id: 'template_text', re: /\b(?:company name here|your (?:company |business )?name here|insert (?:text|name|content|title) here|add your (?:own )?text here|edit this text|click (?:here )?to edit(?: this)?(?: text)?|this is (?:a )?sample (?:text|page)|this is an example page|just another wordpress site|welcome to wordpress\. this is your first post)\b|\bhello world!/i, label: 'Template text that was never replaced' },
+  // Template brand leftovers, only in strong forms: in a copyright line, with a legal form, written as one word, or as
+  // a whole segment of the page title. Title-case headings ("Grow Your Business") and form labels ("Your company name") are not.
+  { id: 'template_brand', re: /(?:©|\([cC]\)|[cC]opyright)\s*(?:\d{4}\s*)?(?:[yY]our|[mM]y) (?:[cC]ompany|[bB]usiness|[sS]ite|[wW]ebsite|[bB]rand)\b|\b(?:YourCompany|Your Logo Here)\b|\bYour (?:Company|Business),? (?:Ltd|LLC|Inc|GmbH|B\.?V|N\.?V|BVBA|SRL|SARL)\b|(?:^|[|–—-]\s*)(?:Your|My) (?:Company|Business|Site|Website)\s*(?=[|–—-]|$)/, label: 'A template placeholder name ("Your Company")' },
 ];
+/** Business names in structured data or site titles that are still the theme or builder default. */
+const PLACEHOLDER_BUSINESS_NAME = /^(?:your|my) (?:company|business|site|website|brand)(?: name)?$|^company name$|^business name$|^site title$|^my wordpress(?: site| blog)?$|^just another wordpress site$|^lorem ipsum/i;
 const PLACEHOLDER_KEY_TYPES = ['home', 'contact', 'booking', 'checkout', 'pricing', 'services'];
 
 function snippet(text: string, re: RegExp): string | null {
@@ -749,6 +761,24 @@ function placeholderCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraf
       ]),
       reproSteps: [`Open ${top.p.url}.`, `Look for the text ${q(top.s.replace(/…/g, '').trim(), 60)}.`],
       affectedCount: hits.length,
+    });
+  }
+  // Business name still set to the theme or site-builder default (structured data, site name).
+  const names = ctx.loaded.flatMap((p) => p.facts.businessNames.map((n) => ({ p, n: clean(n) })).filter((x) => PLACEHOLDER_BUSINESS_NAME.test(x.n)));
+  if (names.length && !findings.some((f) => f.fingerprintParts[1] === 'template_brand')) {
+    const top = names.find((x) => x.p === ctx.home) ?? names[0]!;
+    const pages = uniq(names.map((x) => x.p.url));
+    findings.push({
+      checkKey: 'consistency.placeholder_content', category: 'consistency', fingerprintParts: ['consistency.placeholder_content', 'template_brand'],
+      severity: 'medium', confidence: 'suspected',
+      title: `Your site's name is still set to the template default ${q(top.n, 40)}`,
+      explanation: `The site name given to browsers, search engines and social media is ${q(top.n, 60)}, which looks like a default left by the website template (found on ${listUrls(pages)}). Search results and shared links may show this name instead of your business name. Please check whether it is intended.`,
+      impact: 'People who find you in search results or see a shared link may not recognise your business, and the site can look unfinished.',
+      recommendation: `Set the site name (often called "Site title" or "Business name") in your website builder or SEO settings to your real business name. ${WHO.editor}.`,
+      difficulty: 'easy', pageUrl: top.p.url, viewport: 'both',
+      evidence: names.slice(0, 5).map((x): Evidence => ({ kind: 'text', label: 'Site or business name read from the page data', value: clip(x.n, 120), sourceUrl: x.p.url })),
+      reproSteps: [`Open https://search.google.com/test/rich-results and enter ${top.p.url}, or share the address in a chat app to see its preview.`, `Look for the name ${q(top.n, 40)}.`],
+      affectedCount: pages.length,
     });
   }
   // Example / test contact details.

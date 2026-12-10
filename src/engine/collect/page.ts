@@ -7,8 +7,8 @@ import {
   type LinkRef, type PageSnapshot, type Viewport, type ViewSnapshot,
 } from '../types';
 import type { NetworkGuard } from '../safety/guard';
-import { GUARD_BLOCK_HEADER } from '../safety/proxy';
-import type { ScanBrowser } from './browser';
+import { GUARD_BLOCK_HEADER, UPSTREAM_ERROR_MARK, chromiumNetError } from '../safety/proxy';
+import { explainTunnelFailure, type ScanBrowser } from './browser';
 import { detectBotProtection, extractFacts, findErrorTexts, parseJsonLdBlocks, toLines } from './extract';
 import {
   challengeSignals, collectDom, installInpageLib, locateTexts, readTimings, runInPage, scrollThrough, testObstruction, waitForImages,
@@ -16,6 +16,16 @@ import {
 } from './inpage';
 import { classifyPageType, detectEmbedProvider, inferControlPurpose, inferFormPurpose } from './vocab';
 
+/*
+ * Coordinates and scale (for the UI that draws highlights on screenshots):
+ *  - InteractiveRef.rect, overflowCulprits[].rightEdgePx and ImageRef width/height are CSS px of the page as laid
+ *    out in that viewport (VIEWPORTS[viewport]: desktop 1366 wide, mobile 390 wide), origin = top-left of the page.
+ *  - Screenshots are captured at the viewport's deviceScaleFactor (desktop 1, mobile 2). ArtifactRef width/height
+ *    are the real pixel size of the stored image, so scale = screenshot.width / view.width and a rect maps to
+ *    image pixels as rect * scale. The full-page screenshot starts at page y = 0 and is cut at 6000 CSS px.
+ *  - Element screenshots are crops of the viewport taken while the control was scrolled to the centre (the control
+ *    plus up to 120 CSS px around it, clipped at the viewport edges); they are evidence images, not a coordinate frame.
+ */
 export const MAX_PAGE_TEXT = 20_000;
 const MAX_SCREENSHOT_CSS_HEIGHT = 6000;
 const MAX_CONTROLS = 80;
@@ -156,6 +166,7 @@ export async function captureView(sb: ScanBrowser, guard: NetworkGuard, opts: Ca
       const mark = out.headers[GUARD_BLOCK_HEADER];
       const ourBlock = recorder.blockedReason(response.request());
       if (ourBlock) out.navError = `blocked_by_guard: ${ourBlock}`;
+      else if (mark && mark.startsWith(UPSTREAM_ERROR_MARK)) out.navError = chromiumNetError(mark.slice(UPSTREAM_ERROR_MARK.length));
       else if (mark === 'dns') out.navError = 'net::ERR_NAME_NOT_RESOLVED';
       else if (mark) out.navError = `blocked_by_guard: the page redirected to a forbidden address (${response.url().slice(0, 200)})`;
       else out.status = response.status();
@@ -175,14 +186,14 @@ export async function captureView(sb: ScanBrowser, guard: NetworkGuard, opts: Ca
         out.finalUrl = last.url();
       }
       for (const hop of [...out.redirectChain, out.finalUrl]) {
-        let host = '';
-        try { host = new URL(hop).hostname; } catch { /* ignore */ }
         const v = await guard.checkUrl(hop);
-        if ((!v.ok && !v.dnsFailure) || (host && guard.wasBlockedHost(host) && /TUNNEL|BLOCKED/.test(out.navError))) {
+        if ((!v.ok && !v.dnsFailure) || (guard.wasBlocked(hop) && /TUNNEL|BLOCKED/.test(out.navError))) {
           out.navError = `blocked_by_guard: the page redirected to a forbidden address (${hop.slice(0, 200)})`;
           break;
         }
       }
+      // HTTPS host that is down: Chromium only says "tunnel failed"; the proxy knows the real reason.
+      if (out.navError && !out.navError.startsWith('blocked_by_guard')) out.navError = explainTunnelFailure(guard, out.finalUrl, out.navError) ?? out.navError;
     }
     if (out.navError) return out;
 

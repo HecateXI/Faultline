@@ -95,6 +95,7 @@ export function plural(n: number, one: string, many?: string): string {
   return `${n} ${n === 1 ? one : many ?? `${one}s`}`;
 }
 export function uniq<T>(items: T[]): T[] { return Array.from(new Set(items)); }
+export function upperFirst(s: string): string { return s.charAt(0).toUpperCase() + s.slice(1); }
 /** "All 4 pages" / "The only page" (pair with `verb` for agreement). */
 export function every(n: number, one: string, many?: string): string {
   return n === 1 ? `The only ${one}` : `All ${n} ${many ?? `${one}s`}`;

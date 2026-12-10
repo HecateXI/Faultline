@@ -6,13 +6,14 @@ import { collapse } from './util';
 export function normalizeAddress(raw: string): string {
   return collapse(raw.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss')
     .replace(/\b(\d{4})\s+([a-z]{2})\b/g, '$1$2')
-    .replace(/\bstr\./g, 'strasse').replace(/[.,;:|()\n]+/g, ' '));
+    .replace(/str\.(?=[\s,]|$)/g, 'strasse').replace(/[.,;:|()\n]+/g, ' '));
 }
 
 const STREET_WORD = '(?:straat|laan|weg|plein|dreef|steenweg|lei|kaai|gracht|singel|baan|dijk|kade|markt|hof|pad|vest|straße|strasse|str\\.|gasse|platz|allee|ring|damm|ufer|chaussee)';
 const CITY = "[A-ZÀ-Ý][\\p{L}'’]+(?:[ -](?:[\\p{L}'’]+)){0,3}";
 // Street-first (NL/BE/DE): "Kerkstraat 12, 9000 Gent", "Hauptstraße 5 · 10115 Berlin", "Dorpsstraat 1a\n1234 AB Utrecht"
-const STREET_FIRST = new RegExp(`((?:[A-ZÀ-Ý0-9][\\p{L}0-9.'’-]*\\s){0,3}[A-ZÀ-Ý][\\p{L}.'’-]*\\s\\d{1,4}(?:\\s?[a-zA-Z])?(?:\\s?(?:bus|bte|box)\\s?\\d{1,4})?)(\\s*[,\\n·|•-]\\s*|\\s+)((?:[A-Z]{1,2}-)?(?:\\d{4}\\s?[A-Z]{2}|\\d{4,5}))\\s+(${CITY})`, 'gu');
+// The street part stays on one line; street and postcode may be separated by a comma or a line break.
+const STREET_FIRST = new RegExp(`((?:[A-ZÀ-Ý0-9][\\p{L}0-9.'’-]*[ \\t]){0,3}[A-ZÀ-Ý][\\p{L}.'’-]*[ \\t]\\d{1,4}(?:[ \\t]?[a-zA-Z])?(?:[ \\t]?(?:bus|bte|box)[ \\t]?\\d{1,4})?)([ \\t]*[,\\n·|•-][ \\t]*|[ \\t]+)((?:[A-Z]{1,2}-)?(?:\\d{4}[ \\t]?[A-Z]{2}|\\d{4,5}))[ \\t]+(${CITY})`, 'gu');
 // Number-first French/Belgian: "12 rue de la Paix, 75002 Paris"
 const FR_STREET = new RegExp(`(\\d{1,4}(?:\\s?(?:bis|ter))?,?\\s+(?:rue|avenue|av\\.|boulevard|bd\\.?|place|chemin|allée|allee|impasse|quai|route|cours|square|chaussée|chaussee|voie|passage)\\s[\\p{L}0-9'’. -]{2,50}?)\\s*[,\\n·|•-]?\\s*((?:F-|B-|L-)?\\d{4,5})\\s+(${CITY})`, 'giu');
 // UK: "221B Baker Street, London NW1 6XE"

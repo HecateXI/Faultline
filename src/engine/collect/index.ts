@@ -225,7 +225,10 @@ export async function collectSite(target: ScanTarget, limits: ScanLimits, hooks:
         if (landedKey && first.status !== null && first.status < 400) siteKeys.add(landedKey);
       }
 
-      if (first.raw && !first.navError && !(enforceRobots && first.nofollow)) {
+      if (first.raw && !first.navError && enforceRobots && first.nofollow && page.links.some((l) => l.kind === 'http' && l.internal)) {
+        limitHit('robotsNofollow');
+        progress.event(`Did not follow the links on ${displayPath(item.url)}: the page asks robots not to`);
+      } else if (first.raw && !first.navError) {
         for (const l of page.links) {
           if (l.kind !== 'http' || !l.internal || l.nofollow) continue;
           const n = normalizeCrawlUrl(l.href);

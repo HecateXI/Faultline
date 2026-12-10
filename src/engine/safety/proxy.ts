@@ -4,10 +4,25 @@ import { randomBytes } from 'node:crypto';
 import type { Duplex } from 'node:stream';
 import type { NetworkGuard } from './guard';
 
-export const GUARD_BLOCK_HEADER = 'x-faultline-guard';
+/** Marker on responses the proxy itself produced for a refused request (stripped from real upstream responses). */
+export const GUARD_BLOCK_HEADER = 'x-scan-guard';
 const MAX_HTTP_RESPONSE_BYTES = 40 * 1024 * 1024;
 const MAX_TUNNEL_BYTES = 150 * 1024 * 1024;
 const IDLE_MS = 30_000;
+
+/** Marker value prefix for "the site itself could not be reached" (vs a guard refusal): `upstream:<NODE_CODE>`. */
+export const UPSTREAM_ERROR_MARK = 'upstream:';
+
+/** Node socket error code -> the Chromium net error a direct connection would have produced. */
+export function chromiumNetError(code: string | null | undefined): string {
+  switch (code) {
+    case 'ECONNREFUSED': return 'net::ERR_CONNECTION_REFUSED';
+    case 'ETIMEDOUT': return 'net::ERR_CONNECTION_TIMED_OUT';
+    case 'ECONNRESET': case 'EPIPE': return 'net::ERR_CONNECTION_RESET';
+    case 'EHOSTUNREACH': case 'ENETUNREACH': return 'net::ERR_ADDRESS_UNREACHABLE';
+    default: return 'net::ERR_CONNECTION_FAILED';
+  }
+}
 
 export interface GuardProxy { server: string; username: string; password: string; close(): Promise<void> }
 
@@ -43,7 +58,7 @@ export async function startGuardProxy(guard: NetworkGuard): Promise<GuardProxy> 
   const server = http.createServer(async (req, res) => {
     try {
       if (req.headers['proxy-authorization'] !== expected) {
-        res.writeHead(407, { 'proxy-authenticate': 'Basic realm="faultline"', connection: 'close' }); res.end(); return;
+        res.writeHead(407, { 'proxy-authenticate': 'Basic realm="scan-guard"', connection: 'close' }); res.end(); return;
       }
       let url: URL;
       try { url = new URL(req.url ?? ''); } catch { res.writeHead(400); res.end(); return; }
@@ -51,11 +66,20 @@ export async function startGuardProxy(guard: NetworkGuard): Promise<GuardProxy> 
       if (!verdict.ok) {
         if (!('dnsFailure' in verdict && verdict.dnsFailure)) guard.noteBlocked(url.href, verdict.reason);
         res.writeHead('dnsFailure' in verdict && verdict.dnsFailure ? 502 : 403, { [GUARD_BLOCK_HEADER]: 'dnsFailure' in verdict && verdict.dnsFailure ? 'dns' : 'blocked', 'content-type': 'text/plain', connection: 'close' });
-        res.end('Blocked by the Faultline network guard.'); return;
+        res.end('Blocked by the scanner network guard.'); return;
       }
       const headers = { ...req.headers };
       delete headers['proxy-authorization']; delete headers['proxy-connection'];
-      const upstreamSocket = await connectPinned(verdict.addresses, verdict.port);
+      let upstreamSocket: net.Socket;
+      try {
+        upstreamSocket = await connectPinned(verdict.addresses, verdict.port);
+      } catch (e) {
+        // The site is down, not blocked: say so, so the collector reports "connection refused" and not "HTTP 502".
+        const code = (e as NodeJS.ErrnoException).code ?? 'ECONNFAILED';
+        guard.noteConnectError(verdict.hostname, verdict.port, code);
+        res.writeHead(502, { [GUARD_BLOCK_HEADER]: `${UPSTREAM_ERROR_MARK}${code}`, 'content-type': 'text/plain', connection: 'close' });
+        res.end('The site could not be reached.'); return;
+      }
       track(upstreamSocket);
       // No `agent` option on purpose: with agent:false Node would ignore createConnection and dial host:80 itself.
       const upstream = http.request({ method: req.method, path: url.pathname + url.search, headers, createConnection: () => upstreamSocket, setHost: false }, (up) => {
@@ -67,7 +91,10 @@ export async function startGuardProxy(guard: NetworkGuard): Promise<GuardProxy> 
         up.on('data', (c: Buffer) => { bytes += c.length; if (bytes > MAX_HTTP_RESPONSE_BYTES) { up.destroy(); res.destroy(); } });
         up.pipe(res);
       });
-      upstream.on('error', () => { if (!res.headersSent) { res.writeHead(502, { connection: 'close' }); res.end(); } else res.destroy(); });
+      upstream.on('error', (e: NodeJS.ErrnoException) => {
+        if (res.headersSent) { res.destroy(); return; }
+        res.writeHead(502, { [GUARD_BLOCK_HEADER]: `${UPSTREAM_ERROR_MARK}${e.code ?? 'ECONNRESET'}`, connection: 'close' }); res.end();
+      });
       res.on('close', () => upstream.destroy());
       req.pipe(upstream);
     } catch {
@@ -81,7 +108,7 @@ export async function startGuardProxy(guard: NetworkGuard): Promise<GuardProxy> 
     const deny = (code: number, text: string, extra = '') => { try { client.end(`HTTP/1.1 ${code} ${text}\r\n${extra}connection: close\r\n\r\n`); } catch { /* socket gone */ } };
     client.on('error', () => client.destroy());
     try {
-      if (req.headers['proxy-authorization'] !== expected) return deny(407, 'Proxy Authentication Required', 'proxy-authenticate: Basic realm="faultline"\r\n');
+      if (req.headers['proxy-authorization'] !== expected) return deny(407, 'Proxy Authentication Required', 'proxy-authenticate: Basic realm="scan-guard"\r\n');
       const m = /^(\[[^\]]+\]|[^:]+):(\d+)$/.exec(req.url ?? '');
       if (!m) return deny(400, 'Bad Request');
       const host = m[1]; const port = Number(m[2]);
@@ -90,7 +117,14 @@ export async function startGuardProxy(guard: NetworkGuard): Promise<GuardProxy> 
         if (!verdict.dnsFailure) guard.noteBlocked(`${host}:${port}`, verdict.reason);
         return deny(verdict.dnsFailure ? 502 : 403, verdict.dnsFailure ? 'Bad Gateway' : 'Forbidden', `${GUARD_BLOCK_HEADER}: blocked\r\n`);
       }
-      const upstream = await connectPinned(verdict.addresses, verdict.port);
+      let upstream: net.Socket;
+      try {
+        upstream = await connectPinned(verdict.addresses, verdict.port);
+      } catch (e) {
+        // Chromium turns any refused CONNECT into ERR_TUNNEL_CONNECTION_FAILED; keep the real cause for the collector.
+        guard.noteConnectError(verdict.hostname, verdict.port, (e as NodeJS.ErrnoException).code ?? 'ECONNFAILED');
+        return deny(502, 'Bad Gateway');
+      }
       track(upstream);
       let bytes = 0;
       const kill = () => { upstream.destroy(); client.destroy(); };

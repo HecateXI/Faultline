@@ -17,7 +17,7 @@ import { mobileDetector } from './detectors/mobile';
 import { performanceDetector } from './detectors/performance';
 import { rankFindings } from './ranking';
 import { computeScore } from './scoring';
-import { clip, getCtx, mkCheck, uniq } from './util';
+import { clip, getCtx, mkCheck, uniq, worst } from './util';
 
 export { CHECK_CATALOG, CHECK_KEYS, CATEGORY_WEIGHTS, CATEGORY_ORDER, type CheckKey, type CheckCatalogEntry } from './catalog';
 export { computeScore, checkDeduction, SEVERITY_POINTS, SCORING, SCORE_METHOD } from './scoring';
@@ -116,12 +116,20 @@ export function analyzeSite(snapshot: SiteSnapshot): AnalysisResult {
   const ctx = getCtx(snapshot);
   const findings = rankFindings(valid, { pageType: (url) => ctx.pageType(url) });
 
-  // Site-level checks list the pages their findings concern.
+  // Site-level checks list the pages their findings concern, and the worst severity found, so the score can be
+  // recomputed (and explained) from the stored checks alone.
   const withPages = ordered.map((c) => {
     const mine = findings.filter((f) => f.checkKey === c.key);
     if (!mine.length) return c;
     const affectedPages = uniq(mine.flatMap(pagesOf).filter((u) => ctx.isInternal(u))).sort().slice(0, 50);
-    return { ...c, details: { ...(c.details ?? {}), affectedPages, findings: mine.length } };
+    const confirmed = mine.filter((f) => f.confidence === 'confirmed');
+    return {
+      ...c,
+      details: {
+        ...(c.details ?? {}), affectedPages, findings: mine.length, worstSeverity: worst(mine.map((f) => f.severity)),
+        ...(confirmed.length ? { worstConfirmedSeverity: worst(confirmed.map((f) => f.severity)) } : {}),
+      },
+    };
   });
 
   const score = computeScore(withPages, findings);

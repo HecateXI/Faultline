@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<!-- {{BRAND}} test fixture "unreachable-contact-shop". Fictional business; planted problems are documented in fixtures/README.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="faultline-fixture" content="true">
+<title>Shop | Theehandel Bergamot</title>
+<meta name="description" content="All loose-leaf teas from Theehandel Bergamot.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="/"><img src="/img/logo-leaf.svg" alt="" width="40" height="40"> Theehandel Bergamot</a>
+    <nav class="main-nav" aria-label="Main">
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/shop" aria-current="page">Shop</a></li>
+        <li><a href="/shipping">Delivery &amp; returns</a></li>
+        <li><a href="/about">About</a></li>
+        <li><a href="/contact-us">Contact</a></li>
+        <li><a href="/cart">Basket</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<main id="main">
+<div class="container">
+  <h1>All teas</h1>
+  <div class="grid">
+    <article class="card">
+      <img src="/img/tin.svg" alt="Earl Grey Imperial tea tin" width="200" height="140" style="background:#7c4a2d">
+      <h2 class="h3"><a href="/tea/earl-grey-imperial">Earl Grey Imperial</a></h2>
+      <p>Black tea with Calabrian bergamot and cornflower petals.</p>
+      <p><span class="price">EUR 8.50</span> · 100 g</p>
+      <form method="post" action="/cart/add" class="add-form"><input type="hidden" name="sku" value="EG-100"><button class="btn" type="submit">Add Earl Grey Imperial to basket</button></form>
+    </article>
+    <article class="card">
+      <img src="/img/tin.svg" alt="Sencha Kyoto tea tin" width="200" height="140" style="background:#4d7c0f">
+      <h2 class="h3">Sencha Kyoto</h2>
+      <p>Grassy, fresh Japanese green tea.</p>
+      <p><span class="price">EUR 7.90</span> · 50 g</p>
+      <form method="post" action="/cart/add" class="add-form"><input type="hidden" name="sku" value="SK-050"><button class="btn" type="submit">Add Sencha Kyoto to basket</button></form>
+    </article>
+    <article class="card">
+      <img src="/img/tin.svg" alt="Bruges Breakfast tea tin" width="200" height="140" style="background:#78350f">
+      <h2 class="h3">Bruges Breakfast</h2>
+      <p>Our strong morning blend of Assam and Ceylon.</p>
+      <p><span class="price">EUR 6.90</span> · 100 g</p>
+      <form method="post" action="/cart/add" class="add-form"><input type="hidden" name="sku" value="BB-100"><button class="btn" type="submit">Add Bruges Breakfast to basket</button></form>
+    </article>
+    <article class="card">
+      <img src="/img/tin.svg" alt="Rooibos Vanilla tea tin" width="200" height="140" style="background:#b45309">
+      <h2 class="h3">Rooibos Vanilla</h2>
+      <p>Caffeine-free, naturally sweet.</p>
+      <p><span class="price">EUR 6.50</span> · 100 g</p>
+      <form method="post" action="/cart/add" class="add-form"><input type="hidden" name="sku" value="RV-100"><button class="btn" type="submit">Add Rooibos Vanilla to basket</button></form>
+    </article>
+    <article class="card">
+      <img src="/img/tin.svg" alt="Jasmine Pearls tea tin" width="200" height="140" style="background:#a3a3a3">
+      <h2 class="h3">Jasmine Pearls</h2>
+      <p>Hand-rolled green tea scented with jasmine.</p>
+      <p><span class="price">EUR 11.90</span> · 50 g</p>
+      <form method="post" action="/cart/add" class="add-form"><input type="hidden" name="sku" value="JP-050"><button class="btn" type="submit">Add Jasmine Pearls to basket</button></form>
+    </article>
+    <article class="card">
+      <img src="/img/tin.svg" alt="Fresh Mint Blend tea tin" width="200" height="140" style="background:#15803d">
+      <h2 class="h3">Fresh Mint Blend</h2>
+      <p>Peppermint, spearmint and a little liquorice.</p>
+      <p><span class="price">EUR 5.90</span> · 75 g</p>
+      <form method="post" action="/cart/add" class="add-form"><input type="hidden" name="sku" value="FM-075"><button class="btn" type="submit">Add Fresh Mint Blend to basket</button></form>
+    </article>
+  </div>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div><h2>Theehandel Bergamot</h2><p>Loose-leaf tea, blended in small batches in Bruges and shipped across Belgium.</p></div>
+    <div><h2>Customer service</h2><ul><li><a href="/contact-us">Contact us</a></li><li><a href="/enquiry">Enquiries &amp; newsletter</a></li><li><a href="/shipping">Delivery &amp; returns</a></li></ul></div>
+    <div><h2>Shop</h2><ul><li><a href="/shop">All teas</a></li><li><a href="/tea/earl-grey-imperial">Earl Grey Imperial</a></li><li><a href="/cart">Your basket</a></li></ul></div>
+  </div>
+  <div class="container">
+    <p class="copyright">© {{YEAR}} Theehandel Bergamot</p>
+    <p class="fixture-note">Demonstration site for {{BRAND}} testing — not a real business.</p>
+  </div>
+</footer>
+</body>
+</html>

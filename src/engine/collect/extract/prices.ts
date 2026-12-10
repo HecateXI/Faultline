@@ -40,7 +40,7 @@ function findPrices(text: string): Array<{ raw: string; amount: number; currency
 }
 
 function labelFrom(text: string, heading: string | null): string {
-  const stripped = collapse(text.replace(PRICE, ' ').replace(/\b(from|vanaf|v\.a\.|à partir de|des|dès|ab|per|p\.p\.|incl\.?|excl\.?|btw|vat|tva|mwst)\b\.?/gi, ' ').replace(/[\s:·•|–—\-.,/]+$/g, '').replace(/^[\s:·•|–—\-.,/]+/g, '')).replace(/[.·]{3,}/g, ' ').trim();
+  const stripped = collapse(text.replace(PRICE, ' ').replace(/(?<!\p{L})(?:from|vanaf|v\.a\.|à partir de|dès|ab|per|p\.p\.?|incl\.?|excl\.?|btw|vat|tva|mwst)(?!\p{L})\.?/giu, ' ').replace(/[\s:·•|–—\-.,/]+$/g, '').replace(/^[\s:·•|–—\-.,/]+/g, '')).replace(/[.·]{3,}/g, ' ').trim();
   if (stripped.length >= 2) return stripped.slice(0, 80);
   return (heading ?? '').slice(0, 80);
 }
@@ -57,13 +57,12 @@ export function extractPrices(blocks: PriceBlock[]): PriceMention[] {
     const rowLabel = labelFrom(text, block.heading);
     for (let i = 0; i < hits.length; i++) {
       const h = hits[i];
-      // Several prices in one row ("Small €5 Large €8"): label each with the text just before it.
+      // Several prices in one row ("Small €5 Large €8"): label each with the text between it and the previous
+      // price; a price with no text of its own ("Wash & cut | €30 | €25") takes the row's label.
       let label = rowLabel;
       if (hits.length > 1) {
         const prevEnd = i === 0 ? 0 : hits[i - 1].index + hits[i - 1].raw.length;
-        const before = labelFrom(text.slice(prevEnd, h.index), null);
-        const lead = i === 0 ? '' : labelFrom(text.slice(0, hits[0].index), null);
-        label = before ? (lead && lead !== before && i > 0 ? `${lead} ${before}`.slice(0, 80) : before) : rowLabel;
+        label = labelFrom(text.slice(prevEnd, h.index), null) || rowLabel;
       }
       if (!label) label = block.heading ?? '';
       const key = `${label.toLowerCase()}|${h.amount}|${h.currency}`;

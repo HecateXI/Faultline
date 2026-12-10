@@ -148,6 +148,13 @@ export const linksDetector: Detector = {
     const ctx = getCtx(snapshot);
     const checks: CheckResult[] = [];
     const findings: FindingDraft[] = [];
+    // Without a single loaded page we do not know whether the site has links at all: untested, never "not applicable".
+    if (ctx.loaded.length === 0) {
+      for (const key of ['links.internal_broken', 'links.external_broken', 'links.dead_controls', 'links.anchor_missing', 'links.contact_links_valid'] as const) {
+        checks.push(mkCheck(key, 'untested', 'No page loaded, so links and buttons could not be inspected.'));
+      }
+      return { checks, findings };
+    }
 
     /* ---- broken internal / external links */
     const dests = collectDestinations(ctx);

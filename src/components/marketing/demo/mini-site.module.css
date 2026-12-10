@@ -1,0 +1,70 @@
+/*
+ * The miniature fictional website (Northquay Physio). It is a picture of somebody else's site, so it keeps its
+ * own palette in both of our themes (like a screenshot would). These colours exist only inside the miniature.
+ * Sizes are native CSS px of the scanner's viewport multiplied by --u (set from the container width), so the
+ * whole site scales without JavaScript and highlight rectangles stay exact.
+ */
+.root {
+  --nq-bg: #f3ece1;
+  --nq-bg-2: #e8dccb;
+  --nq-bg-3: #ddcfba;
+  --nq-ink: #16302b;
+  --nq-ink-2: #4a5a54;
+  --nq-accent: #c4472d;
+  --nq-green: #1f4a42;
+  --nq-green-2: #2f6458;
+  --nq-line: #d3c4ad;
+  --nq-white: #fffdf9;
+  position: relative;
+  width: 100%;
+  container-type: inline-size;
+  transform-style: preserve-3d;
+}
+.layers {
+  position: absolute;
+  inset: 0;
+  --u: calc(100cqw / var(--nw));
+  transform-style: preserve-3d;
+  font-family: var(--font-sans);
+  color: var(--nq-ink);
+  line-height: 1.35;
+  text-align: left;
+  letter-spacing: 0;
+  user-select: none;
+}
+.layer { position: absolute; inset: 0; border-radius: inherit; }
+.clip { overflow: hidden; }
+.pageLayer { background: var(--nq-bg); }
+.abs { position: absolute; }
+
+/* Typography of the fictional brand: condensed, heavy, upper-case. Deliberately unlike our own. */
+.brand { font-family: var(--font-display); font-stretch: 68%; font-weight: 780; text-transform: uppercase; letter-spacing: -0.01em; line-height: 0.9; }
+.eyebrow { font-weight: 650; text-transform: uppercase; letter-spacing: 0.12em; color: var(--nq-accent); }
+.muted { color: var(--nq-ink-2); }
+.semi { font-weight: 600; }
+
+.hairB { border-bottom: 1px solid var(--nq-line); }
+.hairT { border-top: 1px solid var(--nq-line); }
+.btn { display: flex; align-items: center; justify-content: center; background: var(--nq-accent); color: #fff; font-family: var(--font-display); font-stretch: 75%; font-weight: 760; text-transform: uppercase; letter-spacing: 0.02em; }
+.btnGreen { background: var(--nq-green); color: #fff; font-family: var(--font-sans); font-stretch: 100%; text-transform: none; font-weight: 600; letter-spacing: 0; }
+.btnOutline { background: transparent; color: var(--nq-ink); border: 1.5px solid var(--nq-ink); font-family: var(--font-sans); font-stretch: 100%; text-transform: none; font-weight: 600; letter-spacing: 0; }
+.navLink { font-weight: 560; color: var(--nq-ink); white-space: nowrap; }
+.navLink u { text-decoration: none; }
+
+.table { border: 1px solid var(--nq-line); background: var(--nq-white); }
+.cell { position: absolute; white-space: nowrap; }
+.card { background: var(--nq-bg-2); }
+.sheet { background: var(--nq-white); box-shadow: 0 -10px 30px -10px rgb(22 48 43 / 0.35); }
+.sheetDesk { background: var(--nq-white); box-shadow: 0 12px 34px -10px rgb(22 48 43 / 0.4); }
+.menuPanel { background: var(--nq-bg-2); }
+.mapEmpty { background: var(--nq-bg-2); outline: 1px solid var(--nq-line); outline-offset: -1px; }
+.status { background: #f1f3f4; color: #3c4043; border: 1px solid #d2d5d9; font-family: var(--font-sans); white-space: nowrap; display: flex; align-items: center; }
+
+/* The browser's own unstyled error page (server default). */
+.plain { background: #ffffff; color: #000000; font-family: "Times New Roman", Times, "Liberation Serif", "DejaVu Serif", serif; }
+
+/* Highlight of a problem region (critical) or of its corrected state (pass). */
+.spot { position: absolute; inset: 0; border: 2px solid var(--critical); border-radius: 2px; pointer-events: none; }
+.spotPass { border-color: var(--pass); }
+/* Overflow beyond the screen edge: shown as a dashed ghost of the part a visitor cannot see. */
+.ghost { position: absolute; border: 1.5px dashed var(--critical); border-left: 0; background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--critical) 16%, transparent) 0 2px, transparent 2px 7px); }

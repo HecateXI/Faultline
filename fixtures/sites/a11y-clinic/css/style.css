@@ -1,0 +1,78 @@
+/* Tandartspraktijk Lindeblad — clean white and clinic blue. */
+:root {
+  --bg: #ffffff; --text: #1b2b3a; --muted: #475569; --surface: #f8fafc; --border: #dbe3ec;
+  --accent: #1d4ed8; --accent-dark: #1e40af; --on-accent: #ffffff;
+  --footer-bg: #1b2b3a; --footer-text: #eef2f7; --footer-link: #bfdbfe;
+  --radius: 12px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: 17px; line-height: 1.6; color: var(--text); background: var(--bg); }
+h1, h2, h3 { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; line-height: 1.2; margin: 0 0 .5em; }
+h1 { font-size: clamp(30px, 5vw, 46px); }
+h2 { font-size: clamp(24px, 3.4vw, 32px); }
+h3 { font-size: 20px; }
+p { margin: 0 0 1em; }
+img { max-width: 100%; height: auto; display: block; }
+a { color: var(--accent-dark); }
+main p a, main li a, main td a, main dd a { display: inline-block; padding: 2px 0; }
+.container { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+.narrow { max-width: 760px; }
+
+.site-header { background: var(--surface); border-bottom: 1px solid var(--border); }
+.site-header .container { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 10px; padding-bottom: 10px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-weight: 700; font-size: 20px; color: var(--text); text-decoration: none; min-height: 44px; }
+.brand img { width: 40px; height: 40px; }
+.main-nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 4px; }
+.main-nav a { display: inline-block; padding: 10px 10px; color: var(--text); text-decoration: none; border-radius: 6px; font-weight: 500; }
+.main-nav a:hover, .main-nav a[aria-current="page"] { background: var(--bg); text-decoration: underline; }
+
+.btn { display: inline-block; padding: 12px 22px; min-height: 48px; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-weight: 700; text-decoration: none; border: 2px solid var(--accent); font: inherit; font-weight: 700; cursor: pointer; }
+.btn:hover { filter: brightness(1.08); }
+.btn-secondary { background: transparent; color: var(--accent-dark); border-color: var(--accent-dark); }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0; }
+
+main { display: block; padding: 36px 0 56px; }
+section { margin: 0 0 48px; }
+.hero { padding: 24px 0 8px; }
+.hero-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 32px; align-items: center; }
+.lead { font-size: 19px; color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 20px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+.card img { margin-bottom: 12px; border-radius: calc(var(--radius) / 2); }
+.muted { color: var(--muted); }
+.price { font-weight: 700; white-space: nowrap; }
+table { border-collapse: collapse; width: 100%; background: var(--surface); }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-weight: 700; }
+.table-wrap { overflow-x: auto; }
+dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; }
+dl.facts dt { font-weight: 700; }
+dl.facts dd { margin: 0; }
+
+form .field { margin-bottom: 16px; }
+label { display: block; font-weight: 600; margin-bottom: 4px; }
+input, textarea, select { width: 100%; padding: 10px 12px; font: inherit; color: var(--text); background: #fff; border: 1px solid #6b6b6b; border-radius: 6px; min-height: 44px; }
+input[type="checkbox"] { width: 24px; height: 24px; min-height: 0; margin: 0 8px 0 0; vertical-align: middle; }
+.checkbox label { display: inline; font-weight: 400; }
+.hint { font-size: 15px; color: var(--muted); }
+
+.site-footer { background: var(--footer-bg); color: var(--footer-text); padding: 36px 0 28px; font-size: 15px; }
+.site-footer a { color: var(--footer-link); display: inline-block; padding: 4px 0; }
+.site-footer h2 { font-size: 17px; margin-bottom: 8px; }
+.footer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 24px; }
+.site-footer ul { list-style: none; margin: 0; padding: 0; }
+.fixture-note { margin: 24px 0 0; padding-top: 14px; border-top: 1px solid currentColor; font-size: 14px; }
+.fixture-footer { padding: 16px 20px; }
+
+@media (max-width: 760px) {
+  body { font-size: 16px; }
+  .hero-grid { grid-template-columns: 1fr; }
+  .main-nav a { padding: 8px 8px; }
+}
+
+/* Soft, light intro text (planted: far below the 4.5:1 contrast minimum on white). */
+.intro { font-size: 19px; color: #c4c4c4; }
+.h3 { font-size: 20px; }
+.team img { border-radius: 50%; }
+.copyright { margin: 20px 0 0; }

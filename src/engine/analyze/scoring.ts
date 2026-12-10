@@ -46,15 +46,27 @@ export const SCORE_METHOD = [
   `and at ${SCORING.capConfirmedHigh} when any confirmed high-severity problem exists.`,
 ].join(' ');
 
+const isSeverity = (v: unknown): v is Severity => typeof v === 'string' && Object.prototype.hasOwnProperty.call(SEV_ORDER, v);
+const worse = (a: Severity | undefined, b: Severity | undefined): Severity | undefined => (!a ? b : !b ? a : SEV_ORDER[a] <= SEV_ORDER[b] ? a : b);
+
 /**
- * Score breakdown from the stored checks. `findings` supplies the worst severity per check and the
- * confirmed critical/high caps; without it every failed check counts as medium and no cap applies.
+ * Score breakdown from the stored checks. The worst severity of each check, and of its confirmed findings
+ * (for the caps), is taken from `findings` and from the check's own details (`worstSeverity`,
+ * `worstConfirmedSeverity`, written by analyzeSite), so a stored report can be re-scored from its checks
+ * alone: computeScore(result.checks) equals result.score. A failed check with neither counts as medium.
  */
 export function computeScore(checks: CheckResult[], findings: FindingDraft[] = []): ScoreBreakdown {
   const worstByKey = new Map<string, Severity>();
+  let worstConfirmed: Severity | undefined;
   for (const f of findings) {
-    const cur = worstByKey.get(f.checkKey);
-    if (!cur || SEV_ORDER[f.severity] < SEV_ORDER[cur]) worstByKey.set(f.checkKey, f.severity);
+    worstByKey.set(f.checkKey, worse(worstByKey.get(f.checkKey), f.severity)!);
+    if (f.confidence === 'confirmed') worstConfirmed = worse(worstConfirmed, f.severity);
+  }
+  for (const c of checks) {
+    if (c.status !== 'failed' && c.status !== 'suspected') continue;
+    const d = c.details ?? {};
+    if (isSeverity(d.worstSeverity)) worstByKey.set(c.key, worse(worstByKey.get(c.key), d.worstSeverity)!);
+    if (isSeverity(d.worstConfirmedSeverity)) worstConfirmed = worse(worstConfirmed, d.worstConfirmedSeverity);
   }
   const categories: CategoryScore[] = CATEGORY_ORDER.map((category: Category) => {
     const mine = checks.filter((c) => c.category === category);
@@ -75,8 +87,8 @@ export function computeScore(checks: CheckResult[], findings: FindingDraft[] = [
   if (scored.length >= SCORING.minCategories && testedChecks >= SCORING.minTestedChecks) {
     const wsum = scored.reduce((n, c) => n + c.weight, 0);
     score = Math.round(scored.reduce((n, c) => n + (c.score as number) * c.weight, 0) / wsum);
-    if (findings.some((f) => f.confidence === 'confirmed' && f.severity === 'critical')) score = Math.min(score, SCORING.capConfirmedCritical);
-    else if (findings.some((f) => f.confidence === 'confirmed' && f.severity === 'high')) score = Math.min(score, SCORING.capConfirmedHigh);
+    if (worstConfirmed === 'critical') score = Math.min(score, SCORING.capConfirmedCritical);
+    else if (worstConfirmed === 'high') score = Math.min(score, SCORING.capConfirmedHigh);
   }
   return { score, categories, testedChecks, untestedChecks, method: SCORE_METHOD };
 }

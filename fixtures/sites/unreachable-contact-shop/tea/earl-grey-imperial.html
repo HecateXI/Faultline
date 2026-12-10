@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!-- {{BRAND}} test fixture "unreachable-contact-shop". Fictional business; planted problems are documented in fixtures/README.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="faultline-fixture" content="true">
+<title>Earl Grey Imperial | Theehandel Bergamot</title>
+<meta name="description" content="Earl Grey Imperial: black tea with Calabrian bergamot. 100 g, EUR 8.50.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="/"><img src="/img/logo-leaf.svg" alt="" width="40" height="40"> Theehandel Bergamot</a>
+    <nav class="main-nav" aria-label="Main">
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/shop">Shop</a></li>
+        <li><a href="/shipping">Delivery &amp; returns</a></li>
+        <li><a href="/about">About</a></li>
+        <li><a href="/contact-us">Contact</a></li>
+        <li><a href="/cart">Basket</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<main id="main">
+<div class="container narrow">
+  <p><a href="/shop">← All teas</a></p>
+  <h1>Earl Grey Imperial</h1>
+  <img src="/img/tin.svg" alt="Earl Grey Imperial tea tin" width="300" height="210" style="background:#7c4a2d">
+  <p class="lead">A bright Ceylon black tea with cold-pressed Calabrian bergamot oil and blue cornflower petals.</p>
+  <p><span class="price">EUR 8.50</span> · 100 g (about 40 cups)</p>
+  <h2>How to brew</h2>
+  <p>2.5 g per cup, water at 95 °C, steep for 3 to 4 minutes.</p>
+  <form method="post" action="/cart/add" class="add-form"><input type="hidden" name="sku" value="EG-100"><button class="btn" type="submit">Add Earl Grey Imperial to basket</button></form>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div><h2>Theehandel Bergamot</h2><p>Loose-leaf tea, blended in small batches in Bruges and shipped across Belgium.</p></div>
+    <div><h2>Customer service</h2><ul><li><a href="/contact-us">Contact us</a></li><li><a href="/enquiry">Enquiries &amp; newsletter</a></li><li><a href="/shipping">Delivery &amp; returns</a></li></ul></div>
+    <div><h2>Shop</h2><ul><li><a href="/shop">All teas</a></li><li><a href="/tea/earl-grey-imperial">Earl Grey Imperial</a></li><li><a href="/cart">Your basket</a></li></ul></div>
+  </div>
+  <div class="container">
+    <p class="copyright">© {{YEAR}} Theehandel Bergamot</p>
+    <p class="fixture-note">Demonstration site for {{BRAND}} testing — not a real business.</p>
+  </div>
+</footer>
+</body>
+</html>

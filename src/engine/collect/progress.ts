@@ -20,9 +20,16 @@ export class ProgressReporter {
 
   update(patch: Partial<Omit<ScanProgress, 'events'>> & { phase?: ScanPhase }, event?: { kind?: ProgressEvent['kind']; text: string }): void {
     if (this.closed) return;
+    const phaseChanged = patch.phase !== undefined && patch.phase !== this.state.phase;
     const percent = patch.percent === undefined ? this.state.percent : Math.max(this.state.percent, Math.min(100, Math.round(patch.percent)));
     this.state = { ...this.state, ...patch, percent, events: this.state.events };
     if (event) this.pushEvent(event.kind ?? 'info', event.text);
+    // A phase change is delivered at once (a handful per scan), so a short phase is never coalesced away.
+    if (phaseChanged && this.consumer) {
+      if (this.timer) { clearTimeout(this.timer); this.timer = null; }
+      this.emit();
+      return;
+    }
     this.schedule();
   }
 

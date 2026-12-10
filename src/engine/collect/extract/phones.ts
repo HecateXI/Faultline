@@ -39,8 +39,10 @@ export function normalizePhone(raw: string, callingCode: string | null): string 
   return digits;
 }
 
-const CANDIDATE = /(?<![\w.,/-])(?:\+|00)?\(?\d[\d\s().\-/ ]{6,22}\d(?![\w-])/g;
-const NOT_PHONE_BEFORE = /(btw|vat|tva|kvk|kbo|bce|ust\.?-?id(?:nr)?|ustid|steuernummer|siret|siren|rcs|iban|bic|rek(?:ening)?|account|ondernemingsnummer|company (?:no|number)|reg(?:istration)?\.? ?(?:no|nr|number)|order|ref(?:erence)?|invoice|factuur|fax|telefax|isbn|ean|sku|art(?:ikel)?\.? ?nr|n[°o]\.? ?(?:tva|siret))[\s:.#a-z]{0,14}$/i;
+// One line only (text is innerText lines joined by \n, so no \s here), and never starting on the minutes of
+// a time ("17:00", "9h00").
+const CANDIDATE = /(?<![\w.,/-])(?<!\d[:h])(?:\+|00)?\(?\d[\d \t\u00a0\u202f().\-/]{6,22}\d(?![\w-])/g;
+const NOT_PHONE_BEFORE = /(btw|vat|tva|kvk|kbo|bce|ust\.?-?id(?:nr)?|ustid|steuernummer|siret|siren|rcs|iban|bic|rek(?:ening)?|account|ondernemingsnummer|company (?:no|number)|reg(?:istration)?\.? ?(?:no|nr|number)|order|ref(?:erence)?|invoice|factuur|fax|telefax|isbn|ean|sku|art(?:ikel)?\.? ?nr|n[°o]\.? ?(?:tva|siret))[\s:.#a-z0-9]{0,14}$/i; // "IBAN BE71 0961 ...", "BTW BE 0123.456.789"
 const PHONE_LABEL = /(tel(?:efoon|ephone|efon|\.)?|phone|call|bel(?:len)?|gsm|mobile?|mobiel|handy|whatsapp|t|m|appelez|anruf(?:en)?)\s*[:.]?\s*$/i;
 
 export interface PhoneInput { text: string; telLinks: Array<{ href: string; text: string; selector?: string }>; callingCode: string | null }

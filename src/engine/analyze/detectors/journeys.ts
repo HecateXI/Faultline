@@ -1,6 +1,6 @@
 import type { CheckResult, Detector, Evidence, FindingDraft, FormPurpose, InteractiveRef, PageSnapshot, Viewport } from '../../types';
 import {
-  WHO, clean, clip, cmpStr, compact, controlShot, ctaCandidates, getCtx, isLoaded, isSoft404, listPlaces, listUrls, mkCheck, normUrl, pageShot, parseUrl,
+  WHO, clean, clip, cmpStr, compact, controlShot, ctaCandidates, getCtx, isLoaded, isSoft404, listPlaces, mkCheck, normUrl, pageShot, parseUrl, placeOf,
   pathOf, plural, q, shortUrl, statusFromFindings, uniq, verb, viewsOf, type Ctx,
 } from '../util';
 import { mailtoProblem, telProblem } from './links';
@@ -107,21 +107,22 @@ function contactChecks(ctx: Ctx, checks: CheckResult[], findings: FindingDraft[]
     checks.push(mkCheck('journeys.contact_reachable', 'untested', 'The contact page answered in a way we could not judge (for example blocked or timed out).', details));
     return;
   }
-  if (withMethod.length === 0) {
+  if (withMethod.length === 0 && okContact.length === 0) {
     checks.push(mkCheck('journeys.contact_reachable', 'untested', 'No contact page or contact details were found on the pages visited, so there was no path to follow (see "A way to get in touch exists").', details));
     return;
   }
   const where = okContact[0] ?? withMethod[0]!.p;
+  const deeper = okContact.length > 0 ? `A contact page does exist deeper in the site (${shortUrl(where.url)})` : `Contact details do exist deeper in the site (for example on ${shortUrl(where.url)})`;
   findings.push({
     checkKey: 'journeys.contact_reachable', category: 'journeys', fingerprintParts: ['journeys.contact_reachable'],
     severity: 'medium', confidence: 'suspected',
     title: 'Your contact details are hard to find from the home page',
-    explanation: `The home page shows no phone number, email address or form, and we found no link from it to a contact page. Contact details do exist deeper in the site (for example on ${shortUrl(where.url)}). Menus that only open after a click can hide links from our scanner, so please check by eye.`,
+    explanation: `The home page shows no phone number, email address or form, and we found no link from it to a contact page. ${deeper}. Menus that only open after a click can hide links from our scanner, so please check by eye.`,
     impact: 'Visitors who cannot see how to reach you within a few seconds often leave rather than search for it.',
     recommendation: `Add a clearly named "Contact" link to the main menu and put your phone number or email in the header or footer. ${WHO.editor}.`,
     difficulty: 'easy', pageUrl: home.url, viewport: 'both',
     evidence: compact<Evidence>([
-      { kind: 'text', label: 'Where contact details were found', value: clip(withMethod.map((x) => shortUrl(x.p.url)).join(', '), 400), sourceUrl: where.url },
+      { kind: 'text', label: okContact.length ? 'Contact page found (not linked from the home page)' : 'Where contact details were found', value: clip(uniq([...okContact.map((p) => p.url), ...withMethod.map((x) => x.p.url)]).map((u) => shortUrl(u)).join(', '), 400), sourceUrl: where.url },
       pageShot(home, undefined, 'Home page: no contact details or contact link detected'),
     ]),
     reproSteps: [`Open ${home.url}.`, 'Without using search, try to find a phone number, email address or a link to a contact page.'],
@@ -274,7 +275,7 @@ function formChecks(ctx: Ctx, checks: CheckResult[], findings: FindingDraft[]) {
       own.push({
         checkKey: 'journeys.form_integrity', category: 'journeys', fingerprintParts: ['journeys.form_integrity', 'no_submit', f.purpose, pathOf(p.url)],
         severity: 'high', confidence: 'suspected',
-        title: `The ${name} on ${shortUrl(p.url, 40)} has no send button`,
+        title: `The ${name} on ${placeOf(p)} has no send button`,
         explanation: `We found a ${name} with ${plural(f.fields.length, 'field')} but could not detect any button to send it. Some forms send in unusual ways our scanner cannot see, so please check it by eye. We did not submit anything.`,
         impact: 'If visitors fill in the form and then find no way to send it, the enquiry is lost and they may not try another route.',
         recommendation: `Open the form and check a clearly labelled send button is visible on both phone and computer. If it is missing, add it back in the form settings. ${WHO.editor}.`,
@@ -295,7 +296,7 @@ function formChecks(ctx: Ctx, checks: CheckResult[], findings: FindingDraft[]) {
         own.push({
           checkKey: 'journeys.form_integrity', category: 'journeys', fingerprintParts: ['journeys.form_integrity', 'action', f.purpose, pathOf(action.href)],
           severity: 'high', confidence: 'confirmed',
-          title: `The ${name} on ${shortUrl(p.url, 40)} sends to an address that returns an error`,
+          title: `The ${name} on ${placeOf(p)} sends to an address that returns an error`,
           explanation: `The form is set to send its contents to ${shortUrl(action.href)}. When we requested that address (without submitting anything) ${r.status !== null ? `the server answered with error ${r.status}` : 'it could not be opened'}. A real submission is therefore likely to fail, though we did not submit the form to prove it.`,
           impact: 'Visitors may fill in the form and see an error, or believe it was sent when nothing arrives. Lost enquiries like this are easy to miss.',
           recommendation: `Send a test message through the form yourself and confirm it arrives. If it does not, correct the form's destination in its settings. ${WHO.developer}.`,

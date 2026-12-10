@@ -27,28 +27,8 @@ async function shutdown(signal: string): Promise<void> {
 for (const s of SHUTDOWN_SIGNALS) process.on(s, () => void shutdown(s));
 process.on('unhandledRejection', (e) => { console.error('[worker] unhandled rejection', e); });
 
-/**
- * The worker owns the process lifecycle. Playwright (launched by the engine for every scan) installs
- * SIGINT/SIGTERM/SIGHUP handlers unless it is launched with handleSIGINT/handleSIGTERM/handleSIGHUP = false;
- * they close ALL browsers (killing the scans in progress) and, for SIGINT, call process.exit(130) before the
- * graceful shutdown above can finish. Signal handlers registered from inside playwright-core are therefore
- * ignored. Everything else (e.g. tsx's signal relay) is untouched, and so is Playwright's 'exit' handler, so
- * browsers are still killed when the process really exits.
- */
-function shieldSignalsFromPlaywright(): void {
-  const reserved = new Set<string | symbol>(SHUTDOWN_SIGNALS);
-  let logged = false;
-  for (const method of ['on', 'addListener', 'once', 'prependListener', 'prependOnceListener'] as const) {
-    const original = process[method] as (...args: unknown[]) => NodeJS.Process;
-    (process as unknown as Record<string, unknown>)[method] = function (this: NodeJS.Process, event: string | symbol, ...rest: unknown[]) {
-      if (reserved.has(event) && /[\\/]playwright-core[\\/]/.test(new Error().stack ?? '')) {
-        if (!logged) { logged = true; console.log(JSON.stringify({ ts: new Date().toISOString(), event: 'worker.signal_handler_ignored', signal: String(event), from: 'playwright' })); }
-        return this;
-      }
-      return original.call(this, event, ...rest);
-    };
-  }
-}
-shieldSignalsFromPlaywright();
+// Playwright would install its own SIGINT/SIGTERM/SIGHUP handlers (closing every browser, i.e. every running
+// scan, and exiting on SIGINT) unless told not to: the engine launches Chromium with handleSIGINT/handleSIGTERM/
+// handleSIGHUP = false (src/engine/collect/browser.ts), so the graceful shutdown above stays in charge.
 
 worker.start();

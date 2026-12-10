@@ -1,6 +1,6 @@
 import type { CheckResult, ControlPurpose, Detector, Evidence, FindingDraft, InteractiveRef, PageSnapshot, Severity, ViewSnapshot, Viewport } from '../../types';
 import {
-  WHO, capFindings, clean, clip, cmpStr, compact, controlShot, every, getCtx, listPlaces, listUrls, mkCheck, pageShot, plural, q, uniq, verb, worst, type Ctx,
+  WHO, capFindings, clean, clip, cmpStr, compact, controlShot, every, getCtx, listPlaces, listUrls, mkCheck, pageShot, placeOf, plural, q, uniq, upperFirst, verb, worst, type Ctx,
 } from '../util';
 
 const CRITICAL_PURPOSES: ControlPurpose[] = ['booking', 'checkout', 'quote', 'contact'];
@@ -24,56 +24,107 @@ export function describeCover(o: NonNullable<InteractiveRef['obstruction']>): { 
   return { short, long };
 }
 
+function coverageWords(o: NonNullable<InteractiveRef['obstruction']>): string {
+  // The collector reports a control as obstructed when its centre, or at least 3 of 5 test points, is covered.
+  return o.testedPoints > 0 && o.coveredPoints >= o.testedPoints ? 'all tested points' : `${o.coveredPoints} of ${o.testedPoints} tested points`;
+}
+
+interface CoveredHit { p: PageSnapshot; c: InteractiveRef }
+
+/**
+ * Covered controls. Main call-to-action buttons get one finding each (grouped across pages by purpose and
+ * text). Other covered controls (menu, call and email links...) are folded into one finding per covering
+ * element, because one banner usually covers many of them and one fix solves all.
+ */
 function obstructionCheck(ctx: Ctx, viewport: Viewport, key: 'mobile.cta_obstructed' | 'layout.cta_obstructed'): { check: CheckResult; findings: FindingDraft[] } {
   const views = ctx.loaded.filter((p) => p.views[viewport]).map((p) => ({ p, v: p.views[viewport] as ViewSnapshot }));
   const device = viewport === 'mobile' ? 'phones' : 'desktop screens';
+  const category = viewport === 'mobile' ? 'mobile' as const : 'navigation' as const;
+  const screen = viewport === 'mobile' ? 'a phone-size screen (390 px wide)' : 'a desktop screen (1366 px wide)';
   if (views.length === 0) {
     return { check: mkCheck(key, 'untested', `No ${viewport === 'mobile' ? 'phone-size' : 'desktop'} view was captured, so we could not test whether buttons are covered.`), findings: [] };
   }
-  const groups = new Map<string, Array<{ p: PageSnapshot; c: InteractiveRef }>>();
+  const main = new Map<string, CoveredHit[]>();
+  const minor = new Map<string, CoveredHit[]>();
   let tested = 0;
   for (const { p, v } of views) {
     for (const c of v.interactive) {
       if (!c.visible || c.disabled || !(c.isPrimaryCta || c.purpose !== 'other')) continue;
       tested++;
       if (!c.obstruction || c.obstruction.coveredPoints <= 0) continue;
-      const k = `${c.purpose}|${clean(c.text).toLowerCase()}`;
-      const g = groups.get(k); if (g) g.push({ p, c }); else groups.set(k, [{ p, c }]);
+      const isMain = c.isPrimaryCta || CRITICAL_PURPOSES.includes(c.purpose);
+      const k = isMain ? `${c.purpose}|${clean(c.text).toLowerCase()}` : describeCover(c.obstruction).short;
+      const target = isMain ? main : minor;
+      const g = target.get(k); if (g) g.push({ p, c }); else target.set(k, [{ p, c }]);
     }
   }
+  const reproFor = (url: string, name: string, coverShort: string) => [
+    viewport === 'mobile' ? `Open ${url} on a phone, or in a browser window 390 px wide, in a private window so banners appear as for a new visitor.` : `Open ${url} in a desktop browser window about 1366 px wide, in a private window so banners appear as for a new visitor.`,
+    `Scroll until ${name} is on screen. Do not dismiss any banner.`,
+    `Try to ${viewport === 'mobile' ? 'tap' : 'click'} the middle of it: ${coverShort} is in the way.`,
+  ];
+  const fixFor = (coverShort: string, what: string, many = false) => `Move or shrink the covering element so it does not overlap ${what}${/cookie|chat|pop-up/.test(coverShort) ? ` (most ${coverShort.replace(/^(the|a) /, '')} tools have a position or size setting)` : ''}, or add space so ${what} ${many ? 'sit' : 'sits'} clear of it. ${WHO.developer}; position settings of banner and chat tools can often be changed by the site owner.`;
+
   const own: FindingDraft[] = [];
-  for (const [, hits] of Array.from(groups.entries()).sort((a, b) => cmpStr(a[0], b[0]))) {
-    const { p, c } = hits[0]!;
+  for (const [, hits] of Array.from(main.entries()).sort((a, b) => cmpStr(a[0], b[0]))) {
+    const { p, c } = hits.find((x) => x.p === ctx.home) ?? hits[0]!;
     const o = c.obstruction!;
     const cover = describeCover(o);
     const pagesOn = uniq(hits.map((x) => x.p.url));
     const text = clean(c.text);
-    const name = text ? q(text) : `The ${c.purpose} button`;
+    const name = text ? q(text) : `The ${c.purpose === 'other' ? 'main' : c.purpose} button`;
     const severity: Severity = CRITICAL_PURPOSES.includes(c.purpose) ? 'critical' : c.purpose !== 'other' ? 'high' : 'medium';
-    const full = o.testedPoints > 0 && o.coveredPoints >= o.testedPoints;
     own.push({
-      checkKey: key, category: viewport === 'mobile' ? 'mobile' : 'navigation', fingerprintParts: [key, c.purpose, text],
+      checkKey: key, category, fingerprintParts: [key, c.purpose, text],
       severity, confidence: 'confirmed',
       title: `${name} is covered by ${cover.short} on ${device}`,
-      explanation: `On ${viewport === 'mobile' ? 'a phone-size screen (390 px wide)' : 'a desktop screen (1366 px wide)'} we scrolled ${name} into view on ${listPlaces(hits.map((x) => x.p))} and asked the browser what sits on top of it: ${cover.long} covers ${full ? 'all' : `${o.coveredPoints} of ${o.testedPoints}`} tested points of the button${full ? '' : ', including its centre'}. This was tested as the page looks right after loading, before any banner is dismissed.`,
+      explanation: `On ${screen} we scrolled ${name} into view on ${listPlaces(hits.map((x) => x.p))} and asked the browser what sits on top of it: ${cover.long} covers ${coverageWords(o)} of the button. This was tested as the page looks right after loading, before any banner is dismissed.`,
       impact: `A visitor who tries to ${PURPOSE_GOAL[c.purpose] ?? 'use this button'} taps the covering element instead. Some will dismiss it and try again; others will assume the button is broken and leave.`,
-      recommendation: `Move or shrink the covering element so it does not overlap the button${/cookie|chat|pop-up/.test(cover.short) ? ` (most ${cover.short.replace(/^(the|a) /, '')} tools have a position or size setting)` : ''}, or add space so the button sits clear of it. ${WHO.developer}; position settings of banner and chat tools can often be changed by the site owner.`,
+      recommendation: fixFor(cover.short, 'the button'),
       difficulty: 'moderate', pageUrl: p.url, viewport,
       evidence: compact<Evidence>([
         controlShot(p, viewport, c, `${name} with ${cover.short} on top (${viewport} view)`),
         { kind: 'element', selector: c.selector, pageUrl: p.url, note: `The covered button: ${clip(text, 80) || '(no text)'}` },
         { kind: 'element', selector: o.bySelector, pageUrl: p.url, note: `Covering element (${clip(o.byPosition, 30) || 'position unknown'}): ${clip(o.byText, 120) || '(no text)'}; covers ${o.coveredPoints}/${o.testedPoints} tested points.` },
       ]),
-      reproSteps: [
-        viewport === 'mobile' ? `Open ${p.url} on a phone, or in a browser window 390 px wide, in a private window so banners appear as for a new visitor.` : `Open ${p.url} in a desktop browser window about 1366 px wide, in a private window so banners appear as for a new visitor.`,
-        `Scroll until ${name} is on screen. Do not dismiss any banner.`,
-        `Try to ${viewport === 'mobile' ? 'tap' : 'click'} the middle of the button: ${cover.short} is in the way.`,
-      ],
+      reproSteps: reproFor(p.url, name, cover.short),
       affectedCount: pagesOn.length,
     });
   }
+  for (const [coverShort, hits] of Array.from(minor.entries()).sort((a, b) => cmpStr(a[0], b[0]))) {
+    // One entry per distinct control (purpose + text), home page first.
+    const byControl = new Map<string, CoveredHit[]>();
+    for (const h of [...hits].sort((a, b) => Number(b.p === ctx.home) - Number(a.p === ctx.home))) {
+      const k = `${h.c.purpose}|${clean(h.c.text).toLowerCase() || h.c.selector}`;
+      byControl.set(k, [...(byControl.get(k) ?? []), h]);
+    }
+    const controls = Array.from(byControl.values()).map((g) => g[0]!);
+    const first = controls[0]!;
+    const cover = describeCover(first.c.obstruction!);
+    const names = controls.map((x) => (clean(x.c.text) ? q(x.c.text, 40) : `a ${x.c.purpose} link`));
+    const named = names.length <= 3 ? `${names.slice(0, -1).join(', ')}${names.length > 1 ? ' and ' : ''}${names[names.length - 1]}` : `${names.slice(0, 2).join(', ')} and ${names.length - 2} other buttons and links`;
+    const pagesOn = uniq(hits.map((x) => x.p.url));
+    const goals = uniq(controls.map((x) => PURPOSE_GOAL[x.c.purpose]).filter(Boolean)).slice(0, 3);
+    own.push({
+      checkKey: key, category, fingerprintParts: [key, 'covered_controls', coverShort],
+      // Only controls with a purpose (menu, call, email...) reach this bucket; main buttons are reported above.
+      severity: 'high', confidence: 'confirmed',
+      title: `${named} ${controls.length === 1 ? 'is' : 'are'} covered by ${cover.short} on ${device}`,
+      explanation: `On ${screen} we scrolled each control into view on ${listPlaces(hits.map((x) => x.p))} and asked the browser what sits on top of it: ${cover.long} covers ${controls.length === 1 ? coverageWords(first.c.obstruction!) : `${plural(controls.length, 'control')}`} (${named}). This was tested as the page looks right after loading, before any banner is dismissed.`,
+      impact: `Visitors who try to ${goals.length ? goals.join(' or ') : 'use these links'} tap the covering element instead, and may assume the site is broken.`,
+      recommendation: fixFor(cover.short, controls.length === 1 ? 'the link' : 'these links', controls.length > 1),
+      difficulty: 'moderate', pageUrl: first.p.url, viewport,
+      evidence: compact<Evidence>([
+        controlShot(first.p, viewport, first.c, `${clean(first.c.text) ? q(first.c.text) : 'A control'} with ${cover.short} on top (${viewport} view)`),
+        { kind: 'element', selector: first.c.obstruction!.bySelector, pageUrl: first.p.url, note: `Covering element (${clip(first.c.obstruction!.byPosition, 30) || 'position unknown'}): ${clip(first.c.obstruction!.byText, 120) || '(no text)'}` },
+        ...controls.slice(0, 6).map((x): Evidence => ({ kind: 'element', selector: x.c.selector, pageUrl: x.p.url, note: `Covered ${x.c.purpose === 'other' ? 'control' : `${x.c.purpose} link`}: ${clip(x.c.text, 60) || '(no text)'}; ${x.c.obstruction!.coveredPoints}/${x.c.obstruction!.testedPoints} tested points covered.` })),
+      ]),
+      reproSteps: reproFor(first.p.url, clean(first.c.text) ? q(first.c.text) : 'the covered link', cover.short),
+      affectedCount: Math.max(controls.length, pagesOn.length),
+    });
+  }
   const findings = capFindings(own, (rest) => ({
-    checkKey: key, category: viewport === 'mobile' ? 'mobile' : 'navigation', fingerprintParts: [key, 'more'],
+    checkKey: key, category, fingerprintParts: [key, 'more'],
     severity: worst(rest.map((f) => f.severity)), confidence: 'confirmed',
     title: `${plural(rest.length, 'more button')} are covered by another element on ${device}`,
     explanation: `Besides the buttons listed separately, ${plural(rest.length, 'further control')} had another element on top when scrolled into view.`,
@@ -84,10 +135,11 @@ function obstructionCheck(ctx: Ctx, viewport: Viewport, key: 'mobile.cta_obstruc
     reproSteps: ['Open each page listed in the evidence at the stated screen size.', 'Try to use the control described.'],
     affectedCount: rest.length,
   }));
+  const coveredControls = main.size + Array.from(minor.values()).reduce((n, hits) => n + uniq(hits.map((h) => `${h.c.purpose}|${clean(h.c.text).toLowerCase() || h.c.selector}`)).length, 0);
   const check = tested === 0
     ? mkCheck(key, 'not_applicable', `No main buttons were found to test on ${device}.`)
     : own.length
-      ? mkCheck(key, 'failed', `${plural(own.length, 'important button')} of ${tested} tested ${own.length === 1 ? 'is' : 'are'} covered by another element on ${device}.`, { tested, obstructed: own.length })
+      ? mkCheck(key, 'failed', `${plural(coveredControls, 'important control')} ${coveredControls === 1 ? 'is' : 'are'} covered by another element on ${device} (${tested} tested across pages).`, { tested, obstructed: coveredControls, mainButtonsCovered: main.size })
       : mkCheck(key, 'passed', `None of the ${plural(tested, 'important button')} tested on ${device} is covered by another element.`, { tested });
   return { check, findings };
 }
@@ -113,7 +165,7 @@ export const mobileDetector: Detector = {
         findings.push({
           checkKey: 'mobile.viewport_meta', category: 'mobile', fingerprintParts: ['mobile.viewport_meta'],
           severity: wide ? 'high' : 'medium', confidence: 'confirmed',
-          title: missing.length === known.length ? 'Your site is not set up to fit phone screens' : `${plural(missing.length, 'page')} ${missing.length === 1 ? 'is' : 'are'} not set up to fit phone screens`,
+          title: missing.length === known.length ? 'Your site is not set up to fit phone screens' : missing.length === 1 ? `${upperFirst(placeOf(p))} is not set up to fit phone screens` : `${plural(missing.length, 'page')} are not set up to fit phone screens`,
           explanation: `${missing.length === known.length ? 'The pages we checked are' : `${plural(missing.length, 'page')} of ${known.length} ${missing.length === 1 ? 'is' : 'are'}`} missing the "viewport" setting that tells a phone to show the page at phone width (${listUrls(missing.map((x) => x.p.url))}). Without it, phones show a shrunken desktop page.`,
           impact: 'Phone visitors see tiny text and have to pinch and zoom to read or tap anything. Search engines also rank pages lower in mobile results when they are not mobile-friendly.',
           recommendation: `Add the standard viewport tag to the page template: <meta name="viewport" content="width=device-width, initial-scale=1">. The layout may then need adjusting for narrow screens. ${WHO.developer}.`,
@@ -147,7 +199,7 @@ export const mobileDetector: Detector = {
         own.push({
           checkKey: 'mobile.horizontal_overflow', category: 'mobile', fingerprintParts: ['mobile.horizontal_overflow', culprit],
           severity: maxPx >= 100 || (onHome && maxPx >= 40) || hits.length >= 3 ? 'high' : 'medium', confidence: 'confirmed',
-          title: hits.length > 1 ? `${plural(hits.length, 'page')} scroll sideways on phones` : `The ${worstHit.p.pageType === 'home' ? 'home page' : 'page'} scrolls sideways on phones`,
+          title: hits.length > 1 ? `${plural(hits.length, 'page')} scroll sideways on phones` : `${upperFirst(placeOf(worstHit.p))} scrolls sideways on phones`,
           explanation: `At phone width (390 px) the page is up to ${maxPx} px wider than the screen on ${listUrls(hits.map((x) => x.p.url))}, so part of the content is cut off and the page slides sideways.${culprit !== '(unknown)' ? ` The element sticking out furthest is "${clip(culprit, 80)}".` : ''}`,
           impact: 'Content that runs off the edge of the screen is easy to miss, and a page that slides sideways feels broken on a phone, where most visitors are likely to be.',
           recommendation: `Make the element that sticks out fit the screen: give wide pictures and tables a maximum width of 100%, and avoid fixed pixel widths larger than a phone screen. ${WHO.developer}.`,

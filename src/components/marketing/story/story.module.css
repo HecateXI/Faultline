@@ -1,0 +1,141 @@
+/*
+ * Homepage story, acts 1-4.
+ *
+ * Two layouts from the same server-rendered markup:
+ * - Flow (default): acts stacked, each with a static scene. Used on phones and tablets, with reduced motion,
+ *   without JavaScript, and as the fail-safe when GSAP cannot load (data-static). Complete and readable.
+ * - Stage (cinematic): a sticky, full-viewport stage driven by a scrubbed GSAP timeline. Only when JS runs
+ *   (html.js is set by the theme script before first paint, so there is no layout jump), the window is at least
+ *   1024 x 620 and motion is allowed. The query must match STAGE_QUERY in director.tsx.
+ */
+
+.story { position: relative; }
+.track { position: relative; }
+.sticky { position: relative; }
+
+/* ---------------------------------------------------------------- flow layout */
+.sceneSlot, .stageOnly { display: none; }
+.acts { position: relative; }
+.act { position: relative; }
+.actInner { position: relative; }
+.report { position: relative; }
+
+/* ---------------------------------------------------------------- stage layout */
+@media (min-width: 1024px) and (min-height: 620px) and (prefers-reduced-motion: no-preference) {
+  :global(html.js) .story:not([data-static]) {
+    --stage-top: 72px;
+    --acts-w: 36%;
+  }
+  :global(html.js) .story:not([data-static]) .track { height: 700svh; }
+  :global(html.js) .story:not([data-static]) .sticky {
+    position: sticky; top: 0; height: 100svh; overflow: hidden;
+  }
+  :global(html.js) .story:not([data-static]) .flowOnly { display: none; }
+  :global(html.js) .story:not([data-static]) .stageOnly { display: block; }
+  :global(html.js) .story:not([data-static]) .frame {
+    position: absolute; inset: 0; margin-inline: auto; max-width: var(--container-page);
+    padding-inline: var(--spacing-gutter);
+  }
+  :global(html.js) .story:not([data-static]) .acts {
+    position: absolute; top: 0; bottom: 0; left: var(--spacing-gutter); width: calc((100% - 2 * var(--spacing-gutter)) * 0.36);
+  }
+  :global(html.js) .story:not([data-static]) .act {
+    position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center;
+    padding-top: var(--stage-top); padding-bottom: 24px;
+  }
+  /* Before the timeline takes over (and if it never does), the stage shows act 1. */
+  :global(html.js) .story:not([data-static]) .act:not(:first-child) .actInner { opacity: 0; }
+  :global(html.js) .story:not([data-static]) .sceneSlot {
+    display: flex; align-items: center; justify-content: center;
+    position: absolute; top: var(--stage-top); bottom: 24px;
+    left: calc(var(--spacing-gutter) + (100% - 2 * var(--spacing-gutter)) * 0.38); right: var(--spacing-gutter);
+    pointer-events: none; z-index: 2;
+  }
+  :global(html.js) .story:not([data-static]) .report {
+    position: absolute; top: var(--stage-top); bottom: 24px;
+    left: calc(var(--spacing-gutter) + (100% - 2 * var(--spacing-gutter)) * 0.38); right: var(--spacing-gutter);
+    display: flex; align-items: center; justify-content: center; z-index: 1;
+  }
+  :global(html.js) .story:not([data-static]) .reportPanel { visibility: hidden; width: min(100%, 860px); }
+  :global(html.js) .story:not([data-static]) .actHeadline { font-size: clamp(2.5rem, 1rem + 3.1vw, 4.35rem); }
+  :global(html.js) .story:not([data-static]) .act,
+  :global(html.js) .story:not([data-static]) .report { padding: 0; max-width: none; margin: 0; width: auto; }
+  :global(html.js) .story:not([data-static]) .log { margin-top: 28px; border-top: 1px solid var(--border); }
+  :global(html.js) .story:not([data-static]) .logRow { display: block; position: relative; padding: 9px 0; border-bottom: 1px solid var(--border); }
+  :global(html.js) .story:not([data-static]) .logMark { display: block; position: absolute; left: -14px; top: 7px; bottom: 7px; width: 3px; background: var(--accent); transform: scaleY(0); }
+  :global(html.js) .story:not([data-static]) .logRow > div:last-child { display: grid; grid-template-columns: 5.25rem minmax(0, 1fr); align-items: center; column-gap: 10px; }
+  :global(html.js) .story:not([data-static]) .logBadges > :nth-child(2) { display: none; }
+  :global(html.js) .story:not([data-static]) .logTitle { margin: 0; font-size: 0.875rem; line-height: 1.3; font-weight: 560; }
+}
+
+/* ---------------------------------------------------------------- findings log (flow) */
+.log { border-top: 1px solid var(--border); }
+.logRow { display: grid; gap: 16px; padding: 22px 0; border-bottom: 1px solid var(--border); }
+@media (min-width: 640px) { .logRow { grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr); gap: 28px; align-items: start; } }
+.logTitle { font-size: 1.0625rem; line-height: 1.45; }
+.logMark { display: none; }
+.flowStage { position: relative; container-type: inline-size; aspect-ratio: 1000 / 720; --su: calc(100cqw / 1000); }
+
+/* ---------------------------------------------------------------- the scene (stage) */
+.scene {
+  position: relative;
+  container-type: inline-size;
+  width: min(100%, (100svh - 96px) * 1.3889);
+  aspect-ratio: 1000 / 720;
+  --su: calc(100cqw / 1000);
+}
+.camera { position: absolute; inset: 0; perspective: calc(var(--su) * 2600); perspective-origin: 50% 42%; }
+.world { position: absolute; inset: 0; transform-style: preserve-3d; transform-origin: 50% 50%; }
+.dev { position: absolute; transform-style: preserve-3d; }
+.overlay2d { position: absolute; inset: 0; pointer-events: none; }
+
+/* Beam: a plane of light standing on the surface, sweeping across it. */
+.beam {
+  position: absolute; left: 0; top: calc(var(--su) * -40); height: calc(var(--su) * 800); width: calc(var(--su) * 190);
+  transform-origin: 0 50%; opacity: 0;
+  background: linear-gradient(90deg, color-mix(in oklab, var(--beam) 62%, transparent), color-mix(in oklab, var(--beam) 18%, transparent) 30%, transparent 85%);
+  border-left: 2px solid var(--beam);
+}
+
+.layerLabel {
+  position: absolute; white-space: nowrap; font-size: calc(var(--su) * 17); line-height: 1.2; font-weight: 560; color: var(--text-2);
+  display: flex; align-items: center; gap: calc(var(--su) * 8); opacity: 0;
+}
+.layerLabel::after { content: ""; display: block; width: calc(var(--su) * 34); height: 1px; background: var(--border-strong); }
+.layerLabelR { flex-direction: row-reverse; }
+
+.crack { position: absolute; overflow: visible; pointer-events: none; clip-path: inset(-20% 100% -20% 0%); }
+.spotOutline { clip-path: inset(0 100% 0 0); }
+
+.pin {
+  position: absolute; left: 0; top: 0; opacity: 0; display: inline-flex; align-items: center; gap: 6px;
+  height: 22px; padding: 0 7px; border-radius: 2px; font-size: 11px; font-weight: 600; white-space: nowrap;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); box-shadow: var(--shadow-sm);
+}
+.loupe {
+  position: absolute; left: 0; top: 0; opacity: 0; width: clamp(236px, 37cqw, 340px);
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; box-shadow: var(--shadow-lg);
+  transform-origin: 0 0; overflow: hidden;
+}
+.leader { stroke: var(--critical); stroke-width: 1.25; fill: none; opacity: 0; }
+
+.caption { position: absolute; left: 0; top: calc(var(--su) * 10); display: flex; gap: 10px; align-items: center; }
+.modeStack { position: relative; display: inline-grid; }
+.modeStack > * { grid-area: 1 / 1; }
+
+/* ---------------------------------------------------------------- flow scenes */
+.flowScene { position: relative; }
+.explode { perspective: 1400px; perspective-origin: 50% 30%; }
+.explodeWorld { transform-style: preserve-3d; transform: rotateX(56deg) rotateZ(-30deg); transform-origin: 50% 50%; transition: transform 900ms var(--ease-reconstruct); }
+.explode [data-layer], .explode [data-z] { transition: transform 900ms var(--ease-reconstruct), opacity 420ms var(--ease-standard); }
+.explode [data-layer="controls"], .explode [data-z="controls"] { transform: translateZ(70px); }
+.explode [data-layer="overlay"], .explode [data-z="overlay"] { transform: translateZ(140px); }
+.explode [data-layer="ghost"] { transform: translateZ(0); }
+/* Stacked transition (motion allowed, JS on): the layers start together and separate once in view. */
+@media (prefers-reduced-motion: no-preference) {
+  :global(html.js) .explode:not([data-inview]) .explodeWorld { transform: rotateX(0deg) rotateZ(0deg); }
+  :global(html.js) .explode:not([data-inview]) [data-layer], :global(html.js) .explode:not([data-inview]) [data-z] { transform: translateZ(0); }
+  :global(html.js) .explode:not([data-inview]) [data-z] { opacity: 0; }
+  :global(html.js) .cropDraw:not([data-inview]) .drawSpot { clip-path: inset(0 100% 0 0); }
+  .cropDraw .drawSpot { transition: clip-path 700ms var(--ease-standard) 250ms; }
+}

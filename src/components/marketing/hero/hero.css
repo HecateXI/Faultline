@@ -1,0 +1,64 @@
+/*
+ * Hero-only motion (tokens from globals.css). Pure CSS so it runs from the first paint, needs no JavaScript
+ * and never delays the headline: the text is visible at once, the fracture just closes.
+ */
+
+/* ---------- Headline: a fault through the text closes once, quickly ----------
+   Layer A is the real heading text, clipped left of a diagonal fault while it closes; layer B is an
+   aria-hidden copy clipped right of the fault, slipped down along it, snapping shut. A hairline with a
+   faint spectral edge marks the fault and fades as it closes. Final state: plain text, no clipping. */
+.fl-hero-title { position: relative; }
+.fl-hero-title__a { display: block; }
+.fl-hero-title__b, .fl-hero-title__crack { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .fl-hero-title__a { animation: fl-title-a 760ms linear 120ms both; }
+  .fl-hero-title__b {
+    display: block; position: absolute; inset: 0; pointer-events: none; user-select: none;
+    clip-path: polygon(var(--cut-top) -10%, 110% -10%, 110% 110%, var(--cut-bottom) 110%);
+    animation: fl-title-b 760ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+  }
+  .fl-hero-title__crack {
+    display: block; position: absolute; inset: -0.06em 0; width: 100%; height: calc(100% + 0.12em);
+    pointer-events: none; overflow: visible;
+    animation: fl-title-crack 760ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+  }
+}
+@keyframes fl-title-a {
+  from, 96% { clip-path: polygon(-10% -10%, var(--cut-top) -10%, var(--cut-bottom) 110%, -10% 110%); }
+  to { clip-path: none; }
+}
+@keyframes fl-title-b {
+  from { transform: translate(-0.02em, 0.115em); opacity: 1; }
+  88% { transform: translate(0, 0); opacity: 1; }
+  to { transform: translate(0, 0); opacity: 0; }
+}
+@keyframes fl-title-crack {
+  from { opacity: 1; }
+  55% { opacity: 0.85; }
+  to { opacity: 0; }
+}
+
+/* ---------- Scanner ---------- */
+/* On focus a short beam inspects the rule once (decorative; the 2 px focus rule is the indicator). */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-scanner__line:focus-within .hero-scanner__beam { animation: fl-rule-beam 900ms cubic-bezier(0.65, 0, 0.35, 1) 1 both; }
+  .hero-scanner[data-phase="pending"] .hero-scanner__beam,
+  .hero-scanner[data-phase="success"] .hero-scanner__beam { animation: fl-rule-beam 1100ms cubic-bezier(0.65, 0, 0.35, 1) infinite both; }
+}
+@keyframes fl-rule-beam {
+  0% { opacity: 0; transform: translateX(0); }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(calc(var(--rule-w, 36rem) - 4rem)); }
+}
+
+/* ---------- View transition into the scan page ----------
+   Paired (the scan page renders <ViewTransition name="fault-field" share="fl-field-morph">): a morph.
+   Unpaired: the field leans in and dissolves while the new page arrives. */
+::view-transition-group(.fl-field-morph) { animation-duration: 620ms; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+::view-transition-old(.fl-field-exit) { animation: fl-field-exit 520ms cubic-bezier(0.7, 0, 0.84, 0) both; }
+@keyframes fl-field-exit { to { opacity: 0; transform: scale(1.06) translateY(-2%); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(.fl-field-morph), ::view-transition-old(.fl-field-exit) { animation: none; }
+}

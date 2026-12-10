@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<!-- {{BRAND}} test fixture "unreachable-contact-shop". Fictional business; planted problems are documented in fixtures/README.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="faultline-fixture" content="true">
+<title>Your basket | Theehandel Bergamot</title>
+<meta name="description" content="Your shopping basket.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="/"><img src="/img/logo-leaf.svg" alt="" width="40" height="40"> Theehandel Bergamot</a>
+    <nav class="main-nav" aria-label="Main">
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/shop">Shop</a></li>
+        <li><a href="/shipping">Delivery &amp; returns</a></li>
+        <li><a href="/about">About</a></li>
+        <li><a href="/contact-us">Contact</a></li>
+        <li><a href="/cart" aria-current="page">Basket</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<main id="main">
+<div class="container narrow">
+  <h1>Your basket</h1>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Tea</th><th scope="col">Price</th><th scope="col">Quantity</th><th scope="col">Total</th></tr></thead>
+      <tbody>
+        <tr><td>Earl Grey Imperial, 100 g</td><td>EUR 8.50</td><td>1</td><td>EUR 8.50</td></tr>
+        <tr><td>Sencha Kyoto, 50 g</td><td>EUR 7.90</td><td>2</td><td>EUR 15.80</td></tr>
+      </tbody>
+      <tfoot>
+        <tr><th scope="row" colspan="3">Subtotal</th><td>EUR 24.30</td></tr>
+        <tr><th scope="row" colspan="3">Delivery in Belgium</th><td>EUR 4.95</td></tr>
+        <tr><th scope="row" colspan="3">Total</th><td><strong>EUR 29.25</strong></td></tr>
+      </tfoot>
+    </table>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/checkout">Checkout</a>
+    <a class="btn btn-secondary" href="/shop">Continue shopping</a>
+  </div>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div><h2>Theehandel Bergamot</h2><p>Loose-leaf tea, blended in small batches in Bruges and shipped across Belgium.</p></div>
+    <div><h2>Customer service</h2><ul><li><a href="/contact-us">Contact us</a></li><li><a href="/enquiry">Enquiries &amp; newsletter</a></li><li><a href="/shipping">Delivery &amp; returns</a></li></ul></div>
+    <div><h2>Shop</h2><ul><li><a href="/shop">All teas</a></li><li><a href="/tea/earl-grey-imperial">Earl Grey Imperial</a></li><li><a href="/cart">Your basket</a></li></ul></div>
+  </div>
+  <div class="container">
+    <p class="copyright">© {{YEAR}} Theehandel Bergamot</p>
+    <p class="fixture-note">Demonstration site for {{BRAND}} testing — not a real business.</p>
+  </div>
+</footer>
+</body>
+</html>

@@ -217,6 +217,17 @@ describe('scoring', () => {
     expect(base('high', 'confirmed')).toBe(79);
     expect(base('critical', 'suspected')).toBeGreaterThan(79);
   });
+  it('a stored report can be re-scored from its checks alone (worst severities live in check details)', () => {
+    for (const s of [cleanSite(), brokenSite()]) {
+      const r = analyzeSite(s);
+      expect(computeScore(r.checks)).toEqual(r.score);
+    }
+    const r = analyzeSite(brokenSite());
+    expect(check(r, 'journeys.primary_cta_works').details).toMatchObject({ worstSeverity: 'critical', worstConfirmedSeverity: 'critical' });
+    // Forged prototype keys in details are ignored, never treated as a severity.
+    const forged = r.checks.map((c) => (c.key === 'journeys.primary_cta_works' ? { ...c, details: { worstSeverity: 'toString', worstConfirmedSeverity: '__proto__' } } : c));
+    expect(computeScore(forged).score).toBeGreaterThan(59);
+  });
   it('real analysis: a CTA leading to a 404 caps the score at 59', () => {
     const r = analyze(brokenSite());
     expect(r.findings[0]).toMatchObject({ checkKey: 'journeys.primary_cta_works', severity: 'critical', confidence: 'confirmed' });

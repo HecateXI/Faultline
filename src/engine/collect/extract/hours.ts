@@ -34,12 +34,11 @@ function fold(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ /g, ' ');
 }
 
-function hhmm(h: string, m: string | undefined, ampm: string | undefined, otherAmpm?: string): string | null {
+function hhmm(h: string, m: string | undefined, ampm: string | undefined): string | null {
   let hour = Number(h); const min = m ? Number(m) : 0;
   const ap = (ampm ?? '').replace(/\./g, '');
   if (ap === 'pm' && hour < 12) hour += 12;
   if (ap === 'am' && hour === 12) hour = 0;
-  if (!ap && otherAmpm && otherAmpm.replace(/\./g, '') === 'pm' && hour < 12 && hour >= 1 && false) hour += 12;
   if (hour > 24 || min > 59) return null;
   return `${String(hour === 24 ? 0 : hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 }
@@ -131,6 +130,9 @@ export function extractOpeningHoursFromText(lines: string[]): OpeningHoursMentio
       if (!nextParsed.days.length && nextParsed.value) { parsed = { days: parsed.days, value: nextParsed.value }; rawLine = `${line} ${lines[i + 1]}`; consumed = 1; }
     }
     if (parsed.days.length && parsed.value) {
+      // A day that the current block already covers starts a new block (a second schedule further down the
+      // page, e.g. another location or a contradicting footer): merging would hide the contradiction.
+      if (current && parsed.days.some((d) => d in current!.normalized)) flush();
       if (!current) current = { raw: [], normalized: {}, start: i };
       current.raw.push(rawLine);
       for (const d of parsed.days) if (!(d in current.normalized)) current.normalized[d] = parsed.value;
@@ -159,7 +161,7 @@ function schemaTime(v: unknown): string | null {
 /** schema.org "Mo-Fr 09:00-17:00", "Mo,Tu 10:00-18:00", "Sa 10:00-14:00" strings. */
 export function parseSchemaOpeningHoursString(value: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const part of value.split(/[;\n]|,(?=\s*[A-Za-z]{2}\s*[-\s\d])/)) {
+  for (const part of value.split(/[;\n]|(?<=\d)\s*,(?=\s*[A-Za-z]{2})/)) {
     const m = /^\s*([A-Za-z,\s-]+?)\s+(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})\s*$/.exec(part);
     if (!m) continue;
     const days: DayKey[] = [];

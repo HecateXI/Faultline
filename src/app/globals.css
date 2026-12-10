@@ -1,15 +1,14 @@
 @import "tailwindcss";
-/* Self-hosted OFL fonts (npm @fontsource). Width-axis builds: font-stretch is part of the identity. */
-@import "@fontsource-variable/archivo/wdth.css";          /* display: 'Archivo Variable' wdth 62-125, wght 100-900 */
-@import "@fontsource-variable/instrument-sans/wdth.css";  /* text:    'Instrument Sans Variable' wdth 75-100, wght 400-700 */
-@import "@fontsource-variable/martian-mono/wdth.css";     /* mono:    'Martian Mono Variable' wdth 75-112.5, wght 100-800 */
+/* Fonts are self-hosted OFL files from npm @fontsource-variable, loaded with next/font/local in
+   src/app/layout.tsx (preload + metric-adjusted fallbacks). They arrive here as --font-archivo,
+   --font-instrument and --font-martian. Width axes matter: font-stretch is part of the identity. */
 
 /*
  * Faultline design tokens: "Controlled Fracture". Rules: docs/DESIGN_SYSTEM.md. Living reference: /styleguide.
  * Never hard-code colours in components; use these variables or the Tailwind utilities generated below.
  * Light ("Paper") and dark ("Graphite") are designed separately, not inverted.
  */
-:root {
+:root, [data-theme="light"] {
   color-scheme: light;
   /* Paper: warm off-white, graphite ink */
   --bg: #f2efe9;
@@ -56,7 +55,7 @@
   /* Motion (mirrors src/lib/motion.ts) */
   --dur-instant: 80ms; --dur-quick: 140ms; --dur-base: 220ms; --dur-slow: 420ms; --dur-scene: 900ms; --dur-epic: 1600ms;
 }
-:root[data-theme="dark"] {
+:root[data-theme="dark"], [data-theme="dark"] {
   color-scheme: dark;
   /* Graphite: an instrument at night. Warm paper-white ink, cool graphite surfaces, brighter beam. */
   --bg: #0e0f11;
@@ -86,7 +85,10 @@
   --pass: #4fc776;       --pass-soft: #0f2419;      --pass-text: #82dda2;
   --untested: #858a95;   --untested-soft: #17191c;
   --spectral-4: #2ee6f3;
+  --spectral: linear-gradient(90deg, var(--spectral-1), var(--spectral-2), var(--spectral-3), var(--spectral-4), var(--spectral-5));
   --fracture: #edeae3;
+  --fracture-hot: var(--critical);
+  --beam: var(--accent);
   --beam-glow: rgb(46 230 243 / 0.32);
   --field-ink: rgb(237 234 227 / 0.7);
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.45);
@@ -94,6 +96,10 @@
   --shadow-lg: 0 30px 60px -14px rgb(0 0 0 / 0.75), 0 2px 6px rgb(0 0 0 / 0.45);
   --grid-line: rgb(237 234 227 / 0.06);
 }
+
+/* Scoped themes: any element with data-theme gets that theme's variables, so a Graphite act can sit inside a
+   Paper page (and the style guide can show both side by side). */
+:where([data-theme]):not(:root) { background-color: var(--bg); color: var(--text); }
 
 @theme inline {
   /* Surfaces, lines, ink (names are a stable contract: other modules use them) */
@@ -128,9 +134,9 @@
   --color-untested: var(--untested); --color-untested-soft: var(--untested-soft);
 
   /* Type families */
-  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Archivo Variable", "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Martian Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-archivo), var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-martian), ui-monospace, "SF Mono", Menlo, monospace;
 
   /* Dense, fixed product scale (px): 11 12 13 14 16 20 24 32 44 60. Used by the app and report. */
   --text-2xs: 0.6875rem; --text-2xs--line-height: 1rem;
@@ -186,6 +192,7 @@
 @keyframes live { 0%, 100% { opacity: 1 } 50% { opacity: 0.35 } }
 @keyframes slip { 0% { transform: translateY(0) } 35% { transform: translateY(var(--slip, 2px)) } 100% { transform: translateY(0) } }
 @keyframes crack-draw { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+@keyframes lm-beam { from { transform: translateX(0) } to { transform: translateX(34px) } }
 
 @layer base {
   html {
@@ -244,8 +251,8 @@
   .hairline-b { box-shadow: inset 0 -1px 0 var(--border); }
   .rule { border: 0; border-top: 1px solid var(--border); }
   .rule-strong { border: 0; border-top: 1px solid var(--border-strong); }
-  .skip-link { position: fixed; left: 1rem; top: 0.75rem; z-index: 100; transform: translateY(-200%); background: var(--inverse); color: var(--inverse-text); padding: 0.625rem 0.875rem; font-size: 0.8125rem; font-weight: 600; border-radius: var(--radius-md); transition: transform var(--dur-quick) var(--ease-standard); }
-  .skip-link:focus-visible, .skip-link:focus { transform: none; outline: 2px solid var(--accent); outline-offset: 2px; }
+  .skip-link { position: fixed; left: 1rem; top: 0.75rem; z-index: 100; transform: translateY(-200%); opacity: 0; background: var(--inverse); color: var(--inverse-text); padding: 0.625rem 0.875rem; font-size: 0.8125rem; font-weight: 600; border-radius: var(--radius-md); transition: transform var(--dur-quick) var(--ease-standard); }
+  .skip-link:focus-visible, .skip-link:focus { transform: none; opacity: 1; outline: 2px solid var(--accent); outline-offset: 2px; }
 
   /* Loading: a beam passes over the placeholder (same idea as the scan). */
   .skeleton { border-radius: var(--radius-sm); background-color: var(--surface-2); background-image: linear-gradient(100deg, transparent 30%, color-mix(in oklab, var(--surface-3) 80%, var(--accent) 6%) 48%, transparent 66%); background-size: 260% 100%; animation: shimmer 1.6s linear infinite; }
@@ -257,14 +264,29 @@
   .beam-track::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 25%; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: beam-sweep 2.4s var(--ease-settle) infinite; }
 
   /* ---------- Buttons: fault micro-interaction ----------
-     Hover: a beam inspects the lower edge. Press: a hairline fault appears and the face slips 1px. */
+     Hover: a beam inspects the lower edge. Press: a hairline fault enters from both edges (never across
+     the label) and the face slips 1px. */
   .btn-fault { position: relative; overflow: hidden; isolation: isolate; }
   .btn-fault::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; transition: transform var(--dur-slow) var(--ease-reconstruct); pointer-events: none; }
-  .btn-fault::before { content: ""; position: absolute; top: -2px; bottom: -2px; left: 71%; width: 1.5px; background: var(--accent); transform: skewX(-16deg) scaleY(0); transform-origin: 50% 0; transition: transform var(--dur-quick) var(--ease-fracture); pointer-events: none; z-index: 1; }
+  .btn-fault::before { content: ""; position: absolute; top: -2px; bottom: -2px; left: 71%; width: 1.5px; background: linear-gradient(180deg, var(--accent) 0 30%, transparent 30% 70%, var(--accent) 70% 100%); transform: skewX(-16deg) scaleY(0); transform-origin: 50% 0; transition: transform var(--dur-quick) var(--ease-fracture); pointer-events: none; z-index: 1; }
   .btn-fault:hover::after { transform: scaleX(1); }
   .btn-fault:active::before { transform: skewX(-16deg) scaleY(1); transition-duration: var(--dur-instant); }
   .btn-fault:active { transform: translateY(1px); }
-  .btn-fault[data-tone="accent"]::after, .btn-fault[data-tone="accent"]::before { background: var(--accent-on); }
+  .btn-fault[data-tone="accent"]::after { background: var(--accent-on); }
+  .btn-fault[data-tone="accent"]::before { background: linear-gradient(180deg, var(--accent-on) 0 30%, transparent 30% 70%, var(--accent-on) 70% 100%); }
+
+  /* ---------- Logo mark states (src/components/brand/logo.tsx) ---------- */
+  .logo-mark .lm-r { transform: translate(-1.125px, 4.5px); transition: transform var(--dur-slow) var(--ease-reconstruct); }
+  .logo-mark[data-state="aligned"] .lm-r, .logo-mark[data-state="scanning"] .lm-r, .group:hover .logo-mark[data-state="idle"] .lm-r, .group:focus-visible .logo-mark[data-state="idle"] .lm-r { transform: translate(0, 0); }
+  .logo-mark[data-state="found"] .lm-r { transform: translate(-1.75px, 7px); transition: transform 260ms var(--ease-fracture); }
+  .logo-mark .lm-crack { opacity: 0; transition: opacity var(--dur-base) var(--ease-standard); }
+  .logo-mark[data-state="found"] .lm-crack { opacity: 1; }
+  .logo-mark .lm-beam { opacity: 0; }
+  .logo-mark[data-state="scanning"] .lm-beam { opacity: 1; animation: lm-beam 1.6s var(--ease-settle) infinite alternate; }
+  @media (prefers-reduced-motion: reduce) {
+    .logo-mark .lm-r { transition: none; }
+    .logo-mark[data-state="scanning"] .lm-beam { animation: none; transform: translateX(10px); }
+  }
 
   /* ---------- Data tables ---------- */
   .tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.8125rem; }

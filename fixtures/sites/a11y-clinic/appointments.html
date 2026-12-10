@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!-- {{BRAND}} test fixture "a11y-clinic". Fictional business; planted problems are documented in fixtures/README.md. -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="faultline-fixture" content="true">
+<title>Appointments | Tandartspraktijk Lindeblad</title>
+<meta name="description" content="Request an appointment at Tandartspraktijk Lindeblad.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="/"><img src="/img/logo-leaf.svg" alt="" width="40" height="40"> Tandartspraktijk Lindeblad</a>
+    <nav class="main-nav" aria-label="Main"><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/treatments">Treatments</a></li>
+      <li><a href="/team">Team</a></li>
+      <li><a href="/appointments" aria-current="page">Appointments</a></li>
+      <li><a href="/insurance">Insurance &amp; fees</a></li>
+      <li><a href="/contact">Contact</a></li>
+      <li><a href="/fr/">FR</a></li>
+    </ul></nav>
+  </div>
+</header>
+<main id="main">
+<div class="container narrow">
+  <h1>Request an appointment</h1>
+  <p>Fill in the form and our reception will call you back within one working day. For pain or an emergency, call us on <a href="tel:+3226401234">+32 2 640 12 34</a>.</p>
+  <form method="post" action="/appointments/request" class="appointment-form">
+    <div class="field"><input type="text" name="name" placeholder="Full name" required></div>
+    <div class="field"><input type="tel" name="phone" placeholder="Phone number" required></div>
+    <div class="field"><input type="email" name="email" placeholder="Email address"></div>
+    <div class="field"><select name="reason"><option value="">Reason for your visit</option><option>Check-up</option><option>Cleaning</option><option>Pain or emergency</option><option>Other</option></select></div>
+    <div class="field"><textarea name="message" rows="4" placeholder="Anything we should know?"></textarea></div>
+    <button class="btn" type="submit">Request appointment</button>
+  </form>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div><h2>Tandartspraktijk Lindeblad</h2><p>Lindenlaan 40<br>1040 Etterbeek (Brussels)</p></div>
+    <div><h2>Opening hours</h2><p>Monday–Friday 08:30–18:00<br>Saturday 09:00–12:30<br>Sunday closed</p></div>
+    <div><h2>Reception</h2><p><a href="tel:+3226401234">+32 2 640 12 34</a><br><a href="mailto:balie@lindeblad.example">balie@lindeblad.example</a></p></div>
+  </div>
+  <div class="container"><p class="copyright">© {{YEAR}} Tandartspraktijk Lindeblad</p><p class="fixture-note">Demonstration site for {{BRAND}} testing — not a real business.</p></div>
+</footer>
+</body>
+</html>

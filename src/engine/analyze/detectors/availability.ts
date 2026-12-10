@@ -1,7 +1,7 @@
 import type { CheckResult, Detector, Evidence, FindingDraft, PageSnapshot, SiteSnapshot } from '../../types';
 import {
-  WHO, capFindings, classifyStatus, clip, compact, every, getCtx, isKeyPage, isLoaded, isLocalHost, isSoft404, listUrls, mkCheck, pageLabel,
-  pageShot, parseUrl, pathOf, plural, reportedAsBrokenLink, shortUrl, statusFromFindings, worst,
+  WHO, capFindings, classifyStatus, clean, clip, compact, ctaCandidates, every, getCtx, isKeyPage, isLoaded, isLocalHost, isSoft404, listUrls, mkCheck,
+  normUrl, pageShot, parseUrl, pathOf, placeOf, plural, q, reportedAsBrokenLink, shortUrl, statusFromFindings, uniq, upperFirst, worst,
 } from '../util';
 
 function failureWords(status: number | null, error: string | null): string {
@@ -56,6 +56,14 @@ export const availabilityDetector: Detector = {
     const own: FindingDraft[] = [];
     let inconclusive = 0;
     const missingLinked: string[] = [];
+    // Call-to-action buttons that lead to a page, so a broken key page can point at the button finding too.
+    const ctaByDest = new Map<string, string[]>();
+    for (const x of ctaCandidates(ctx)) {
+      const href = clean(x.control.href);
+      if (!/^https?:/i.test(href)) continue;
+      const k = normUrl(href);
+      ctaByDest.set(k, uniq([...(ctaByDest.get(k) ?? []), clean(x.control.text)].filter(Boolean)));
+    }
     for (const p of others) {
       if (isLoaded(p)) continue;
       const state = classifyStatus(p.status, p.navError, true);
@@ -64,15 +72,22 @@ export const availabilityDetector: Detector = {
       // (key pages such as contact or booking stay here, as critical).
       if (reportedAsBrokenLink(p)) { missingLinked.push(p.url); continue; }
       const key = isKeyPage(p);
+      const missing = p.status === 404 || p.status === 410;
+      const serverError = p.status !== null && p.status >= 500;
+      const ctaTexts = uniq([...(ctaByDest.get(normUrl(p.url)) ?? []), ...(ctaByDest.get(normUrl(p.finalUrl || p.url)) ?? [])]);
       own.push({
         checkKey: 'availability.pages_load', category: 'availability', fingerprintParts: ['availability.pages_load', 'error', pathOf(p.url)],
         severity: key ? 'critical' : 'high', confidence: 'confirmed',
-        title: `Your ${pageLabel(p)} ${p.status !== null ? `shows a server error (${p.status})` : 'does not open'}`,
-        explanation: `When we opened ${shortUrl(p.url)} it ${failureWords(p.status, p.navError)} instead of showing the page.${p.discoveredFrom ? ` The page is linked from ${shortUrl(p.discoveredFrom)}.` : ''} This is what our browser received during the scan.`,
+        title: `${upperFirst(placeOf(p))} ${p.status === null ? 'does not open' : missing ? `is missing ("not found", ${p.status})` : serverError ? `shows a server error (${p.status})` : `shows an error (${p.status})`}`,
+        explanation: `When we opened ${shortUrl(p.url)} it ${failureWords(p.status, p.navError)} instead of showing the page.${p.discoveredFrom ? ` The page is linked from ${shortUrl(p.discoveredFrom)}.` : ''}`
+          + (ctaTexts.length ? ` It is also where the ${ctaTexts.map((t) => q(t, 40)).join(' and ')} button leads, which is reported separately under call-to-action buttons; one fix solves both.` : '')
+          + ' This is what our browser received during the scan.',
         impact: key
           ? 'Visitors who try to reach this page cannot complete what they came for, such as getting in touch, booking or paying.'
           : 'Visitors who follow a link to this page hit an error, which makes the site look broken and can send them elsewhere.',
-        recommendation: `Open the page yourself to confirm. A server error usually comes from the website software or hosting rather than the page content: check recent changes or plugin updates, and ask for the server error log. ${WHO.host}.`,
+        recommendation: missing
+          ? `Open the page yourself to confirm. If it was removed or renamed, restore it or point every link and button that leads here to the right address. ${WHO.editor}; a redirect from the old address needs ${WHO.developer.replace(/^This usually needs /, '')}.`
+          : `Open the page yourself to confirm. ${serverError ? 'A server error usually comes from the website software or hosting rather than the page content: check recent changes or plugin updates, and ask for the server error log.' : 'Check whether the page is protected or restricted by mistake.'} ${WHO.host}.`,
         difficulty: 'moderate', pageUrl: p.url, viewport: 'both',
         evidence: compact<Evidence>([
           { kind: 'http', url: p.url, method: 'BROWSER', status: p.status, error: p.navError, ...(p.discoveredFrom ? { foundOn: p.discoveredFrom } : {}) },
@@ -88,7 +103,7 @@ export const availabilityDetector: Detector = {
       own.push({
         checkKey: 'availability.pages_load', category: 'availability', fingerprintParts: ['availability.pages_load', 'soft404', pathOf(p.url)],
         severity: key ? 'high' : 'medium', confidence: 'suspected',
-        title: `${shortUrl(p.url)} appears to show a "page not found" message`,
+        title: `${upperFirst(placeOf(p))} appears to show a "page not found" message`,
         explanation: `This page loads, but its title or text reads like a "not found" page (title: "${clip(p.title, 70)}").${p.discoveredFrom ? ` It is linked from ${shortUrl(p.discoveredFrom)}.` : ''} We judge this from the wording, so please check it by eye.`,
         impact: 'Visitors following a link to this page may find nothing useful there, and search engines can treat such pages as low quality.',
         recommendation: `Open the page. If it really is an error page, restore the content or update the links that point to it. ${WHO.editor}.`,

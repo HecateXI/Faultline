@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<!-- {{BRAND}} test fixture "clean-bakery". Fictional business; planted problems are documented in fixtures/README.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="faultline-fixture" content="true">
+<title>Contact and opening hours | Bakkerij De Zonnebloem</title>
+<meta name="description" content="Address, phone numbers, email and opening hours of Bakkerij De Zonnebloem in Gent.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Bakery",
+  "name": "Bakkerij De Zonnebloem",
+  "url": "http://127.0.0.1:4101/",
+  "telephone": "+32 9 234 56 78",
+  "email": "hallo@zonnebloem.example",
+  "address": { "@type": "PostalAddress", "streetAddress": "Zonnebloemstraat 14", "postalCode": "9000", "addressLocality": "Gent", "addressCountry": "BE" },
+  "openingHoursSpecification": [
+    { "@type": "OpeningHoursSpecification", "dayOfWeek": ["Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"], "opens": "07:00", "closes": "18:00" },
+    { "@type": "OpeningHoursSpecification", "dayOfWeek": "Sunday", "opens": "07:00", "closes": "13:00" }
+  ],
+  "priceRange": "€"
+}
+</script>
+</head>
+<body class="has-cookie-note">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header" id="top">
+  <div class="container">
+    <a class="brand" href="/"><img src="/img/logo-sunflower.svg" alt="" width="40" height="40"> Bakkerij De Zonnebloem</a>
+    <nav class="main-nav" aria-label="Main">
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/bread">Bread</a></li>
+        <li><a href="/cakes">Cakes</a></li>
+        <li><a href="/catering">Catering</a></li>
+        <li><a href="/about">About us</a></li>
+        <li><a href="/contact" aria-current="page">Contact</a></li>
+        <li><a href="/nl/" lang="nl" hreflang="nl">NL</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<main id="main">
+<div class="container">
+  <h1>Contact us</h1>
+  <div class="two-col">
+    <section>
+      <h2>Visit the shop</h2>
+      <p>Zonnebloemstraat 14<br>9000 Gent</p>
+      <img src="/img/map.svg" alt="Map showing Zonnebloemstraat 14 near the Vrijdagmarkt" width="480" height="300">
+      <h2 id="opening-hours">Opening hours</h2>
+      <table class="hours">
+        <tbody>
+          <tr><th scope="row">Monday</th><td>Closed</td></tr>
+          <tr><th scope="row">Tuesday</th><td>07:00–18:00</td></tr>
+          <tr><th scope="row">Wednesday</th><td>07:00–18:00</td></tr>
+          <tr><th scope="row">Thursday</th><td>07:00–18:00</td></tr>
+          <tr><th scope="row">Friday</th><td>07:00–18:00</td></tr>
+          <tr><th scope="row">Saturday</th><td>07:00–18:00</td></tr>
+          <tr><th scope="row">Sunday</th><td>07:00–13:00</td></tr>
+        </tbody>
+      </table>
+      <p class="hint">We close for two weeks in the second half of July. Holiday closures are announced in the shop.</p>
+    </section>
+    <section>
+      <h2>Call or email</h2>
+      <dl class="facts">
+        <dt>Shop</dt><dd><a href="tel:+3292345678">+32 9 234 56 78</a></dd>
+        <dt>Catering</dt><dd><a href="tel:+3292345690">+32 9 234 56 90</a> (event and office orders)</dd>
+        <dt>Email</dt><dd><a href="mailto:hallo@zonnebloem.example">hallo@zonnebloem.example</a></dd>
+      </dl>
+      <h2>Send us a message</h2>
+      <form method="post" action="/contact-submit">
+        <div class="field"><label for="name">Your name</label><input id="name" name="name" autocomplete="name" required></div>
+        <div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required></div>
+        <div class="field"><label for="phone">Phone (optional)</label><input id="phone" name="phone" type="tel" autocomplete="tel"></div>
+        <div class="field"><label for="topic">Subject</label>
+          <select id="topic" name="topic"><option>General question</option><option>Cake order</option><option>Catering</option></select></div>
+        <div class="field"><label for="message">Message</label><textarea id="message" name="message" rows="5" required></textarea></div>
+        <div class="field checkbox"><input id="consent" name="consent" type="checkbox" required><label for="consent">I agree that you store my details to answer this message.</label></div>
+        <button class="btn" type="submit">Send message</button>
+      </form>
+    </section>
+  </div>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div>
+      <h2>Bakkerij De Zonnebloem</h2>
+      <p>Zonnebloemstraat 14<br>9000 Gent</p>
+    </div>
+    <div>
+      <h2>Opening hours</h2>
+      <p>Tuesday–Saturday 07:00–18:00<br>Sunday 07:00–13:00<br>Monday closed</p>
+    </div>
+    <div>
+      <h2>Get in touch</h2>
+      <ul>
+        <li>Shop: <a href="tel:+3292345678">+32 9 234 56 78</a></li>
+        <li>Catering: <a href="tel:+3292345690">+32 9 234 56 90</a></li>
+        <li>Email: <a href="mailto:hallo@zonnebloem.example">hallo@zonnebloem.example</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="container">
+    <p class="copyright">© <span data-current-year></span> Bakkerij De Zonnebloem · <a href="#top">Back to top</a></p>
+    <p class="fixture-note">Demonstration site for {{BRAND}} testing — not a real business.</p>
+  </div>
+</footer>
+<div class="cookie-note" id="cookie-note" role="region" aria-label="Cookie notice">
+  <p>We store one functional setting in your browser, so you only see this notice once.</p>
+  <button type="button" class="btn btn-small" id="cookie-ok">OK</button>
+</div>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

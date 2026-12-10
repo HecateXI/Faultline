@@ -318,7 +318,11 @@ export function collectDom(arg: { pageLevel: boolean; maxText: number; maxLinks:
       if (clipped) continue;
       const pos = getComputedStyle(el).position;
       if (pos === 'fixed' && !lib.visible(el)) continue;
-      culprits.push({ selector: lib.selector(el), rightEdgePx: Math.round(el.getBoundingClientRect().right + sx) });
+      // A fixed bar with left:0/right:0 stretches to the layout viewport, which the real culprit widened: a
+      // symptom, not a cause. Only fixed/sticky elements that span the whole scroll width are skipped.
+      const er = el.getBoundingClientRect();
+      if ((pos === 'fixed' || pos === 'sticky') && er.left <= 1 && er.right + sx >= document.documentElement.scrollWidth - 2) continue;
+      culprits.push({ selector: lib.selector(el), rightEdgePx: Math.round(er.right + sx) });
     }
     culprits.sort((a, b) => b.rightEdgePx - a.rightEdgePx);
     culprits.splice(5);
@@ -655,23 +659,34 @@ export function locateTexts(arg: { snippets: string[] }): Array<{ snippet: strin
   const collapse = (s: string) => s.replace(/\s+/g, ' ').trim();
   const out: Array<{ snippet: string; selector: string | null }> = [];
   const body = document.body;
+  // Collapsed textContent per element, computed at most once (ancestors are shared between text nodes).
+  const textCache = new Map<Element, string>();
+  const contentOf = (el: Element) => {
+    let t = textCache.get(el);
+    if (t === undefined) { t = collapse(el.textContent || ''); textCache.set(el, t); }
+    return t;
+  };
   for (const snippet of arg.snippets.slice(0, 20)) {
     const needle = collapse(snippet).slice(0, 60);
-    const head = needle.slice(0, 16);
     // Short snippets ("undefined", "NaN") must be the element's whole text, not part of a sentence.
     const exact = needle.length < 16;
+    // The snippet may span several text nodes ("Price: <span>undefined</span>", "<b>Fatal error</b>: ..."), so
+    // look for text nodes holding its first word, then climb until an ancestor holds the whole snippet.
+    const head = exact ? needle : (needle.split(' ')[0] || needle).slice(0, 16);
     let found: Element | null = null;
     if (body && head) {
-      // Text nodes that contain the start of the snippet; climb a few ancestors until the whole snippet fits
-      // (the snippet may span inline children such as <b>). Linear in the number of text nodes.
       const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
       for (let n = walker.nextNode(), i = 0; n && i < 30000 && !found; n = walker.nextNode(), i++) {
         if (!collapse(n.nodeValue || '').includes(head)) continue;
-        for (let el = n.parentElement, d = 0; el && d < 5; el = el.parentElement, d++) {
-          if (/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/i.test(el.tagName)) break;
-          const content = collapse(el.textContent || '');
-          if (exact ? content !== needle : !content.includes(needle)) { if (exact) break; continue; }
-          if (!el.closest('pre, code, textarea, kbd, samp') && lib.visible(el) && collapse((el as HTMLElement).innerText || '').includes(needle)) found = el;
+        const start = n.parentElement;
+        if (!start || start.closest('script, style, noscript, template, pre, code, textarea, kbd, samp')) continue;
+        for (let el: Element | null = start, d = 0; el && d < 6; el = el.parentElement, d++) {
+          const content = contentOf(el);
+          if (exact ? content !== needle : !content.includes(needle)) {
+            if (exact || content.length > 50_000) break;
+            continue;
+          }
+          if (lib.visible(el) && collapse((el as HTMLElement).innerText || '').includes(needle)) found = el;
           break;
         }
       }

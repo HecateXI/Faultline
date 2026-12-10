@@ -31,8 +31,11 @@ export const performanceDetector: Detector = {
       const perPage = ctx.loaded.map((p) => {
         const samples: Sample[] = [];
         for (const [vp, v] of viewsOf(p)) {
-          const value = v.timings.lcpMs ?? v.timings.loadMs;
-          if (typeof value === 'number' && Number.isFinite(value) && value > 0) samples.push({ p, viewport: vp, value, metric: v.timings.lcpMs !== null ? 'lcp' : 'load' });
+          // LCP when the browser reported one; otherwise full load time (a missing or zero LCP is "not reported").
+          const usable = (n: number | null): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
+          const { lcpMs, loadMs } = v.timings;
+          if (usable(lcpMs)) samples.push({ p, viewport: vp, value: lcpMs, metric: 'lcp' });
+          else if (usable(loadMs)) samples.push({ p, viewport: vp, value: loadMs, metric: 'load' });
         }
         return { p, samples };
       }).filter((x) => x.samples.length > 0);

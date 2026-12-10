@@ -6,6 +6,15 @@ export type GuardVerdict =
   | { ok: false; reason: string; dnsFailure?: boolean };
 
 const WEB_SCHEMES = new Set(['http:', 'https:', 'ws:', 'wss:']);
+/** "host:port" of a URL or of a CONNECT target ("example.com:443"); null for non-network schemes. */
+function targetKey(target: string): string | null {
+  try {
+    const u = new URL(target.includes('://') ? target : `http://${target}`);
+    if (!WEB_SCHEMES.has(u.protocol) || !u.hostname) return null;
+    return `${cleanHostname(u.hostname)}:${u.port ? Number(u.port) : defaultPort(u.protocol)}`;
+  } catch { return null; }
+}
+
 /** Names that always resolve on a working resolver; used to tell "dead domain" from "no DNS at all". */
 const DNS_CANARIES = ['example.com', 'iana.org', 'wikipedia.org'];
 
@@ -25,7 +34,8 @@ export class NetworkGuard {
   private cache = new Map<string, Promise<GuardVerdict>>();
   private dnsHealth: Promise<boolean> | null = null;
   readonly blockedLog: Array<{ url: string; reason: string }> = [];
-  private blockedHosts = new Set<string>();
+  /** host:port targets the guard refused during this scan. */
+  private blockedTargets = new Set<string>();
 
   checkHost(hostname: string, port: number): Promise<GuardVerdict> {
     const host = cleanHostname(hostname);
@@ -56,17 +66,33 @@ export class NetworkGuard {
     return this.checkHost(u.hostname, port);
   }
 
-  noteBlocked(url: string, reason: string): void {
-    if (this.blockedLog.length < 500) this.blockedLog.push({ url: url.slice(0, 500), reason });
-    try {
-      const u = new URL(url.includes('://') ? url : `http://${url}`);
-      this.blockedHosts.add(cleanHostname(u.hostname));
-    } catch { /* not a URL */ }
+  /**
+   * Record a request the guard refused (host, address or port policy). Only for guard refusals: passivity
+   * blocks (a refused form POST) must not make the site's own host look blocked. `target` is a URL or a
+   * CONNECT-style "host:port".
+   */
+  noteBlocked(target: string, reason: string): void {
+    if (this.blockedLog.length < 500) this.blockedLog.push({ url: target.slice(0, 500), reason });
+    const key = targetKey(target);
+    if (key && this.blockedTargets.size < 2000) this.blockedTargets.add(key);
   }
 
-  /** Was any request to this host refused by the guard during this scan? (Correlates tunnel failures.) */
-  wasBlockedHost(hostname: string): boolean {
-    return this.blockedHosts.has(cleanHostname(hostname));
+  private connectErrors = new Map<string, string>();
+
+  /** The egress proxy could not connect to a validated host (site down): remember the socket error code. */
+  noteConnectError(hostname: string, port: number, code: string): void {
+    if (this.connectErrors.size < 500) this.connectErrors.set(`${cleanHostname(hostname)}:${port}`, code);
+  }
+
+  /** Last connection error for host:port during this scan (explains Chromium's opaque tunnel failures). */
+  connectError(hostname: string, port: number): string | null {
+    return this.connectErrors.get(`${cleanHostname(hostname)}:${port}`) ?? null;
+  }
+
+  /** Was a request to this URL's host:port refused by the guard during this scan? (Explains tunnel failures.) */
+  wasBlocked(target: string): boolean {
+    const key = targetKey(target);
+    return key !== null && this.blockedTargets.has(key);
   }
 
   /**

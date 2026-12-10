@@ -99,7 +99,7 @@ export async function guardedRequest(guard: NetworkGuard, rawUrl: string, opts: 
     hops.push(current);
     let url: URL;
     try { url = new URL(current); } catch { return fail({ errorCode: 'ERR_INVALID_URL', errorMessage: 'invalid url' }); }
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') { guard.noteBlocked(current, 'scheme'); return fail({ blockedByGuard: `scheme ${url.protocol} not allowed` }); }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return fail({ blockedByGuard: `scheme ${url.protocol} not allowed` });
     const verdict = await guard.checkUrl(current);
     if (!verdict.ok) {
       if (verdict.dnsFailure) return fail({ errorCode: verdict.reason.split(':')[1] ?? 'ENOTFOUND', errorMessage: 'DNS lookup failed' });

@@ -1,11 +1,15 @@
+/** Per-page budget for stored structured data (the parsed blocks are kept in the snapshot). */
+export const MAX_JSONLD_TOTAL_CHARS = 250_000;
+
 /** Parse JSON-LD script contents; invalid blocks are skipped. Size- and count-capped (untrusted input). */
 export function parseJsonLdBlocks(rawBlocks: string[]): unknown[] {
   const out: unknown[] = [];
+  let budget = MAX_JSONLD_TOTAL_CHARS;
   for (const raw of rawBlocks.slice(0, 30)) {
     if (typeof raw !== 'string' || raw.length > 200_000) continue;
     const cleaned = raw.trim().replace(/^<!--/, '').replace(/-->$/, '').replace(/^\/\*<!\[CDATA\[\*\//, '').replace(/\/\*\]\]>\*\/$/, '').trim();
-    if (!cleaned) continue;
-    try { out.push(JSON.parse(cleaned)); } catch { /* invalid block: skipped */ }
+    if (!cleaned || cleaned.length > budget) continue;
+    try { out.push(JSON.parse(cleaned)); budget -= cleaned.length; } catch { /* invalid block: skipped */ }
   }
   return out;
 }

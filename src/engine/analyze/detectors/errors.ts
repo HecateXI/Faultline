@@ -1,7 +1,7 @@
 import type { CheckResult, Detector, Evidence, FailedRequest, FindingDraft, InteractiveRef, PageSnapshot, Severity, Viewport } from '../../types';
 import {
   KEY_PAGE_TYPES, WHO, capFindings, clean, clip, cmpStr, compact, controlShot, getCtx, hostOf, isNoiseHost, isSoft404, listUrls, mkCheck,
-  normUrl, pageLabel, pageShot, parseUrl, pathOf, plural, q, shortUrl, uniq, viewsOf, worst, type Ctx,
+  normUrl, pageLabel, pageShot, parseUrl, pathOf, placeOf, plural, q, shortUrl, uniq, viewsOf, worst, type Ctx,
 } from '../util';
 
 /** Volatile parts (numbers, hex ids, query strings) removed so the same error groups across pages and scans. */
@@ -49,7 +49,7 @@ function visibleErrorCheck(ctx: Ctx): { check: CheckResult; findings: FindingDra
     own.push({
       checkKey: 'errors.visible_error_text', category: 'errors', fingerprintParts: ['errors.visible_error_text', sig],
       severity, confidence: 'confirmed',
-      title: `Visitors see an error message on your ${pageLabel(h.page)}: ${q(h.text, 60)}`,
+      title: `Visitors see an error message on ${placeOf(h.page)}: ${q(h.text, 60)}`,
       explanation: `The ${pageLabel(h.page)}${pages.length > 1 ? ` and ${plural(pages.length - 1, 'other page')}` : ''} show${pages.length > 1 ? '' : 's'} the text ${q(h.text, 140)} to visitors. This looks like a technical error message from the website software rather than intended content.`,
       impact: keyHit
         ? 'An error message on one of your most important pages makes visitors doubt the business and can stop them from getting in touch, booking or buying. Part of the page may also be missing behind the error.'
@@ -137,8 +137,8 @@ function scriptErrorCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraf
       checkKey: 'errors.console_errors', category: 'errors', fingerprintParts: ['errors.console_errors', sig],
       severity: dead ? 'high' : 'medium', confidence: dead ? 'confirmed' : 'suspected',
       title: dead
-        ? `A script crashes on ${shortUrl(h.page.url, 40)} and ${q(dead.control.text || 'a button', 40)} appears to do nothing`
-        : `A script on ${pages.length > 1 ? `${pages.length} pages` : shortUrl(h.page.url, 40)} stops with an error while loading`,
+        ? `A script crashes on ${placeOf(h.page)} and ${q(dead.control.text || 'a button', 40)} appears to do nothing`
+        : `A script on ${pages.length > 1 ? `${pages.length} pages` : placeOf(h.page)} stops with an error while loading`,
       explanation: `While loading ${listUrls(pages)} the browser reported an uncaught script error: ${q(h.message, 160)}${third ? ` (from ${third}, a third-party service)` : ''}. ${dead
         ? `On the same page the control ${q(dead.control.text || dead.control.selector, 60)} has no destination and no detectable action, so the crashed script may be what should have made it work.`
         : 'A crashed script does not always affect visitors, but it can stop menus, forms, sliders or booking widgets from working. We did not click anything to confirm the effect.'}`,

@@ -57,7 +57,7 @@ export const CHECK_CATALOG = {
   'images.broken': def('navigation', 'Images display', 3,
     'Whether the pictures on your pages actually appear.',
     'After the page has loaded and been scrolled, the browser reports for each image whether it has decoded pixel data.',
-    'Invisible images, tracking pixels and background images set in CSS are not checked. Image position on the page is not recorded, so "above the fold" is approximated by page type and image size.'),
+    'Invisible images, tracking pixels and background images set in CSS are not checked. Image position on the page is not recorded, so "above the fold" is approximated by page type, image size and whether it is the first picture on the page.'),
   'layout.cta_obstructed': def('navigation', 'Buttons are not covered on desktop', 4,
     'Whether important buttons can be clicked on a desktop screen, or whether something sits on top of them.',
     'For each important control we scroll it into view at 1366 px width and ask the browser which element is on top at several points of the control.',

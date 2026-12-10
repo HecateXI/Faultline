@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { InteractiveRef, SiteSnapshot } from '@/engine/types';
 import { cleanSite, control, facts, form, linkCheck, page, pageAt, site, url } from './factory';
-import { analyze, check, findingsOf, kinds, only } from './helpers';
+import { analyze, check, kinds, only } from './helpers';
 
 const addControl = (s: SiteSnapshot, path: string, c: InteractiveRef, viewports: Array<'desktop' | 'mobile'> = ['desktop', 'mobile']) => {
   for (const vp of viewports) pageAt(s, path).views[vp]!.interactive.push({ ...c });

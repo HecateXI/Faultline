@@ -2,12 +2,32 @@ import { chromium, type Browser, type BrowserContext, type Page, type Request, t
 import { BRAND } from '@/lib/brand';
 import { ENGINE_VERSION, VIEWPORTS, type ConsoleEntry, type FailedRequest, type Viewport } from '../types';
 import type { NetworkGuard } from '../safety/guard';
-import { GUARD_BLOCK_HEADER, startGuardProxy, type GuardProxy } from '../safety/proxy';
+import { GUARD_BLOCK_HEADER, UPSTREAM_ERROR_MARK, chromiumNetError, startGuardProxy, type GuardProxy } from '../safety/proxy';
 import { pageInitScript } from './inpage';
 
 const MAX_CONSOLE = 40;
 const MAX_FAILED = 100;
 const MAX_PAGE_ERRORS = 30;
+
+function hostAndPort(url: string): { host: string; port: number } | null {
+  try {
+    const u = new URL(url);
+    return { host: u.hostname, port: u.port ? Number(u.port) : u.protocol === 'https:' || u.protocol === 'wss:' ? 443 : 80 };
+  } catch { return null; }
+}
+
+/**
+ * Chromium reports every failed CONNECT through our egress proxy as ERR_TUNNEL_CONNECTION_FAILED. When the
+ * proxy could not reach a validated host (site down, not blocked), return the error a direct connection
+ * would have given (net::ERR_CONNECTION_REFUSED ...), else null.
+ */
+export function explainTunnelFailure(guard: NetworkGuard, url: string, failure: string): string | null {
+  if (!/ERR_TUNNEL_CONNECTION_FAILED/.test(failure)) return null;
+  const hp = hostAndPort(url);
+  if (!hp || guard.wasBlocked(url)) return null;
+  const code = guard.connectError(hp.host, hp.port);
+  return code ? chromiumNetError(code) : null;
+}
 
 /** Honest identification: a normal Chrome UA plus our bot token (SCANNER_USER_AGENT_SUFFIX). */
 export function userAgentSuffix(): string {
@@ -83,11 +103,10 @@ export class ViewRecorder {
 
   onRequestFailed(req: Request): void {
     if (this.handled.has(req)) return;
-    const failure = req.failure()?.errorText ?? 'failed';
+    const rawFailure = req.failure()?.errorText ?? 'failed';
+    const failure = explainTunnelFailure(this.guard, req.url(), rawFailure) ?? rawFailure;
     if (/ERR_ABORTED/.test(failure) && req.resourceType() !== 'document') return; // cancelled by the page itself (navigation, lazy image swap)
-    let host = '';
-    try { host = new URL(req.url()).hostname; } catch { /* ignore */ }
-    const byGuard = /ERR_TUNNEL_CONNECTION_FAILED|ERR_BLOCKED_BY_CLIENT/.test(failure) && !!host && this.guard.wasBlockedHost(host);
+    const byGuard = /ERR_TUNNEL_CONNECTION_FAILED|ERR_BLOCKED_BY_CLIENT/.test(failure) && this.guard.wasBlocked(req.url());
     this.pushFailure({ url: req.url().slice(0, 1000), resourceType: req.resourceType(), status: null, failure, sameOrigin: this.sameOrigin(req.url()), ...(byGuard ? { blockedByGuard: true } : {}) });
   }
 
@@ -97,8 +116,12 @@ export class ViewRecorder {
     const guardMark = res.headers()[GUARD_BLOCK_HEADER];
     if (req.isNavigationRequest() && req.frame() === this.page.mainFrame()) return; // the page itself: recorded as status
     if (guardMark) {
+      // Answered by our egress proxy, not by the site: a guard refusal, a DNS failure, or a host that is down.
       this.handled.add(req);
-      this.pushFailure({ url: res.url().slice(0, 1000), resourceType: req.resourceType(), status: null, failure: guardMark === 'dns' ? 'net::ERR_NAME_NOT_RESOLVED' : 'blocked: redirect to a forbidden address', sameOrigin: this.sameOrigin(res.url()), ...(guardMark === 'dns' ? {} : { blockedByGuard: true }) });
+      const base = { url: res.url().slice(0, 1000), resourceType: req.resourceType(), status: null, sameOrigin: this.sameOrigin(res.url()) };
+      if (guardMark.startsWith(UPSTREAM_ERROR_MARK)) this.pushFailure({ ...base, failure: chromiumNetError(guardMark.slice(UPSTREAM_ERROR_MARK.length)) });
+      else if (guardMark === 'dns') this.pushFailure({ ...base, failure: 'net::ERR_NAME_NOT_RESOLVED' });
+      else this.pushFailure({ ...base, failure: 'blocked: redirect to a forbidden address', blockedByGuard: true });
       return;
     }
     if (status >= 400) this.pushFailure({ url: res.url().slice(0, 1000), resourceType: req.resourceType(), status, failure: null, sameOrigin: this.sameOrigin(res.url()) });
@@ -107,6 +130,11 @@ export class ViewRecorder {
   onConsole(level: 'error' | 'warning', text: string, sourceUrl?: string): void {
     if (!this.active) return;
     if (/ERR_BLOCKED_BY_CLIENT|ERR_TUNNEL_CONNECTION_FAILED/.test(text)) return; // our own guard/passivity blocks, not the site's fault
+    // "Failed to load resource: ... 403" for a host the guard refused (a redirect hop answered by our proxy) is
+    // our block too; it is already recorded in failedRequests with blockedByGuard.
+    if (sourceUrl && /^Failed to load resource/i.test(text)) {
+      if (this.guard.wasBlocked(sourceUrl)) return;
+    }
     const errors = this.consoleErrors.filter((c) => c.level === 'error').length;
     const warnings = this.consoleErrors.length - errors;
     if (level === 'error' ? errors >= MAX_CONSOLE : warnings >= 15) return;
@@ -150,9 +178,17 @@ export async function launchScanBrowser(guard: NetworkGuard, viewports: Viewport
     const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
     browser = await chromium.launch({
       headless: true,
+      // Playwright passes --no-sandbox unless chromiumSandbox is true: keep the sandbox on whenever we can.
       chromiumSandbox: !isRoot,
+      // The worker process owns shutdown (graceful drain on SIGINT/SIGTERM/SIGHUP, see src/worker/main.ts).
+      // Playwright's own handlers would kill every browser, i.e. every running scan, on the first signal.
+      // Browsers are still killed when the process really exits (Playwright's 'exit' hook stays installed).
+      handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false,
       proxy: { server: proxy.server, username: proxy.username, password: proxy.password },
       args: [
+        // Send loopback traffic through the guard proxy too (Chromium bypasses proxies for loopback by default;
+        // Playwright normally adds this unless an env var disables it, so we do not rely on that).
+        '--proxy-bypass-list=<-loopback>',
         '--disable-dev-shm-usage',
         '--disable-quic',
         '--dns-prefetch-disable',
@@ -189,8 +225,11 @@ export async function launchScanBrowser(guard: NetworkGuard, viewports: Viewport
         let page: Page | null = null;
         try { page = req.frame().page(); } catch { /* service worker or detached frame */ }
         const rec = page ? recorders.get(page) : undefined;
-        const block = async (reason: string) => {
-          guard.noteBlocked(url, reason);
+        // `targetRefused` is true only when the network guard refused the destination (host/port). Passivity
+        // blocks (form submissions, popups) and scheme blocks say nothing about the host, so they must not mark
+        // it as guard-blocked: that mark is what later hides console noise and relabels tunnel failures.
+        const block = async (reason: string, targetRefused: boolean) => {
+          if (targetRefused) guard.noteBlocked(url, reason);
           rec?.blocked(req, reason);
           // A blocked NAVIGATION is answered with "204 No Content": browsers then stay on the current document,
           // whereas abort() would replace the page we are observing with Chromium's error page.
@@ -198,15 +237,22 @@ export async function launchScanBrowser(guard: NetworkGuard, viewports: Viewport
           else await route.abort('blockedbyclient').catch(() => undefined);
         };
         let protocol = '';
-        try { protocol = new URL(url).protocol; } catch { return block('invalid url'); }
+        try { protocol = new URL(url).protocol; } catch { return block('invalid url', false); }
         if (protocol === 'data:' || protocol === 'blob:') return route.continue().catch(() => undefined); // in-memory, no network
-        if (protocol !== 'http:' && protocol !== 'https:') return block(`scheme ${protocol} not allowed`);
+        if (protocol !== 'http:' && protocol !== 'https:') return block(`scheme ${protocol} not allowed`, false);
         const method = req.method().toUpperCase();
-        if (req.isNavigationRequest() && method !== 'GET' && method !== 'HEAD') return block(`${method} navigation (form submission) not allowed in a passive scan`);
+        if (req.isNavigationRequest() && method !== 'GET' && method !== 'HEAD') {
+          return block(`${method} navigation (form submission) not allowed in a passive scan`, false);
+        }
+        // A window the site opened itself (window.open, a script-clicked target=_blank link) is not ours: we never
+        // asked for it, so its navigation is refused before any request leaves; the page is closed below.
+        // Playwright cannot name the frame of a popup's first navigation (req.frame() throws, so page is null),
+        // while our own pages and their iframes always resolve, cross-origin and after redirects included.
+        if (!rec && req.isNavigationRequest()) return block('navigation in a window the site opened', false);
         const verdict = await guard.checkUrl(url);
         if (!verdict.ok) {
           if (verdict.dnsFailure) return route.abort('namenotresolved').catch(() => undefined);
-          return block(verdict.reason);
+          return block(verdict.reason, true);
         }
         return route.continue().catch(() => undefined);
       });

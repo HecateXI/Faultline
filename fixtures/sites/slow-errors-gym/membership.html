@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<!-- {{BRAND}} test fixture "slow-errors-gym". Fictional business; planted problems are documented in fixtures/README.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="faultline-fixture" content="true">
+<title>Membership | Kracht Fitness Studio</title>
+<meta name="description" content="Membership plans at Kracht Fitness Studio.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="/"><img src="/img/logo-kettlebell.svg" alt="" width="40" height="40"> Kracht Fitness Studio</a>
+    <nav class="main-nav" aria-label="Main">
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/classes">Classes</a></li>
+        <li><a href="/timetable">Timetable</a></li>
+        <li><a href="/membership" aria-current="page">Membership</a></li>
+        <li><a href="/trial">Free trial</a></li>
+        <li><a href="/about">About</a></li>
+        <li><a href="/contact">Contact</a></li>
+        <li><a href="/nl/" lang="nl" hreflang="nl">NL</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<main id="main">
+<div class="container">
+  <h1>Membership</h1>
+  <p class="lead">No joining fee, no long contracts. Cancel any month.</p>
+  <p><label class="switch"><input type="checkbox" id="billing-switch"> Show yearly prices</label></p>
+  <div class="grid plans">
+    <article class="card"><h2 class="h3">Basic</h2><p>Gym floor, off-peak hours.</p><p class="price" data-monthly="EUR 34 per month">EUR 34 per month</p></article>
+    <article class="card"><h2 class="h3">Unlimited</h2><p>Gym floor and all group classes, any time.</p><p class="price" data-monthly="EUR 49 per month">EUR 49 per month</p></article>
+    <article class="card"><h2 class="h3">Student</h2><p>Unlimited, with a valid student card.</p><p class="price" data-monthly="EUR 27 per month">EUR 27 per month</p></article>
+  </div>
+  <p>Sign up at the front desk or <a href="/contact">contact us</a> with any question.</p>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div><h2>Kracht Fitness Studio</h2><p>Kettingstraat 5<br>2800 Mechelen</p></div>
+    <div><h2>Opening hours</h2><p>Monday–Friday 06:30–22:00<br>Saturday–Sunday 08:00–18:00</p></div>
+    <div><h2>Contact</h2><p><a href="tel:+3215332109">+32 15 33 21 09</a><br><a href="mailto:hello@krachtfitness.example">hello@krachtfitness.example</a></p></div>
+  </div>
+  <div class="container">
+    <p class="copyright">© {{YEAR}} Kracht Fitness Studio</p>
+    <p class="fixture-note">Demonstration site for {{BRAND}} testing — not a real business.</p>
+  </div>
+</footer>
+<script>
+  // Switch between monthly and yearly prices.
+  document.getElementById('billing-toggle').addEventListener('change', function (event) {
+    document.querySelectorAll('.plans .price').forEach(function (el) {
+      el.textContent = event.target.checked ? 'Yearly price on request' : el.getAttribute('data-monthly');
+    });
+  });
+</script>
+</body>
+</html>
