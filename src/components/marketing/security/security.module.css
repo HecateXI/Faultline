@@ -23,12 +23,13 @@
 .row[data-ok='false'] .lineA { width: calc(var(--fence) - 10px); }
 .row[data-ok='false'] .lineB { background: transparent; border-top: 2px dashed var(--text-3); height: 0; transform: translateY(7px) rotate(1.5deg); transform-origin: 0 50%; opacity: 0.6; }
 .row[data-ok='false'] .lineA::after { /* the crack at the fence */
-  content: ''; position: absolute; right: -6px; top: -6px; width: 2px; height: 14px; background: var(--critical); transform: skewX(-24deg);
+  content: ''; position: absolute; right: -6px; top: -6px; width: 2px; height: 14px; background: var(--text); transform: skewX(-24deg);
 }
 .verdict { display: flex; align-items: baseline; gap: 0.5rem; font-size: 0.875rem; line-height: 1.25rem; }
 .mark { flex: none; width: 0.5rem; height: 0.5rem; border-radius: 1px; transform: translateY(-1px); }
-.row[data-ok='true'] .mark { background: var(--pass); }
-.row[data-ok='false'] .mark { background: var(--critical); }
+.row[data-ok='true'] .mark { background: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 60%, var(--text)); }
+.row[data-ok='false'] .mark { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-2); }
+.row[data-ok='false'] .mark::after { content: ''; display: block; width: 1.5px; height: 0.75rem; margin: -0.125rem auto 0; background: var(--text-2); transform: rotate(45deg); }
 
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
@@ -42,5 +43,5 @@
 @keyframes slip { from { opacity: 0; transform: none; } to { opacity: 0.6; transform: translateY(7px) rotate(1.5deg); } }
 
 .tag { display: inline-flex; align-items: center; gap: 0.375rem; height: 1.375rem; padding: 0 0.5rem; border-radius: var(--radius-xs); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
-.tag[data-s='in'] { background: var(--pass-soft); color: var(--pass-text); }
+.tag[data-s='in'] { background: var(--surface-3); color: var(--text); }
 .tag[data-s='planned'] { border: 1px dashed var(--border-strong); color: var(--text-2); }

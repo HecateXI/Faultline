@@ -4,14 +4,18 @@
 .summary:hover .q { color: var(--accent-text); }
 .q { transition: color var(--dur-quick) var(--ease-standard); }
 
-/* Two short strata; the right one has slipped down. Open: they line up and the gap closes. */
-.mark { position: relative; flex: none; width: 22px; height: 16px; margin-top: 4px; }
-.a, .b { position: absolute; top: 7px; height: 1.5px; background: var(--text); transition: transform var(--dur-slow) var(--ease-reconstruct), background-color var(--dur-quick); }
-.a { left: 0; width: 10px; }
-.b { left: 12px; width: 10px; transform: translateY(5px); }
+/* A plus whose crossbar has slipped at the fault (closed). Open: the upright folds away and the bar realigns
+   into a clean minus. Reads as a disclosure first, as a fault second. */
+.mark { position: relative; flex: none; width: 18px; height: 18px; margin-top: 4px; }
+.a, .b, .v { position: absolute; background: var(--text); transition: transform var(--dur-slow) var(--ease-reconstruct), background-color var(--dur-quick); }
+.a, .b { top: 8.25px; height: 1.5px; width: 8px; }
+.a { left: 0; }
+.b { left: 10px; transform: translate(-1px, 2.5px); }
+.v { left: 8.25px; top: 1px; width: 1.5px; height: 16px; transform-origin: 50% 50%; }
 .item[open] .b { transform: translate(-2px, 0); }
-.item[open] .a { transform: translateX(0); }
-.summary:hover .a, .summary:hover .b { background: var(--accent-text); }
+.item[open] .v { transform: scaleY(0); }
+.summary:hover .a, .summary:hover .b, .summary:hover .v { background: var(--accent-text); }
+@media (prefers-reduced-motion: reduce) { .a, .b, .v { transition: none; } }
 
 .answer { animation: answer-in var(--dur-slow) var(--ease-reconstruct) both; }
 @keyframes answer-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }

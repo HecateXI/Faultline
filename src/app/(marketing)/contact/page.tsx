@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { IconArrowRight } from '@/components/icons';
 import { ContactForm, type ContactKind } from '@/components/marketing/forms/contact-form';
-import { Frame } from '@/components/marketing/layout';
+import { Frame, JsonLd } from '@/components/marketing/layout';
+import { organizationLd } from '@/components/marketing/structured-data';
 import { PAID_PLAN_IDS, SITE, euro, historyLabel, pageMeta, scheduleLabel } from '@/components/marketing/site';
 import { PLANS, type PlanId } from '@/lib/plans';
 
@@ -36,6 +37,7 @@ export default async function ContactPage({ searchParams }: { searchParams: Prom
 
   return (
     <Frame className="pb-section pt-14 md:pt-20">
+      <JsonLd data={organizationLd(true)} />
       <h1 className="display-l max-w-[16ch] text-ink">{title}</h1>
       <p className="lede mt-6 max-w-[38rem]">{lead}</p>
 

@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { ClosingCta } from '@/components/marketing/closing-cta';
-import { Frame } from '@/components/marketing/layout';
+import { Frame, JsonLd } from '@/components/marketing/layout';
+import { softwareApplicationLd } from '@/components/marketing/structured-data';
 import { Anatomy } from '@/components/marketing/product/anatomy';
 import { CategoryMap } from '@/components/marketing/product/category-map';
 import { CATEGORY_COUNT, CHECK_COUNT, categoryMap, SCORE_RULES, scoreExample } from '@/components/marketing/product/data';
@@ -47,6 +48,7 @@ export default function ProductPage() {
   const D = VIEWPORTS.desktop; const M = VIEWPORTS.mobile;
   return (
     <>
+      <JsonLd data={softwareApplicationLd()} />
       <noscript>
         <style>{'[data-catmap]{display:block!important}[data-catpanel][hidden]{display:block!important;position:static!important;padding:1.5rem 0 2rem!important}'}</style>
       </noscript>

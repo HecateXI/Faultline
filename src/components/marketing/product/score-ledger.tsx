@@ -19,9 +19,12 @@ const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
  * what renders first (and stays, without JavaScript or with reduced motion); on first view it replays once.
  */
 export function ScoreLedger({ ledger, rules }: { ledger: Ledger; rules: Rules }) {
-  const [step, setStep] = useState(3);
+  const [autoStep, setStep] = useState(3);   // driven by the timeline
+  const [userStep, setUserStep] = useState<number | null>(null); // a step the visitor picked
   const [snap, setSnap] = useState(false);
   const reduced = useReducedMotion();
+  // Reduced motion: no timeline, the finished calculation shows unless the visitor picks a step.
+  const step = userStep ?? (reduced ? 3 : autoStep);
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { threshold: 0.3, once: true });
   const timers = useRef<number[]>([]);
@@ -40,15 +43,19 @@ export function ScoreLedger({ ledger, rules }: { ledger: Ledger; rules: Rules })
   }, [jump]);
 
   useEffect(() => {
-    if (reduced) { clear(); setStep(3); return; }
+    if (reduced) { clear(); return; }
     if (played.current) return;
-    if (!inView) { jump(0); return; }  // offscreen: wait at the start, invisibly
-    played.current = true;
-    play();
+    if (!inView) {
+      // offscreen: wait at the start, invisibly (next frame, so the server-rendered final state paints first)
+      const raf = requestAnimationFrame(() => jump(0));
+      return () => cancelAnimationFrame(raf);
+    }
+    const raf = requestAnimationFrame(() => { played.current = true; play(); });
+    return () => cancelAnimationFrame(raf);
   }, [inView, reduced, play, jump]);
   useEffect(() => clear, []);
 
-  const pick = (n: number) => { clear(); setStep(n); };
+  const pick = (n: number) => { clear(); setUserStep(n); };
   const STEPS = ['Start at 100', 'Deduct', 'Weigh', 'Cap'];
   const capCopy = ledger.cap !== null
     ? `A ${ledger.capReason?.includes('critical') ? 'confirmed critical' : 'confirmed high-severity'} problem caps the overall score at ${ledger.cap}. A site with a problem that serious cannot look healthy, however well the rest scores.`
@@ -63,14 +70,14 @@ export function ScoreLedger({ ledger, rules }: { ledger: Ledger; rules: Rules })
   return (
     <div ref={ref} className={s.ledger} data-step={step} data-snap={snap ? '' : undefined}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className={s.stepper} role="group" aria-label="Steps of the calculation">
+        <div className={s.stepper} role="group" aria-label="Steps of the calculation" data-needs-js>
           {STEPS.map((label, i) => (
             <button key={label} type="button" className={s.stepBtn} aria-pressed={step === i} onClick={() => pick(i)}>
               <span className={s.stepNum} aria-hidden="true">{i + 1}</span>{label}
             </button>
           ))}
         </div>
-        <button type="button" onClick={() => (reduced ? pick(3) : play())} className="inline-flex min-h-11 items-center px-2 text-sm font-[560] text-ink-2 underline-offset-4 hover:text-ink hover:underline md:min-h-10">
+        <button data-needs-js type="button" onClick={() => { if (reduced) { pick(3); return; } setUserStep(null); play(); }} className="inline-flex min-h-11 items-center px-2 text-sm font-[560] text-ink-2 underline-offset-4 hover:text-ink hover:underline md:min-h-10">
           Replay
         </button>
       </div>
@@ -152,7 +159,7 @@ function Num({ value, instant }: { value: number; instant: boolean }) {
   const [shown, setShown] = useState(value);
   useEffect(() => {
     const sp = spring.current;
-    if (instant) { sp.snap(value); setShown(value); return; }
+    if (instant) { sp.snap(value); return; } // rendered directly below, no state needed
     sp.target = value;
     let raf = 0; let last = 0;
     const loop = (t: number) => {
@@ -164,7 +171,7 @@ function Num({ value, instant }: { value: number; instant: boolean }) {
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [value, instant]);
-  return <span className="tabular"><span aria-hidden="true">{shown}</span><span className="sr-only">{value}</span></span>;
+  return <span className="tabular"><span aria-hidden="true">{instant ? value : shown}</span><span className="sr-only">{value}</span></span>;
 }
 
 function DeductionLine({ d, rules }: { d: LedgerDeduction; rules: Rules }) {

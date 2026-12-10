@@ -21,7 +21,7 @@ export function BrandPreview() {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className={s.brandSwitch} role="group" aria-label="Show the report as">
+        <div className={s.brandSwitch} role="group" aria-label="Show the report as" data-needs-js>
           <button type="button" aria-pressed={!isAgency} onClick={() => setMode('product')}>{BRAND.name}</button>
           <button type="button" aria-pressed={isAgency} onClick={() => setMode('agency')}>Your agency</button>
         </div>

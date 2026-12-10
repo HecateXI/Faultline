@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { ClosingCta } from '@/components/marketing/closing-cta';
 import { FaqList } from '@/components/marketing/faq/faq-list';
@@ -133,7 +132,7 @@ export default function PricingPage() {
         <Frame className="grid grid-cols-1 gap-x-10 gap-y-10 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <h2 id="pfaq-title" className="display-s max-w-[12ch] text-ink">Before you ask for access.</h2>
-            <p className="mt-5 text-md leading-7 text-ink-2">More in <Link href="/faq" className="link">all questions</Link>.</p>
+            <ArrowLink href="/faq" className="mt-4">All questions</ArrowLink>
           </div>
           <FaqList items={PRICING_FAQ} className="lg:col-span-7 lg:col-start-6" />
         </Frame>

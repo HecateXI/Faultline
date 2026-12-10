@@ -16,7 +16,7 @@ import { isFieldError, looseUrl, NETWORK_MESSAGE, toScanError, type ScanError } 
 
 type Phase = { kind: 'idle' } | { kind: 'pending' } | { kind: 'success'; reused: boolean } | { kind: 'error'; error: ScanError };
 
-export function ScanForm({ className, label = 'Your website address', cta = 'Crash-test my site', note = 'Free. No account. Phone and desktop. It never submits forms, logs in or buys.' }: { className?: string; label?: string; cta?: string; note?: string }) {
+export function ScanForm({ className, label = 'Your website address', cta = 'Crash-test my site', note = 'Free. No account. Phone and desktop. It never submits forms, logs in or buys.', formLabel = 'Scan a website' }: { className?: string; label?: string; cta?: string; note?: string; /** Accessible name of the form landmark; must differ when a page has two scan forms. */ formLabel?: string }) {
   const id = useId();
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -54,7 +54,7 @@ export function ScanForm({ className, label = 'Your website address', cta = 'Cra
 
   const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(value.trim());
   return (
-    <form action={formAction} onSubmit={onSubmit} noValidate aria-label="Scan a website" aria-busy={pending || undefined} className={className}>
+    <form action={formAction} onSubmit={onSubmit} noValidate aria-label={formLabel} aria-busy={pending || undefined} className={className}>
       <label htmlFor={`${id}-url`} className="block text-sm font-[560] text-ink-2">{label}</label>
       <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-4">
         <div className={cn('group/line relative flex min-w-0 flex-1 items-center border-b transition-colors duration-(--dur-quick)', fieldError ? 'border-critical' : 'border-line-strong hover:border-ink-3')}>

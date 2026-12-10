@@ -32,7 +32,7 @@ export function ServerLog({ userAgent }: { userAgent: string }) {
     <div ref={ref} className={s.log}>
       <div className={s.logHead}>
         <span className="text-xs text-ink-3">access.log · example-clinic.example · illustrative</span>
-        <div className={s.switch} role="group" aria-label="robots.txt of the example site">
+        <div className={s.switch} role="group" aria-label="robots.txt of the example site" data-needs-js>
           <button type="button" aria-pressed={mode === 'allow'} onClick={() => setMode('allow')}>no rules for it</button>
           <button type="button" aria-pressed={mode === 'deny'} onClick={() => setMode('deny')}>Disallow: /</button>
         </div>

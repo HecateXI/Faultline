@@ -21,7 +21,7 @@ const SECTIONS: LegalSection[] = [
     <p>Your IP address is not stored. A keyed hash of it is kept to apply rate limits and prevent abuse.</p>
   </> },
   { id: 'account', title: 'When you create an account', body: <>
-    <p>We store your name, email address, a hash of your password (never the password itself) and the sites, scans and issues of your workspace. Sign-ins use a cookie that holds a random token; we keep only a hash of that token.</p>
+    <p>We store your name, email address, a hash of your password (never the password itself) and the sites, scans and issues of your workspace. Sign-ins use a cookie that holds a random token; we keep only a hash of that token, with a hashed address and the browser description your browser sends.</p>
     <p>Sign-ins, failed sign-ins and important changes are recorded in an audit log with the time and a hashed address, for security.</p>
   </> },
   { id: 'contact', title: 'When you contact us or ask to opt out', body: <>
@@ -45,7 +45,7 @@ const SECTIONS: LegalSection[] = [
     <p>A report can be opened by anyone who has its link; links from an account can expire and be withdrawn. Scan data is not sent to an AI provider. The hosting and storage providers that process data for us will be listed here by name; hosting in the EU is planned.</p>
   </> },
   { id: 'rights', title: 'Your rights', body: <>
-    <p>You can ask for a copy of your data, for corrections or for deletion. A workspace owner can export everything stored for the workspace from the dashboard. For anything else, <Link href="/contact">write to us</Link>; a person replies.</p>
+    <p>You can ask for a copy of your data, for corrections or for deletion. A workspace owner can download an export of what is stored for the workspace. For anything else, <Link href="/contact">write to us</Link>; a person replies.</p>
   </> },
 ];
 

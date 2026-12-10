@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Frame } from '@/components/marketing/layout';
 import { Gate } from '@/components/marketing/security/gate';
 import s from '@/components/marketing/security/security.module.css';
-import { SITE, pageMeta } from '@/components/marketing/site';
+import { SITE, historyLabel, pageMeta } from '@/components/marketing/site';
 import { cn } from '@/lib/cn';
 import { FREE_SCAN_LIMITS, FREE_SCAN_RATE, PLANS } from '@/lib/plans';
 
@@ -63,7 +63,7 @@ const GROUPS: Array<{ id: string; title: string; intro: string; items: Item[] }>
     intro: 'Screenshots and text from public pages can contain personal data, so we keep as little as we can, for as short as we can.',
     items: [
       { status: 'In place', title: 'Free scans expire', body: 'A report from the home page scan is reachable for 30 days through its link and is then deleted with its screenshots.' },
-      { status: 'In place', title: 'History has a limit', body: `On a plan, scans older than its history window (${Math.min(...historyDays)} to ${Math.round(Math.max(...historyDays) / 30.4)} months) are deleted automatically.` },
+      { status: 'In place', title: 'History has a limit', body: `On a plan, scans older than its history window (${historyLabel(Math.min(...historyDays))} to ${historyLabel(Math.max(...historyDays))}) are deleted automatically, except each site’s latest scan.` },
       { status: 'In place', title: 'Private report links', body: 'A report link contains a long random token. Links from an account can be given an expiry date and switched off. There is no public list of scanned sites.' },
       { status: 'In place', title: 'Scanned content is treated as untrusted', body: 'Text taken from a website is shown as text, never run as code or rendered as HTML.' },
       { status: 'In place', title: 'No raw IP addresses', body: 'Addresses are stored only as keyed hashes, for rate limiting and abuse prevention.' },
@@ -93,7 +93,7 @@ export default function SecurityPage() {
           <dl className="grid grid-cols-2 self-end border-t border-line-strong lg:col-span-4 lg:col-start-9">
             <div className="py-4 pr-4"><dt className="text-sm text-ink-2">In place</dt><dd className="numeral mt-1 text-4xl text-ink">{inPlace}</dd></div>
             <div className="border-l border-line py-4 pl-5"><dt className="text-sm text-ink-2">Planned</dt><dd className="numeral mt-1 text-4xl text-ink-3">{planned}</dd></div>
-            <div className="col-span-2 border-t border-line py-3 text-sm text-ink-2">Certifications claimed: none.</div>
+            <div className="col-span-2 border-t border-line py-3 text-sm text-ink-2"><dt className="inline">Certifications claimed: </dt><dd className="inline">none.</dd></div>
           </dl>
         </div>
       </Frame>

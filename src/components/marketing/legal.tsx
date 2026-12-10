@@ -12,7 +12,7 @@ export function LegalPage({ title, lead, version, sections }: { title: string; l
         <h1 className="display-l mt-3 max-w-[16ch] text-ink">{title}</h1>
         <div className="lede mt-6 max-w-[40rem]">{lead}</div>
         <div className="mt-8">
-          <DraftNotice>Draft, pending legal review. This text describes how the product works today in plain words; it is not yet a reviewed legal document and may change before it is final.</DraftNotice>
+          <DraftNotice>Pending legal review. This text describes how the product works today in plain words; it is not yet a reviewed legal document and may change before it is final.</DraftNotice>
         </div>
       </Frame>
       <Frame className="grid grid-cols-1 gap-x-10 gap-y-10 border-t border-line pb-section pt-12 lg:grid-cols-12">

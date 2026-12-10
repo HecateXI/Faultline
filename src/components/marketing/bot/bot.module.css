@@ -31,7 +31,7 @@
 .switch button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .never { position: relative; }
-.never::after { content: ''; position: absolute; left: -2%; right: -2%; top: 55%; height: 2px; background: var(--critical); transform: rotate(-3deg) scaleX(0); transform-origin: 0 50%; transition: transform var(--dur-slow) var(--ease-fracture); }
+.never::after { content: ''; position: absolute; left: -2%; right: -2%; top: 55%; height: 2px; background: var(--text); transform: rotate(-3deg) scaleX(0); transform-origin: 0 50%; transition: transform var(--dur-slow) var(--ease-fracture); }
 .neverRow:hover .never::after, .neverRow:focus-within .never::after { transform: rotate(-3deg) scaleX(1); }
 
 @media (prefers-reduced-motion: reduce) {

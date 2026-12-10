@@ -38,7 +38,8 @@ export function Prose({ children, className }: { children: ReactNode; className?
 /** Visible "draft" status for texts that have not had legal review. */
 export function DraftNotice({ children }: { children: ReactNode }) {
   return (
-    <div role="note" className="flex max-w-[44rem] gap-3 border-l-2 border-medium bg-medium-soft px-4 py-3 text-sm leading-6 text-medium-ink">
+    <div role="note" className="flex max-w-[44rem] items-start gap-3 rounded-sm border border-dashed border-line-strong bg-surface px-4 py-3 text-sm leading-6 text-ink">
+      <span className="mt-0.5 inline-flex h-5 shrink-0 items-center rounded-xs bg-ink px-1.5 text-xs font-[650] text-[var(--bg)]">Draft</span>
       <p>{children}</p>
     </div>
   );

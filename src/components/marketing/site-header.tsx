@@ -53,7 +53,8 @@ export function SiteHeader() {
         raf = 0;
         const y = window.scrollY;
         setScrolled(y > 4);
-        const focusInside = headerRef.current?.contains(document.activeElement) ?? false;
+        // Stay visible while a keyboard user is in it (a mouse click that left focus here does not count).
+        const focusInside = !!headerRef.current?.querySelector(':focus-visible');
         if (y < 96 || focusInside) setHidden(false);
         else if (y > last + 8) setHidden(true);
         else if (y < last - 8) setHidden(false);
@@ -112,6 +113,10 @@ export function SiteHeader() {
 
   const showBar = !hidden || sheet !== 'closed';
   return (
+    <>
+    {/* Controls that only work with JavaScript (menu, theme, replay, pause, view switches) are hidden without it;
+        the content they switch between is server-rendered in a sensible default state. */}
+    <noscript><style>{'[data-needs-js]{display:none!important}'}</style></noscript>
     <header
       ref={headerRef}
       onKeyDown={onKeyDown}
@@ -133,7 +138,7 @@ export function SiteHeader() {
             >
               Sign in
             </Link>
-            <ThemeToggle />
+            <span data-needs-js className="contents"><ThemeToggle /></span>
             <span className="ml-1 hidden sm:block">
               <Magnetic>
                 <ButtonLink href={SCAN_HREF} variant="primary" size="lg">Scan your site</ButtonLink>
@@ -145,6 +150,7 @@ export function SiteHeader() {
               aria-expanded={open}
               aria-controls="site-menu"
               onClick={toggle}
+              data-needs-js
               className="-mr-2 inline-flex size-11 items-center justify-center rounded-md text-ink transition-colors duration-(--dur-quick) hover:bg-surface-2 lg:hidden"
             >
               <span className="sr-only">{open ? 'Close menu' : 'Menu'}</span>
@@ -155,6 +161,7 @@ export function SiteHeader() {
       </div>
       <MobileSheet state={sheet} pathname={pathname} onClose={() => close()} onDone={() => setSheet('closed')} />
     </header>
+    </>
   );
 }
 

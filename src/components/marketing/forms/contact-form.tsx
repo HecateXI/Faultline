@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useId, useRef, useState, type FocusEvent, type FormEvent } from 'react';
+import { useId, useRef, useState, type ChangeEvent, type FocusEvent, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { postJson } from '../post-json';
@@ -47,7 +47,18 @@ export function ContactForm({ initialKind, initialPlan, plans }: { initialKind: 
     const v = e.currentTarget.value;
     // only complain about an empty field after the person typed into it or tried to send
     if (!v.trim() && !errors[f]) return;
-    setErrors((prev) => ({ ...prev, [f]: validate(f, v, kind) }));
+    // Blur only adds errors; fixed values clear on change (see onChange), so nothing moves as focus leaves.
+    const msg = validate(f, v, kind);
+    if (msg) setErrors((prev) => ({ ...prev, [f]: msg }));
+  };
+
+  /* While typing, an error that has been fixed disappears at once. Waiting for blur would move the layout
+     under the pointer on the way to the submit button and swallow the click. New errors still wait for blur. */
+  const onChange = (e: ChangeEvent<HTMLFormElement>) => {
+    const t = e.target as unknown as HTMLInputElement;
+    const f = t.name as Field;
+    if (!errors[f] || validate(f, t.value, kind)) return;
+    setErrors((prev) => ({ ...prev, [f]: undefined }));
   };
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -95,7 +106,7 @@ export function ContactForm({ initialKind, initialPlan, plans }: { initialKind: 
   const pending = status.s === 'pending';
   const err = (f: Field) => errors[f];
   return (
-    <form ref={formRef} onSubmit={onSubmit} noValidate aria-busy={pending || undefined} className="relative">
+    <form ref={formRef} method="post" onSubmit={onSubmit} onChange={onChange} noValidate aria-busy={pending || undefined} className="relative">
       <Honeypot />
       <fieldset>
         <legend className="text-sm font-[600] text-ink">What is this about?</legend>
@@ -142,6 +153,7 @@ export function ContactForm({ initialKind, initialPlan, plans }: { initialKind: 
 
       <div className="mt-8 flex flex-col-reverse gap-4 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-h-5 text-sm leading-6" aria-live="polite">
+          <noscript><p className="mb-1 font-[600] text-ink">Sending this form needs JavaScript, which is switched off in this browser.</p></noscript>
           {status.s === 'error'
             ? <p role="alert" className="text-critical-ink">{status.message}</p>
             : pending ? <p className="text-ink-2">Sending…</p>

@@ -7,7 +7,7 @@ import { ClosingCta } from '@/components/marketing/closing-cta';
 import { Frame } from '@/components/marketing/layout';
 import { ScanForm } from '@/components/marketing/scan-form';
 import { pageMeta } from '@/components/marketing/site';
-import { USE_CASES, useCaseBySlug } from '@/components/marketing/use-cases-data';
+import { USE_CASES, findUseCase } from '@/components/marketing/use-cases-data';
 import { JourneyPaths } from '@/components/marketing/use-cases/journey-paths';
 import { CATEGORY_LABELS } from '@/engine/types';
 
@@ -15,13 +15,13 @@ export const dynamicParams = false;
 export function generateStaticParams() { return USE_CASES.map((u) => ({ slug: u.slug })); }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const u = useCaseBySlug((await params).slug);
+  const u = findUseCase((await params).slug);
   if (!u) return {};
   return pageMeta({ title: u.metaTitle, description: u.metaDescription, path: `/use-cases/${u.slug}` });
 }
 
 export default async function UseCasePage({ params }: { params: Promise<{ slug: string }> }) {
-  const u = useCaseBySlug((await params).slug);
+  const u = findUseCase((await params).slug);
   if (!u) notFound();
   const idx = USE_CASES.indexOf(u);
   const next = USE_CASES[(idx + 1) % USE_CASES.length];

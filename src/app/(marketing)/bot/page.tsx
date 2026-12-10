@@ -51,8 +51,9 @@ export default function BotPage() {
               {SITE.botName} is the scanner behind {SITE.name}. It visits public websites the way a customer would, so the business behind them can see what is broken. This page says exactly what it does, how to recognise it and how to keep it out.
             </p>
           </div>
-          <dl className="self-end border-t border-line-strong lg:col-span-4 lg:col-start-9">
-            <p className="py-3 text-sm font-[600] text-ink">Per scan, at most</p>
+          <div className="self-end lg:col-span-4 lg:col-start-9">
+          <p id="bot-limits" className="border-t border-line-strong py-3 text-sm font-[600] text-ink">Per scan, at most</p>
+          <dl aria-labelledby="bot-limits">
             {[
               ['Pages visited', `${FREE_SCAN_LIMITS.maxPages} to ${maxPages}`],
               ['Duration', `${FREE_SCAN_LIMITS.maxDurationMs / 1000} s to ${maxMinutes} min`],
@@ -65,6 +66,7 @@ export default function BotPage() {
               </div>
             ))}
           </dl>
+          </div>
         </div>
       </Frame>
 
@@ -101,7 +103,7 @@ export default function BotPage() {
               </ul>
             </div>
             <div>
-              <h3 className="title border-b-2 border-critical pb-3 text-xl text-ink">Never</h3>
+              <h3 className="title border-b-2 border-dashed border-ink pb-3 text-xl text-ink">Never</h3>
               <ul>
                 {NEVER.map(([t, d]) => (
                   <li key={t} className={`${s.neverRow} border-b border-line py-4`}>

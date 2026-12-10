@@ -20,14 +20,14 @@ export function JourneyPaths({ journeys, industry }: { journeys: Journey[]; indu
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div className="flex flex-wrap gap-1" role="group" aria-label={`Journeys for ${industry}`}>
+        <div className="flex flex-wrap gap-1" role="group" aria-label={`Journeys for ${industry}`} data-needs-js>
           {journeys.map((x, i) => (
             <button key={x.name} type="button" className={s.jBtn} aria-pressed={i === active} onClick={() => { setActive(i); setBroken(true); }}>
               {x.name}
             </button>
           ))}
         </div>
-        <div className={s.toggle} role="group" aria-label="Show the path">
+        <div className={s.toggle} role="group" aria-label="Show the path" data-needs-js>
           <button type="button" aria-pressed={!broken} onClick={() => setBroken(false)}>As it should work</button>
           <button type="button" aria-pressed={broken} onClick={() => setBroken(true)}>Where it breaks</button>
         </div>
@@ -47,15 +47,14 @@ export function JourneyPaths({ journeys, industry }: { journeys: Journey[]; indu
                   {isFault && <span className="sr-only"> (where it can break)</span>}
                   {after && <span className="sr-only"> (not reached)</span>}
                 </span>
+                {isFault && <p className={s.risk}>{j.risk}</p>}
               </li>
             );
           })}
         </ol>
-        <figcaption id="jp-cap" className="mt-8 grid grid-cols-1 gap-x-10 gap-y-2 md:grid-cols-[12rem_minmax(0,1fr)]">
-          <span className="text-sm font-[600] text-ink">{broken ? 'Where it can break' : 'The journey'}</span>
-          <span className="max-w-[40rem] text-md leading-7 text-ink-2">
-            {broken ? j.risk : `${j.steps.join(', then ')}. A scan looks at every step it can reach without sending anything.`}
-          </span>
+        <figcaption id="jp-cap" className="mt-10 max-w-[44rem] border-t border-line pt-4 text-sm leading-6 text-ink-2">
+          <span className="font-[600] text-ink">{j.name}:</span> {j.steps.join(', then ')}. A scan follows every step it can reach without sending anything.
+          {broken ? ' The break shown is an illustration of where this journey often fails, not a finding.' : ''}
         </figcaption>
       </figure>
     </div>

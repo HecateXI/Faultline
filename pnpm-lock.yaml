@@ -23,6 +23,9 @@ importers:
       '@fontsource-variable/martian-mono':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource/archivo':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@node-rs/argon2':
         specifier: ^2.2.2
         version: 2.2.2
@@ -711,6 +714,9 @@ packages:
 
   '@fontsource-variable/martian-mono@5.3.1':
     resolution: {integrity: sha512-9SNMM0/LeboU5IAey0nbKeiM6jkdEsC3vFb9SURbWggcotSB26lvtLIPDKS8V5a43epWabJZalZCUVhjvYsaqA==}
+
+  '@fontsource/archivo@5.3.1':
+    resolution: {integrity: sha512-SLs+3vQMMo7NFsXwt+gP+ufJnpuCQHRetBGzPqMyIalxUIkb9s2R6KZXIv8SwON8ujPYT4qBAPh3SO8wKm0ffw==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -3593,6 +3599,8 @@ snapshots:
   '@fontsource-variable/jetbrains-mono@5.3.1': {}
 
   '@fontsource-variable/martian-mono@5.3.1': {}
+
+  '@fontsource/archivo@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

@@ -39,8 +39,10 @@
   animation: step-in var(--dur-slow) var(--ease-reconstruct) both;
   animation-delay: calc(var(--i) * 110ms);
 }
+/* phones: room on the right for the sideways slip, so slipped steps never cause horizontal scrolling */
+@media (max-width: 767px) { .step { padding-right: var(--slip); } }
 @media (min-width: 768px) {
-  .step { grid-template-columns: minmax(0, 1fr); row-gap: 1rem; align-items: start; }
+  .step { grid-template-columns: minmax(0, 1fr); row-gap: 1rem; align-items: start; align-content: start; }
 }
 @keyframes step-in { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
 
@@ -114,6 +116,21 @@
 @media (min-width: 768px) { .path[data-broken] .segBroken > span:last-child { border-left: 0; border-top: 2px dashed var(--text-3); } }
 .path[data-broken] .segBroken > span:first-child { margin-bottom: 4px; }
 @media (min-width: 768px) { .path[data-broken] .segBroken > span:first-child { margin: 0 6px 0 0; } }
+
+/* the note that explains the break hangs under the step where it happens */
+.risk {
+  grid-column: 2;
+  max-width: 30rem; margin-top: 0.25rem;
+  padding-left: 0.875rem; border-left: 2px solid var(--critical);
+  font-size: 0.9375rem; line-height: 1.6; color: var(--text-2);
+}
+@media (min-width: 768px) { .risk { grid-column: auto; margin-top: 0; } }
+.path[data-broken] [data-fault] > .risk {
+  animation: risk-in var(--dur-slow) var(--ease-settle) both, slip-y var(--dur-scene) var(--ease-fracture) both;
+  animation-delay: calc(var(--n) * 110ms + 700ms), calc(var(--n) * 110ms + 260ms);
+}
+@media (min-width: 768px) { .path[data-broken] [data-fault] > .risk { animation-name: risk-in, slip-x; } }
+@keyframes risk-in { from { opacity: 0; } }
 
 .path[data-broken] [data-fault] > .node { border-color: var(--critical); color: var(--critical-text); background: var(--critical-soft); }
 .path[data-broken] [data-after] > .node { border-style: dashed; border-color: var(--text-3); color: var(--text-3); }

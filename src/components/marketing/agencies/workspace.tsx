@@ -56,18 +56,19 @@ export function Workspace() {
   const rootRef = useRef<HTMLDivElement>(null);
   const gate = useAnimationGate(rootRef);
   const [paused, setPaused] = useState(false);
-  const [day, setDay] = useState(DAYS);
+  const [sweptDay, setDay] = useState(DAYS);
   const [selected, setSelected] = useState(SITES[0].id);
   const t0 = useRef<number | null>(null);
   const progress = useRef(1); // 0..1 across the sweep, kept across pauses
 
   const traces = useMemo(() => SITES.map((site) => ({ site, ...tracePath(site), ticks: scanDays(site) })), []);
   const running = gate && !paused && !reduced;
+  const day = reduced ? DAYS : sweptDay; // reduced motion: the cursor rests at the end of the eight weeks
 
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
-    if (reduced) { el.style.setProperty('--c', '1'); setDay(DAYS); return; }
+    if (reduced) { el.style.setProperty('--c', '1'); return; } // the day shown is DAYS (see `day`)
     if (!running) return;
     let raf = 0;
     // resume from where the sweep was; a finished sweep starts again from the left
@@ -108,7 +109,7 @@ export function Workspace() {
         <div className="flex items-center gap-4">
           <span className="text-xs text-ink-3">Illustration · fictional client sites</span>
           {!reduced && (
-            <button type="button" onClick={() => setPaused((p) => !p)} className={s.pause} aria-pressed={paused}>
+            <button type="button" onClick={() => setPaused((p) => !p)} className={s.pause} aria-pressed={paused} data-needs-js>
               {paused ? 'Play' : 'Pause'}
             </button>
           )}

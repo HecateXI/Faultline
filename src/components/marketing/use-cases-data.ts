@@ -39,15 +39,15 @@ export const USE_CASES: UseCase[] = [
       { name: 'Check you are open', steps: ['Home', 'Contact', 'Opening hours'], risk: 'Hours are typed into the footer, the contact page and a holiday notice, and edited in only one of them.' },
     ],
     failures: [
-      { title: 'The "Menu" link opens a file that no longer exists', detail: 'The link in the main menu answers 404 after last season\'s PDF was removed.', category: 'navigation', severity: 'high', confidence: 'confirmed' },
+      { title: 'The “Menu” link opens a file that no longer exists', detail: 'The link in the main menu answers 404 after last season’s PDF was removed.', category: 'navigation', severity: 'high', confidence: 'confirmed' },
       { title: 'Sunday hours differ between two pages', detail: 'The footer says closed on Sunday; the contact page lists 12:00 to 15:00.', category: 'consistency', severity: 'high', confidence: 'suspected' },
-      { title: '"Reserve" is covered by a newsletter pop-up on phones', detail: 'On a 390-pixel screen the pop-up sits over the button when the page loads.', category: 'mobile', severity: 'critical', confidence: 'confirmed' },
+      { title: '“Reserve” is covered by a newsletter pop-up on phones', detail: 'On a 390-pixel screen the pop-up sits over the button when the page loads.', category: 'mobile', severity: 'critical', confidence: 'confirmed' },
       { title: 'The menu page is slow to show on a phone', detail: 'The main content appears only after a long wait, while a large photo of the menu loads first.', category: 'performance', severity: 'medium', confidence: 'confirmed' },
     ],
     trace: { title: 'Journey trace · booking a table on a phone', steps: [
       { label: 'Home', path: '/', note: 'Loaded · 200', state: 'ok' },
       { label: 'Menu', path: '/menu', note: 'Loaded · 200', state: 'ok' },
-      { label: 'Reservations', path: '/reserve', note: '"Reserve" is covered', state: 'fault' },
+      { label: 'Reservations', path: '/reserve', note: '“Reserve” is covered', state: 'fault' },
       { label: 'Booking widget', path: 'third-party', note: 'Seen, never used', state: 'unreached' },
     ] },
     outOfReach: `${N} never makes a reservation. It checks that the booking widget loads and that the button leading to it can be tapped. Whether a booking arrives in your system is something only an authorised test could confirm, and that is on the roadmap.`,
@@ -55,7 +55,7 @@ export const USE_CASES: UseCase[] = [
   {
     slug: 'hotels', name: 'Hotels and B&Bs',
     headline: 'Direct bookings start on your own site. Check that they can.',
-    lead: `A guest who wants to book direct has to find rooms, rates and a "check availability" button that works. ${N} follows that route and records where it gets harder than it should be.`,
+    lead: `A guest who wants to book direct has to find rooms, rates and a “check availability” button that works. ${N} follows that route and records where it gets harder than it should be.`,
     metaTitle: 'Website checks for hotels and B&Bs', metaDescription: `${N} checks a hotel or B&B website the way a guest would: rooms, rates and the booking button, on a phone and a desktop, with evidence for every problem.`,
     summary: 'Booking-engine links that fail, room rates that disagree, galleries that never load.',
     journeys: [
@@ -64,7 +64,7 @@ export const USE_CASES: UseCase[] = [
       { name: 'Find the way', steps: ['Home', 'Location', 'Map and phone'], risk: 'The address in the footer and the one on the location page drift apart after a rebrand or move.' },
     ],
     failures: [
-      { title: '"Book now" leads to an error page at the booking engine', detail: 'The external booking address answers 404. Every "Book now" button on the site points to it.', category: 'journeys', severity: 'critical', confidence: 'confirmed' },
+      { title: '“Book now” leads to an error page at the booking engine', detail: 'The external booking address answers 404. Every “Book now” button on the site points to it.', category: 'journeys', severity: 'critical', confidence: 'confirmed' },
       { title: 'Two different prices for the same room', detail: 'The rooms overview lists the Garden Room at €95 a night; the room’s own page lists it at €109.', category: 'consistency', severity: 'high', confidence: 'suspected' },
       { title: 'The rooms page takes 9 seconds to show on a phone', detail: 'Twenty-four full-size photos are loaded before anything can be read.', category: 'performance', severity: 'medium', confidence: 'confirmed' },
       { title: 'Gallery images fail to display', detail: 'Six photos on the suite page return errors and show as empty frames.', category: 'navigation', severity: 'medium', confidence: 'confirmed' },
@@ -90,7 +90,7 @@ export const USE_CASES: UseCase[] = [
     ],
     failures: [
       { title: 'The home page banner links to a removed product', detail: 'The main promotion on the home page answers 404.', category: 'navigation', severity: 'high', confidence: 'confirmed' },
-      { title: '"Add to cart" is partly off-screen on a phone', detail: 'The product page is wider than the screen, so the button is cut off unless the visitor scrolls sideways.', category: 'mobile', severity: 'critical', confidence: 'confirmed' },
+      { title: '“Add to cart” is partly off-screen on a phone', detail: 'The product page is wider than the screen, so the button is cut off unless the visitor scrolls sideways.', category: 'mobile', severity: 'critical', confidence: 'confirmed' },
       { title: 'Free-delivery threshold differs between pages', detail: 'The header bar says free delivery over €40; the delivery page says over €50.', category: 'consistency', severity: 'high', confidence: 'suspected' },
       { title: 'Product images fail to display', detail: 'Three of eight images on a category page return errors.', category: 'navigation', severity: 'medium', confidence: 'confirmed' },
       { title: 'A script error on product pages', detail: 'The browser reports an uncaught error from the reviews widget on every product page. It may or may not affect buyers, so a person should look.', category: 'errors', severity: 'medium', confidence: 'suspected' },
@@ -117,7 +117,7 @@ export const USE_CASES: UseCase[] = [
     failures: [
       { title: 'The timetable page reports a script error', detail: 'The browser reports an uncaught error while the timetable page loads. The schedule may stay empty for visitors, so a person should look.', category: 'errors', severity: 'medium', confidence: 'suspected' },
       { title: 'Two monthly prices for the same membership', detail: 'The home page says €29 a month; the memberships page says €34.', category: 'consistency', severity: 'high', confidence: 'suspected' },
-      { title: '"Start free trial" has no destination', detail: 'The button on the home page is a link without an address.', category: 'journeys', severity: 'critical', confidence: 'suspected' },
+      { title: '“Start free trial” has no destination', detail: 'The button on the home page is a link without an address.', category: 'journeys', severity: 'critical', confidence: 'suspected' },
       { title: 'The price table scrolls sideways on a phone', detail: 'The table is 620 pixels wide on a 390-pixel screen, hiding the last two columns.', category: 'mobile', severity: 'medium', confidence: 'confirmed' },
     ],
     trace: { title: 'Journey trace · starting a trial', steps: [
@@ -141,7 +141,7 @@ export const USE_CASES: UseCase[] = [
     ],
     failures: [
       { title: 'Two different phone numbers on the site', detail: 'The header shows one mobile number; the contact page shows another.', category: 'consistency', severity: 'high', confidence: 'suspected' },
-      { title: 'The "Call us" link is not a valid phone link', detail: 'The link contains text instead of a number, so tapping it does nothing.', category: 'navigation', severity: 'critical', confidence: 'confirmed' },
+      { title: 'The “Call us” link is not a valid phone link', detail: 'The link contains text instead of a number, so tapping it does nothing.', category: 'navigation', severity: 'critical', confidence: 'confirmed' },
       { title: 'The quote form has no way to send it', detail: 'The form shows its fields but no submit button is present on the page.', category: 'journeys', severity: 'critical', confidence: 'confirmed' },
       { title: 'The footer says © 2019', detail: 'An old year can make a working business look closed.', category: 'consistency', severity: 'low', confidence: 'confirmed' },
     ],
@@ -167,7 +167,7 @@ export const USE_CASES: UseCase[] = [
     failures: [
       { title: 'Featured vacancies lead to missing pages', detail: 'Three of the five vacancies featured on the home page answer 404.', category: 'navigation', severity: 'high', confidence: 'confirmed' },
       { title: 'A vacancy page shows a database error', detail: 'Instead of the job description, visitors see a raw “database connection” message.', category: 'errors', severity: 'high', confidence: 'suspected' },
-      { title: '"Apply" is covered by the cookie banner on phones', detail: 'On vacancy pages the banner overlaps the apply button until it is dismissed.', category: 'mobile', severity: 'high', confidence: 'confirmed' },
+      { title: '“Apply” is covered by the cookie banner on phones', detail: 'On vacancy pages the banner overlaps the apply button until it is dismissed.', category: 'mobile', severity: 'high', confidence: 'confirmed' },
       { title: 'Two different office addresses', detail: 'The footer and the contact page give different street addresses.', category: 'consistency', severity: 'medium', confidence: 'suspected' },
     ],
     trace: { title: 'Journey trace · applying for a vacancy', steps: [
@@ -216,7 +216,7 @@ export const USE_CASES: UseCase[] = [
     ],
     failures: [
       { title: 'Saturday hours differ between the footer and the contact page', detail: 'The footer says 9:00 to 17:00; the contact page says 9:00 to 13:00.', category: 'consistency', severity: 'high', confidence: 'suspected' },
-      { title: '"Book online" leads to an expired booking page', detail: 'The external booking address answers 404.', category: 'journeys', severity: 'critical', confidence: 'confirmed' },
+      { title: '“Book online” leads to an expired booking page', detail: 'The external booking address answers 404.', category: 'journeys', severity: 'critical', confidence: 'confirmed' },
       { title: '“Get directions” leads to a page that no longer exists', detail: 'The link to a route page on another website answers “not found”.', category: 'navigation', severity: 'medium', confidence: 'confirmed' },
       { title: 'Text is small to read on a phone', detail: 'Much of the text on the price list is smaller than 12 pixels at phone size.', category: 'mobile', severity: 'low', confidence: 'suspected' },
     ],
@@ -230,4 +230,4 @@ export const USE_CASES: UseCase[] = [
   },
 ];
 
-export const useCaseBySlug = (slug: string) => USE_CASES.find((u) => u.slug === slug);
+export const findUseCase = (slug: string) => USE_CASES.find((u) => u.slug === slug);

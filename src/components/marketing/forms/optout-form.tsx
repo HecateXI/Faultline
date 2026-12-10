@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useId, useRef, useState, type FocusEvent, type FormEvent } from 'react';
+import { useId, useRef, useState, type ChangeEvent, type FocusEvent, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { postJson } from '../post-json';
@@ -32,9 +32,22 @@ export function OptOutForm() {
   const [status, setStatus] = useState<Status>({ s: 'idle' });
 
   const onBlur = (e: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    // Read the event now: React clears currentTarget before a functional state update runs.
     const f = e.currentTarget.name as Field;
-    if (!e.currentTarget.value.trim() && !errors[f]) return;
-    setErrors((p) => ({ ...p, [f]: validate(f, e.currentTarget.value) }));
+    const v = e.currentTarget.value;
+    if (!v.trim() && !errors[f]) return;
+    // Blur only adds errors; fixed values clear on change (see onChange), so nothing moves as focus leaves.
+    const msg = validate(f, v);
+    if (msg) setErrors((p) => ({ ...p, [f]: msg }));
+  };
+
+  /* While typing, an error that has been fixed disappears at once. Waiting for blur would move the layout
+     under the pointer on the way to the submit button and swallow the click. New errors still wait for blur. */
+  const onChange = (e: ChangeEvent<HTMLFormElement>) => {
+    const t = e.target as unknown as HTMLInputElement;
+    const f = t.name as Field;
+    if (!errors[f] || validate(f, t.value)) return;
+    setErrors((prev) => ({ ...prev, [f]: undefined }));
   };
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -70,7 +83,7 @@ export function OptOutForm() {
 
   const pending = status.s === 'pending';
   return (
-    <form ref={formRef} onSubmit={onSubmit} noValidate aria-busy={pending || undefined}>
+    <form ref={formRef} method="post" onSubmit={onSubmit} onChange={onChange} noValidate aria-busy={pending || undefined}>
       <div className="grid grid-cols-1 gap-6">
         <FieldRow id={`${id}-host`} label="Website domain" hint="For example example.com. Subdomains are included once confirmed." error={errors.hostname}>
           <input id={`${id}-host`} name="hostname" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={300} placeholder="example.com" onBlur={onBlur}
@@ -87,6 +100,7 @@ export function OptOutForm() {
       </div>
       <div className="mt-8 flex flex-col-reverse gap-4 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-h-5 text-sm leading-6" aria-live="polite">
+          <noscript><p className="mb-1 font-[600] text-ink">Sending this form needs JavaScript, which is switched off in this browser. Blocking the scanner in robots.txt works without it.</p></noscript>
           {status.s === 'error'
             ? <p role="alert" className="text-critical-ink">{status.message}</p>
             : pending ? <p className="text-ink-2">Sending…</p>

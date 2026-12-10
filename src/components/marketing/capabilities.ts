@@ -14,7 +14,7 @@ export const CAPABILITIES: Array<{ category: Category; question: string; checks:
   ] },
   { category: 'journeys', question: 'Can a customer reach you?', checks: [
     'A route from the home page to working contact details',
-    'Main buttons such as "Book now" lead to a page that loads',
+    'Main buttons such as “Book now” lead to a page that loads',
     'Forms are complete and can be sent (never submitted)',
   ] },
   { category: 'mobile', question: 'Does it work on a phone?', checks: [

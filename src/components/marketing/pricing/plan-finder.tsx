@@ -43,7 +43,7 @@ export function PlanFinder() {
     <div className="grid grid-cols-1 gap-x-10 gap-y-12 lg:grid-cols-12">
       {/* ------------------------------------------------ questions */}
       <form className="flex flex-col gap-10 lg:col-span-5" onSubmit={(e) => e.preventDefault()} aria-describedby={`${id}-note`}>
-        <fieldset>
+        <fieldset className="min-w-0">
           <legend className="text-md font-[600] text-ink">I look after</legend>
           <div className="mt-3 grid gap-2">
             {AUDIENCES.map((a) => (
@@ -52,7 +52,7 @@ export function PlanFinder() {
           </div>
         </fieldset>
 
-        <fieldset>
+        <fieldset className="min-w-0">
           <legend className="text-md font-[600] text-ink">How many websites?</legend>
           <div className="mt-3 flex items-center gap-3">
             <button type="button" onClick={() => answer(setSites)(clampSites(sites - 1))} disabled={sites <= 1} aria-label="One website fewer" className={s.step}>
@@ -73,7 +73,7 @@ export function PlanFinder() {
           </div>
         </fieldset>
 
-        <fieldset>
+        <fieldset className="min-w-0">
           <legend className="text-md font-[600] text-ink">How often should it look?</legend>
           <div className="mt-3 grid gap-2 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
             {CADENCES.map((c) => (
@@ -162,7 +162,7 @@ export function PlanFinder() {
         </div>
 
         {/* ------------------------------------------------ all five plans */}
-        <fieldset className="mt-8">
+        <fieldset className="mt-8 min-w-0">
           <legend className="label">All plans</legend>
           <div className={cn(s.scale, 'mt-3')} style={{ ['--sel' as string]: PLAN_ORDER.indexOf(shown) }}>
             <span aria-hidden="true" className={s.scaleMarker} />

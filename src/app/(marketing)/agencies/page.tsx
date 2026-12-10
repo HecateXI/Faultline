@@ -50,8 +50,8 @@ export default function AgenciesPage() {
               {PLANS.studio.name} and {PLANS.agency.name} keep your clients’ websites in one workspace. Each one is re-scanned on schedule, so you see what broke, what got fixed and what came back, without opening ten sites by hand.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <ButtonLink href={earlyAccessHref('agency')} variant="primary" size="lg" iconRight={<IconArrowRight size={16} />}>Book a demo</ButtonLink>
-              <ButtonLink href="#plans" variant="ghost" size="lg">See the two plans</ButtonLink>
+              <ButtonLink href={earlyAccessHref('agency')} variant="primary" size="lg" className="max-md:h-11" iconRight={<IconArrowRight size={16} />}>Book a demo</ButtonLink>
+              <ButtonLink href="#plans" variant="ghost" size="lg" className="max-md:h-11">See the two plans</ButtonLink>
             </div>
           </div>
         </div>
@@ -118,7 +118,7 @@ export default function AgenciesPage() {
         <Frame>
           <h2 id="plans-title" className="display-m max-w-[16ch] text-ink">Two plans for client work.</h2>
           <p className="body-lg mt-5 max-w-[34rem]">Monthly, introductory and excluding VAT. Online checkout is not live: we reply personally and switch the plan on by hand.</p>
-          <div className="relative mt-12 overflow-x-auto" role="region" aria-labelledby="plans-title" tabIndex={0}>
+          <div className="relative mt-12 overflow-x-auto" role="region" aria-label="Studio and Agency compared, scrollable" tabIndex={0}>
             <table className="w-full min-w-[34rem] border-collapse text-left">
               <caption className="sr-only">{PLANS.studio.name} and {PLANS.agency.name} compared</caption>
               <thead>
@@ -148,7 +148,7 @@ export default function AgenciesPage() {
             <span className="hidden sm:block" />
             {AGENCY_PLANS.map((id) => (
               <div key={id} className="sm:pr-4">
-                <ButtonLink href={earlyAccessHref(id)} variant={id === 'agency' ? 'accent' : 'secondary'} size="lg" className="w-full sm:w-auto">
+                <ButtonLink href={earlyAccessHref(id)} variant={id === 'agency' ? 'accent' : 'secondary'} size="lg" className="w-full max-md:h-11 sm:w-auto">
                   Request {PLANS[id].name}
                 </ButtonLink>
               </div>

@@ -2,9 +2,13 @@ import { PLANS } from '@/lib/plans';
 import { PLAN_IDS, SITE, siteUrl } from './site';
 
 /** schema.org data. Facts only: no ratings, reviews, customer counts or awards. */
-export function organizationLd() {
+export function organizationLd(withContext = false) {
   const url = siteUrl();
-  return { '@type': 'Organization', '@id': `${url}/#org`, name: SITE.name, url, slogan: SITE.tagline, description: SITE.description };
+  return {
+    ...(withContext ? { '@context': 'https://schema.org' } : {}),
+    '@type': 'Organization', '@id': `${url}/#org`, name: SITE.name, url, slogan: SITE.tagline, description: SITE.description,
+    contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', url: `${url}/contact` },
+  };
 }
 
 export function softwareApplicationLd(withContext = true) {
