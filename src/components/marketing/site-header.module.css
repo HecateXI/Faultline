@@ -1,0 +1,56 @@
+/* Site header. The header box itself never moves (it is sticky and keeps its space); only the bar slides,
+   so the fixed mobile sheet is never trapped inside a transformed ancestor. */
+.header { pointer-events: none; }
+.bar, .sheet { pointer-events: auto; }
+
+.bar {
+  box-shadow: inset 0 -1px 0 transparent;
+  transition: transform var(--dur-slow) var(--ease-standard), box-shadow var(--dur-base) var(--ease-standard);
+}
+.header[data-scrolled] .bar { box-shadow: inset 0 -1px 0 var(--border); }
+.header[data-hidden] .bar { transform: translateY(-101%); transition-timing-function: var(--ease-fracture); transition-duration: var(--dur-base); }
+.header[data-hidden] { pointer-events: none; }
+.header[data-hidden] .bar { pointer-events: none; }
+
+.indicator { will-change: transform; transition: opacity var(--dur-base) var(--ease-standard); }
+
+/* Menu glyph: three strata; the short middle one is the slipped block. Open = an X. */
+.glyph rect { transform-box: fill-box; transform-origin: center; transition: transform var(--dur-slow) var(--ease-reconstruct), opacity var(--dur-quick) linear; }
+.g2 { transform: translateX(3px); }
+.glyph[data-open] .g1 { transform: translateY(5.25px) rotate(45deg); }
+.glyph[data-open] .g3 { transform: translateY(-5.25px) rotate(-45deg); }
+.glyph[data-open] .g2 { transform: translateX(3px) scaleX(0); opacity: 0; }
+
+/* ---------------------------------------------------------------- mobile sheet
+   Opens with a wipe whose lower edge is a slanted fault (the surface "giving way" downward), then the
+   links rise in a 45 ms stagger. Closes with a faster wipe upward on the fracture ease. */
+.sheet { visibility: hidden; clip-path: polygon(0 0, 100% 0, 100% 0, 0 0); }
+.sheet[data-state="open"] { visibility: visible; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); animation: sheet-in 640ms var(--ease-reconstruct) both; }
+.sheet[data-state="closing"] { visibility: visible; animation: sheet-out 360ms var(--ease-fracture) both; }
+
+@keyframes sheet-in {
+  0% { clip-path: polygon(0 0, 100% 0, 100% 0, 0 0); }
+  45% { clip-path: polygon(0 0, 100% 0, 100% 38%, 0 62%); }
+  100% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+}
+@keyframes sheet-out {
+  0% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+  55% { clip-path: polygon(0 0, 100% 0, 100% 30%, 0 52%); }
+  100% { clip-path: polygon(0 0, 100% 0, 100% 0, 0 0); }
+}
+
+.item { opacity: 0; transform: translateY(14px); }
+.sheet[data-state="open"] .item {
+  opacity: 1; transform: none;
+  transition: opacity var(--dur-slow) var(--ease-standard), transform var(--dur-scene) var(--ease-reconstruct);
+  transition-delay: calc(140ms + var(--i, 0) * 45ms);
+}
+.sheet[data-state="closing"] .item { opacity: 0; transition: opacity var(--dur-quick) linear; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bar { transition: none; }
+  .header[data-hidden] .bar { transform: none; pointer-events: auto; }
+  .header[data-hidden] { pointer-events: none; }
+  .sheet[data-state="open"], .sheet[data-state="closing"] { animation: none; }
+  .item { opacity: 1; transform: none; }
+}

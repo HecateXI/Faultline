@@ -1,0 +1,129 @@
+/*
+ * Report and live-scan styles that utilities cannot express: white-label accent, the live structure, phase rail,
+ * view transitions between the live scan and the report, the evidence inspector, and print.
+ * Tokens come from globals.css. Every loop here is paused when the live section is off-screen or the tab is
+ * hidden (data-anim="off", set by useAnimationGate) and disappears under reduced motion (global rule).
+ */
+
+/* ---------- White-label accent (validated #rrggbb only; contrast-corrected on the server) ---------- */
+.fl-brand {
+  --accent: var(--wl-accent); --beam: var(--wl-accent); --accent-on: var(--wl-on);
+  --accent-text: var(--wl-text-l); --focus: var(--wl-text-l); --accent-soft: var(--wl-soft-l);
+  --beam-glow: color-mix(in oklab, var(--wl-accent) 30%, transparent);
+}
+[data-theme="dark"] .fl-brand, .fl-brand[data-theme="dark"] { --accent-text: var(--wl-text-d); --focus: var(--wl-text-d); --accent-soft: var(--wl-soft-d); }
+
+/* ---------- Live: the headline changes with the phase (a short slip, like the mark) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .fl-live-headline { animation: fl-slip-in var(--dur-slow) var(--ease-reconstruct) both; }
+}
+@keyframes fl-slip-in { from { opacity: 0; transform: translateY(0.18em); clip-path: inset(0 0 100% 0); } to { opacity: 1; transform: none; clip-path: inset(0 0 0 0); } }
+
+.fl-live-dot-done { animation: none; background: var(--pass); box-shadow: none; }
+
+/* ---------- Live: page structure (one stratum per real page) ---------- */
+.fl-structure { position: relative; }
+.fl-node {
+  --indent: calc(min(var(--depth, 0), 3) * 1.125rem);
+  position: relative; display: flex; align-items: center; gap: 0.75rem; min-height: 2.5rem;
+  padding-left: var(--indent); border-bottom: 1px solid var(--border);
+}
+.fl-node::before { /* connector to the parent */
+  content: ""; position: absolute; top: 0; bottom: 50%; left: calc(var(--indent) - 0.75rem); width: 0.5rem;
+  border-left: 1px solid var(--border-strong); border-bottom: 1px solid var(--border-strong);
+  display: none;
+}
+.fl-node[data-depth]:not([data-depth="0"])::before { display: block; }
+.fl-node-mark { width: 0.625rem; height: 0.625rem; flex: none; border: 1px solid var(--border-strong); background: transparent; }
+.fl-node[data-state="done"] .fl-node-mark { background: var(--text); border-color: var(--text); }
+.fl-node[data-state="current"] .fl-node-mark { border-color: var(--accent-text); background: var(--accent); box-shadow: 0 0 0 3px var(--beam-glow); }
+.fl-node[data-state="broken"] .fl-node-mark { background: var(--critical); border-color: var(--critical); }
+.fl-node[data-state="planned"] .fl-node-mark, .fl-node[data-state="pending"] .fl-node-mark { border-style: dashed; }
+.fl-node[data-state="planned"] { border-bottom-style: dashed; }
+/* the row being opened: a beam travels along its rule */
+.fl-node[data-state="current"]::after {
+  content: ""; position: absolute; left: var(--indent); right: 0; bottom: -1px; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent) 45%, transparent 70%) no-repeat; background-size: 40% 100%;
+  animation: fl-row-beam 1.6s var(--ease-settle) infinite;
+}
+@keyframes fl-row-beam { from { background-position: -60% 0; } to { background-position: 160% 0; } }
+/* a broken page: the rule cracks */
+.fl-node-crack { position: absolute; left: var(--indent); right: 0; bottom: -1px; height: 7px; width: calc(100% - var(--indent)); overflow: visible; pointer-events: none; }
+.fl-node-crack path { fill: none; stroke: var(--critical); stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+@media (prefers-reduced-motion: no-preference) {
+  .fl-node { animation: fl-node-in var(--dur-base) var(--ease-standard) both; }
+  .fl-node-crack path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: crack-draw var(--dur-slow) var(--ease-fracture) forwards; }
+}
+@keyframes fl-node-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* ---------- Live: phase rail ---------- */
+.fl-step-mark { width: 0.5rem; height: 0.5rem; flex: none; border: 1px solid var(--border-strong); }
+.fl-step[data-state="done"] .fl-step-mark { background: var(--text); border-color: var(--text); }
+.fl-step[data-state="now"] .fl-step-mark { background: var(--accent); border-color: var(--accent-text); box-shadow: 0 0 0 3px var(--beam-glow); animation: live 1.8s var(--ease-settle) infinite; }
+.fl-step-line { background: var(--border); }
+.fl-step[data-state="done"] .fl-step-line { background: var(--text-3); }
+.fl-rule-fill { transition: width var(--dur-slow) var(--ease-standard); }
+.fl-rule-tip { transition: left var(--dur-slow) var(--ease-standard); box-shadow: 0 0 0 2px var(--beam-glow); }
+
+/* ---------- Live: log ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .fl-log > .fl-log-row:first-child { animation: fl-node-in var(--dur-base) var(--ease-standard) both; }
+}
+
+/* Loops pause off-screen / hidden tab */
+.fl-live[data-anim="off"] *, .fl-live[data-anim="off"] *::before, .fl-live[data-anim="off"] *::after { animation-play-state: paused !important; }
+
+/* ---------- View transitions: hero field -> scan page (pair), live scan -> report ---------- */
+::view-transition-group(.fl-field-morph) { animation-duration: 620ms; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+::view-transition-old(.fl-live-exit) { animation: fl-vt-out 360ms cubic-bezier(0.7, 0, 0.84, 0) both; }
+::view-transition-new(.fl-report-enter) { animation: fl-vt-in 640ms cubic-bezier(0.16, 1, 0.3, 1) 160ms both; }
+::view-transition-group(fl-report-header) { animation: none; z-index: 50; }
+::view-transition-old(fl-report-header) { display: none; }
+::view-transition-new(fl-report-header) { animation: none; }
+::view-transition { pointer-events: none; }
+@keyframes fl-vt-out { to { opacity: 0; transform: translateY(-10px); } }
+@keyframes fl-vt-in { from { opacity: 0; transform: translateY(18px); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
+}
+
+/* ---------- Evidence inspector ---------- */
+.fl-shot { position: relative; overflow: hidden; background: var(--surface-2); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.fl-shot[data-zoomed] { touch-action: none; cursor: grab; }
+.fl-shot[data-dragging] { cursor: grabbing; }
+.fl-shot-canvas { position: absolute; left: 0; top: 0; width: 100%; transform-origin: 0 0; will-change: transform; }
+.fl-shot[data-anim] .fl-shot-canvas { transition: transform var(--dur-base) var(--ease-standard); }
+.fl-shot-canvas img { display: block; width: 100%; height: 100%; -webkit-user-drag: none; pointer-events: none; }
+.fl-shot-mark {
+  position: absolute; outline: 2px solid var(--critical); outline-offset: 2px;
+  box-shadow: 0 0 0 9999px color-mix(in oklab, var(--text) 14%, transparent);
+  pointer-events: none;
+}
+[data-theme="dark"] .fl-shot-mark { box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.32); }
+.fl-shot-track { position: absolute; right: 4px; top: 8px; bottom: 8px; width: 3px; background: color-mix(in oklab, var(--text) 10%, transparent); pointer-events: none; }
+.fl-shot-thumb { position: absolute; left: 0; right: 0; background: color-mix(in oklab, var(--text) 45%, transparent); }
+
+dialog.fl-dialog { max-width: none; max-height: none; width: min(96vw, 1400px); height: min(92dvh, 980px); margin: auto; padding: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-xl); background: var(--bg); color: var(--text); box-shadow: var(--shadow-lg); }
+dialog.fl-dialog::backdrop { background: color-mix(in oklab, var(--inverse) 55%, transparent); }
+
+/* ---------- Report ---------- */
+.fl-report :target { scroll-margin-top: 1.5rem; }
+.fl-quote { border-left: 2px solid var(--border-strong); padding-left: 0.75rem; }
+
+/* ---------- Print: a clean document ---------- */
+@media print {
+  @page { size: A4; margin: 14mm 12mm 16mm; }
+  html, body { background: #fff !important; }
+  .fl-report { background: #fff; }
+  .fl-report a { text-decoration: none; }
+  .fl-no-print { display: none !important; }
+  .fl-print-break { break-before: page; }
+  .fl-avoid-break { break-inside: avoid; }
+  .fl-finding { break-inside: auto; }
+  .fl-finding-head, .fl-evidence-frame { break-inside: avoid; }
+  .fl-shot-mark { box-shadow: none; }
+  .fl-report, .fl-report[data-theme] { --bg: #fff; }
+  .fl-shot[data-vp="mobile"] { max-width: 11rem; margin-inline: 0; }
+  details > summary { list-style: none; }
+  details:not([open]) > :not(summary) { display: block; }
+}

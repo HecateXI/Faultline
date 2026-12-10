@@ -1,164 +1,147 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Check, Minus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { buttonClass } from '@/components/ui/button';
-import { FaqList } from '@/components/marketing/faq-list';
-import { FinalCta } from '@/components/marketing/final-cta';
-import { Eyebrow, JsonLd, PageHero, Section, SectionHeader, SpecSheet } from '@/components/marketing/layout';
-import { PlanGrid } from '@/components/marketing/pricing';
+import { ClosingCta } from '@/components/marketing/closing-cta';
+import { FaqList } from '@/components/marketing/faq/faq-list';
+import { ArrowLink, Frame, JsonLd } from '@/components/marketing/layout';
+import { Compare, FullTable } from '@/components/marketing/pricing/compare';
+import { PlanFinder } from '@/components/marketing/pricing/plan-finder';
 import { softwareApplicationLd } from '@/components/marketing/structured-data';
-import { PLANNED_ROWS, PLAN_IDS, SCAN_HREF, SITE, earlyAccessHref, historyLabel, pageMeta, scheduleLabel } from '@/components/marketing/site';
-import { FREE_SCAN_LIMITS, PLANS, type PlanDefinition } from '@/lib/plans';
+import { PAID_PLAN_IDS, PLANNED_ROWS, SITE, pageMeta } from '@/components/marketing/site';
+import { FREE_SCAN_LIMITS, PLANNED_FEATURES, PLANS } from '@/lib/plans';
 
-const paidList = PLAN_IDS.filter((id) => PLANS[id].priceEur > 0).map((id) => `${PLANS[id].name} €${PLANS[id].priceEur}`).join(', ');
+const paidList = PAID_PLAN_IDS.map((id) => `${PLANS[id].name} €${PLANS[id].priceEur}`).join(', ');
 
 export const metadata: Metadata = pageMeta({
   title: 'Pricing',
-  description: `A free plan and four paid plans: ${paidList} per month. Introductory pricing, excluding VAT. Every limit is listed.`,
+  description: `A free plan and four paid plans: ${paidList} per month, introductory and excluding VAT. Answer three questions to see which one fits, and compare every limit.`,
   path: '/pricing',
 });
 
-type Cell = string | boolean;
-const ROWS: Array<{ label: string; hint?: string; get: (p: PlanDefinition) => Cell }> = [
-  { label: 'Websites', hint: 'Client sites on Studio and Agency', get: (p) => String(p.maxSites) },
-  { label: 'Scans per month', hint: 'Started by you, by a schedule or as a re-test', get: (p) => String(p.scansPerMonth) },
-  { label: 'Prospect scans per month', hint: 'Public, passive scans of sites you do not monitor', get: (p) => (p.prospectScansPerMonth > 0 ? String(p.prospectScansPerMonth) : false) },
-  { label: 'Pages per scan', hint: 'Each page is visited at phone and desktop size', get: (p) => `up to ${p.scan.maxPages}` },
-  { label: 'Links checked per scan', get: (p) => `up to ${p.scan.maxLinkChecks}` },
-  { label: 'Time limit per scan', get: (p) => `${Math.round(p.scan.maxDurationMs / 60000)} min` },
-  { label: 'Scheduled scans', get: (p) => (p.schedules.length > 1 ? scheduleLabel(p.id) : false) },
-  { label: 'Issue history', hint: 'Older scans are deleted after this', get: (p) => historyLabel(p.historyDays) },
-  { label: 'PDF export', get: (p) => p.pdfExport },
-  { label: 'White-label reports', hint: 'Your name and logo instead of ours', get: (p) => p.whiteLabelReports },
-  { label: 'Seats', hint: 'People who can sign in to the workspace', get: (p) => String(p.seats) },
+const TERMS = [
+  { k: 'Online checkout', v: 'Not live yet. Paid plans are switched on by hand after we reply to you.' },
+  { k: 'Billing', v: 'Monthly, by ordinary invoice. Prices exclude VAT.' },
+  { k: 'Prices', v: 'Introductory. They may change while the product is in early access.' },
 ];
+
+const checkoutPlanned = PLANNED_FEATURES.find((f) => /^online checkout/i.test(f));
 
 const PRICING_FAQ = [
   { q: 'Why are the prices called introductory?', a: `${SITE.name} is new and in early access. These prices are provisional and may change once the product and its costs are better understood. They exclude VAT.` },
-  { q: 'How do I pay?', a: 'Online checkout is not live yet. Request early access, we reply personally, switch the plan on by hand and send an ordinary invoice. Plans run month to month.' },
-  { q: 'What counts as a scan?', a: 'One run across one website, up to your plan’s page limit, at both phone and desktop size. It counts the same whether you start it yourself, a schedule starts it, or you re-test after a fix. Scans that fail on our side do not count.' },
+  { q: 'How do I pay?', a: 'Online checkout is not live yet. Request early access, we reply personally, switch the plan on by hand and send an ordinary invoice each month.' },
+  { q: 'What counts as a scan?', a: 'One run across one website, up to your plan’s page limit, at both phone and desktop size. It counts the same whether you start it yourself, a schedule starts it, or you re-test after a fix.' },
   { q: 'What is a prospect scan?', a: 'On Studio and Agency, a scan of a public website you do not look after yet, for example before a first conversation with a business. It is passive like every other scan. Nothing is sent to that business: you review the result and decide what, if anything, to share.' },
   { q: 'What happens when the monthly scans are used up?', a: 'New scans cannot be started until the next calendar month begins or the plan changes. Reports and history you already have stay available.' },
-  { q: 'Is the free scan on the home page the same as the Free plan?', a: `Nearly. The home page scan needs no account and visits up to ${FREE_SCAN_LIMITS.maxPages} pages; its report link works for 30 days. The Free plan adds an account, so one site and its reports are kept together and you can re-scan up to ${PLANS.free.scansPerMonth} times a month.` },
-  { q: 'Do you fix the problems as well?', a: 'On request. The report is written so that your own web builder can act on it. If you would rather hand it over, a fix-it service is available and quoted individually for each job.' },
+  { q: 'Is the free scan on the home page the same as the Free plan?', a: `Nearly. The home page scan needs no account and visits up to ${FREE_SCAN_LIMITS.maxPages} pages; its report link works for 30 days. The Free plan adds an account, so one site and its reports are kept together and you can scan it up to ${PLANS.free.scansPerMonth} times a month.` },
 ];
-
-function CellView({ v }: { v: Cell }) {
-  if (v === true) return <span className="inline-flex items-center gap-1.5 text-ink"><Check size={14} strokeWidth={1.75} aria-hidden="true" />Included</span>;
-  if (v === false) return <span className="inline-flex items-center gap-1.5 text-ink-3"><Minus size={14} strokeWidth={1.75} aria-hidden="true" /><span className="sr-only">Not included</span></span>;
-  return <span className="mono tabular text-xs text-ink">{v}</span>;
-}
 
 export default function PricingPage() {
   return (
     <>
       <JsonLd data={softwareApplicationLd()} />
-      <PageHero
-        eyebrow="Pricing · introductory, excl. VAT"
-        title="Pay for the watching, not for the first look."
-        lead="A single scan is free and needs no account. Plans add scheduled re-scans, deeper scans and a longer memory of what changed. Every limit below is one the product actually applies."
-        aside={<SpecSheet title="Early access" rows={[
-          { k: 'Online checkout', v: 'not live yet' },
-          { k: 'Activation', v: 'by hand, after a reply' },
-          { k: 'Billing', v: 'monthly invoice' },
-          { k: 'Commitment', v: 'month to month' },
-          { k: 'Currency', v: 'EUR, excl. VAT' },
-        ]} />}
-      />
 
-      <Section tight labelledBy="plans-title">
-        <h2 id="plans-title" className="sr-only">Plans</h2>
-        <PlanGrid headingLevel="h3" />
-        <p className="mt-4 max-w-[46rem] text-sm leading-6 text-ink-2">
-          Online checkout is not live yet. Paid plans are activated manually during early access: choose “Request early access”, tell us about your site, and we reply personally.
-        </p>
-      </Section>
-
-      <Section labelledBy="compare-title" tone="surface">
-        <SectionHeader index="01" eyebrow="Compare" id="compare-title" title="Every limit, side by side.">
-          <p>These numbers come straight from the product’s plan definitions, and the product enforces them. Features that are not built yet are listed separately and marked as planned.</p>
-        </SectionHeader>
-        <div className="mt-12 overflow-x-auto rounded-lg border border-line bg-surface lg:mt-16" tabIndex={0} role="region" aria-label="Plan comparison table, scrollable">
-          <table className="w-full min-w-[880px] border-collapse text-sm">
-            <caption className="sr-only">Limits and features per plan</caption>
-            <thead>
-              <tr className="border-b border-line">
-                <th scope="col" className="w-[24%] px-4 py-3 text-left align-bottom text-xs font-medium text-ink-3 lg:px-5">Limit</th>
-                {PLAN_IDS.map((id) => (
-                  <th key={id} scope="col" className="border-l border-line px-4 py-3 text-left align-bottom lg:px-5">
-                    <span className="eyebrow !text-ink-2">{PLANS[id].name}</span>
-                    <span className="tabular mt-1 block text-md font-semibold tracking-[-0.02em] text-ink">€{PLANS[id].priceEur}<span className="ml-1 text-xs font-normal text-ink-3">/ month</span></span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {ROWS.map((r) => (
-                <tr key={r.label} className="border-b border-line">
-                  <th scope="row" className="px-4 py-3 text-left align-top font-normal lg:px-5">
-                    <span className="text-ink">{r.label}</span>
-                    {r.hint && <span className="mt-0.5 block text-xs text-ink-3">{r.hint}</span>}
-                  </th>
-                  {PLAN_IDS.map((id) => <td key={id} className="border-l border-line px-4 py-3 align-top lg:px-5"><CellView v={r.get(PLANS[id])} /></td>)}
-                </tr>
-              ))}
-              <tr className="border-b border-line bg-surface-2">
-                <th scope="colgroup" colSpan={PLAN_IDS.length + 1} className="px-4 py-2 text-left lg:px-5"><span className="eyebrow">Planned: not built yet, not included in any plan today</span></th>
-              </tr>
-              {PLANNED_ROWS.map((r, i, arr) => (
-                <tr key={r.label} className={i < arr.length - 1 ? 'border-b border-line' : undefined}>
-                  <th scope="row" className="px-4 py-3 text-left align-top font-normal text-ink-2 lg:px-5">{r.label}</th>
-                  {PLAN_IDS.map((id) => (
-                    <td key={id} className="border-l border-line px-4 py-3 align-top lg:px-5">
-                      {r.plans.includes(id) ? <Badge tone="untested">Planned</Badge> : <CellView v={false} />}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr className="border-t border-line">
-                <td className="px-4 py-3 lg:px-5" />
-                {PLAN_IDS.map((id) => (
-                  <td key={id} className="border-l border-line px-4 py-3 lg:px-5">
-                    {id === 'free'
-                      ? <Link href={SCAN_HREF} className="text-sm font-medium text-accent-ink underline underline-offset-4">Scan a website</Link>
-                      : <Link href={earlyAccessHref(id)} className="text-sm font-medium text-accent-ink underline underline-offset-4">Request access<span className="sr-only"> to {PLANS[id].name}</span></Link>}
-                  </td>
-                ))}
-              </tr>
-            </tfoot>
-          </table>
+      {/* ------------------------------------------------ intro */}
+      <Frame as="header" className="grid grid-cols-1 gap-x-10 gap-y-12 pb-16 pt-16 md:pt-24 lg:grid-cols-12 lg:pb-24">
+        <div className="lg:col-span-7">
+          <h1 className="display-l max-w-[13ch] text-ink">Pay for the watching. The first look is free.</h1>
+          <p className="lede mt-8 max-w-[34rem]">
+            A scan of your site costs nothing and needs no account. Plans add scheduled re-scans, deeper scans and a longer memory of what changed.
+          </p>
         </div>
-        <p className="mt-3 text-xs text-ink-3 lg:hidden">Scroll sideways to see every plan.</p>
-      </Section>
+        <dl className="self-end border-t border-line-strong lg:col-span-4 lg:col-start-9">
+          {TERMS.map((t) => (
+            <div key={t.k} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-4 border-b border-line py-3.5">
+              <dt className="text-sm font-[600] text-ink">{t.k}</dt>
+              <dd className="text-sm leading-6 text-ink-2">{t.v}</dd>
+            </div>
+          ))}
+        </dl>
+      </Frame>
 
-      <Section labelledBy="fix-title">
-        <div className="grid gap-x-6 gap-y-8 lg:grid-cols-12">
-          <div className="lg:col-span-5">
-            <Eyebrow index="02">Optional</Eyebrow>
-            <h2 id="fix-title" className="display mt-4 text-[1.75rem] leading-[1.1] text-ink sm:text-2xl lg:text-[2.5rem] lg:leading-[1.06]">Fix-it service, on request.</h2>
-          </div>
-          <div className="max-w-[36rem] lg:col-span-6 lg:col-start-7 lg:pt-9">
-            <p className="text-md leading-7 text-ink-2">Some owners have nobody to send the report to. If that is you, tell us which issues you want fixed and what your site is built with. We look at the job and send an individual quote. There is no fixed price list, because the work depends on the site.</p>
-            <p className="mt-4 text-md leading-7 text-ink-2">It needs your separate written go-ahead and access you choose to give. It is independent of every plan, and you never need it to use {SITE.name}.</p>
-            <Link href="/contact?kind=contact" className={buttonClass('secondary', 'lg', 'mt-6')}>Ask about a fix</Link>
-          </div>
-        </div>
-      </Section>
+      {/* ------------------------------------------------ finder */}
+      <section aria-labelledby="finder-title" className="border-y border-line bg-surface">
+        <Frame className="py-16 md:py-24">
+          <h2 id="finder-title" className="display-m max-w-[18ch] text-ink">Which plan fits what you look after?</h2>
+          <div className="mt-12 md:mt-16"><PlanFinder /></div>
+        </Frame>
+      </section>
 
-      <Section labelledBy="pfaq-title" tone="surface">
-        <div className="grid gap-x-6 gap-y-10 lg:grid-cols-12">
+      {/* ------------------------------------------------ comparison */}
+      <section id="compare" aria-labelledby="compare-title" className="scroll-mt-20 py-section">
+        <Frame>
+          <div className="grid grid-cols-1 gap-x-10 gap-y-6 lg:grid-cols-12">
+            <h2 id="compare-title" className="display-m text-ink lg:col-span-6">Every limit, one at a time.</h2>
+            <p className="body-lg max-w-[32rem] lg:col-span-5 lg:col-start-8 lg:pt-3">
+              Open a row to see what the limit means and how the plans compare. These numbers come straight from the product’s plan definitions, and the product enforces them.
+            </p>
+          </div>
+          <div className="mt-12 md:mt-16"><Compare /></div>
+          <div className="mt-10"><FullTable /></div>
+        </Frame>
+      </section>
+
+      {/* ------------------------------------------------ planned */}
+      <section aria-labelledby="planned-title" className="border-t border-line py-section">
+        <Frame className="grid grid-cols-1 gap-x-10 gap-y-10 lg:grid-cols-12">
           <div className="lg:col-span-4">
-            <Eyebrow index="03">Pricing questions</Eyebrow>
-            <h2 id="pfaq-title" className="display mt-4 max-w-[14ch] text-[1.75rem] leading-[1.1] text-ink sm:text-2xl lg:text-[2.5rem] lg:leading-[1.06]">Before you ask for access.</h2>
+            <h2 id="planned-title" className="display-s max-w-[14ch] text-ink">Not built yet, so not in any plan.</h2>
+            <p className="mt-5 max-w-[26rem] text-md leading-7 text-ink-2">
+              These are planned. They are listed so you know where the product is going, not as part of what you pay for today.
+            </p>
           </div>
-          <div className="lg:col-span-7 lg:col-start-6"><FaqList items={PRICING_FAQ} /></div>
-        </div>
-      </Section>
+          <ul className="border-t border-line-strong lg:col-span-7 lg:col-start-6">
+            {PLANNED_ROWS.map((r) => (
+              <li key={r.label} className="grid grid-cols-1 gap-x-6 gap-y-2 border-b border-line py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                <div>
+                  <p className="text-md font-[560] text-ink-2">{r.label}</p>
+                  <p className="mt-0.5 text-sm text-ink-3">Meant for {r.plans.map((id) => PLANS[id].name).join(', ')}</p>
+                </div>
+                <Badge tone="untested">Planned</Badge>
+              </li>
+            ))}
+            {checkoutPlanned && (
+              <li className="grid grid-cols-1 gap-x-6 gap-y-2 border-b border-line py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                <div>
+                  <p className="text-md font-[560] text-ink-2">Online checkout</p>
+                  <p className="mt-0.5 text-sm text-ink-3">Until then, paid plans are activated by hand during early access.</p>
+                </div>
+                <Badge tone="untested">Planned</Badge>
+              </li>
+            )}
+          </ul>
+        </Frame>
+      </section>
 
-      <FinalCta title="Start with the free scan." />
+      {/* ------------------------------------------------ fix-it service */}
+      <section aria-labelledby="fix-title" className="border-y border-line" data-theme="dark">
+        <Frame className="grid grid-cols-1 gap-x-10 gap-y-8 py-20 md:py-28 lg:grid-cols-12">
+          <h2 id="fix-title" className="display-m max-w-[12ch] text-ink lg:col-span-6">Rather hand the fixes over?</h2>
+          <div className="max-w-[34rem] lg:col-span-5 lg:col-start-8 lg:pt-2">
+            <p className="body-lg">
+              The report is written so that you, your web builder or your agency can act on it without us. If you have nobody to send it to, a fix-it service is available on request.
+            </p>
+            <p className="body-lg mt-4">
+              Tell us which issues and what the site is built with. We look at the job and send an individual quote: there is no fixed price list, because the work depends on the site. It needs your separate written go-ahead and access you choose to give.
+            </p>
+            <ArrowLink href="/contact?kind=contact" tone="accent" className="mt-6">Ask about a fix</ArrowLink>
+          </div>
+        </Frame>
+      </section>
+
+      {/* ------------------------------------------------ pricing questions */}
+      <section aria-labelledby="pfaq-title" className="py-section">
+        <Frame className="grid grid-cols-1 gap-x-10 gap-y-10 lg:grid-cols-12">
+          <div className="lg:col-span-4">
+            <h2 id="pfaq-title" className="display-s max-w-[12ch] text-ink">Before you ask for access.</h2>
+            <p className="mt-5 text-md leading-7 text-ink-2">More in <Link href="/faq" className="link">all questions</Link>.</p>
+          </div>
+          <FaqList items={PRICING_FAQ} className="lg:col-span-7 lg:col-start-6" />
+        </Frame>
+      </section>
+
+      <ClosingCta title="Start with the free scan.">
+        <p>No account and no card. You get a report with evidence for everything it found, and a list of what it could not test.</p>
+      </ClosingCta>
     </>
   );
 }

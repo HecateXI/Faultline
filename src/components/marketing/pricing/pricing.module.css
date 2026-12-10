@@ -1,0 +1,81 @@
+/* ---------------------------------------------------------------- finder: options */
+.option {
+  position: relative; display: flex; align-items: center; gap: 0.875rem; cursor: pointer;
+  border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface);
+  transition: border-color var(--dur-quick) var(--ease-standard), background-color var(--dur-quick) var(--ease-standard);
+}
+.option:hover { border-color: var(--border-strong); }
+.option[data-on] { border-color: var(--text); background: var(--bg); }
+.option:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* The mark: an open square that fills when chosen (certainty language: solid = chosen). */
+.optionMark { flex: none; width: 14px; height: 14px; border: 1.5px solid var(--border-strong); border-radius: 1px; transition: background-color var(--dur-quick), border-color var(--dur-quick), transform var(--dur-base) var(--ease-standard); }
+.option[data-on] .optionMark { background: var(--text); border-color: var(--text); box-shadow: inset 0 0 0 2.5px var(--bg); }
+
+.step {
+  display: inline-flex; width: 44px; height: 44px; flex: none; align-items: center; justify-content: center;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--text);
+  transition: background-color var(--dur-quick), border-color var(--dur-quick), transform var(--dur-instant);
+}
+.step:hover { background: var(--surface-2); border-color: var(--text-3); }
+.step:active { transform: translateY(1px); }
+.step:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Range: a hairline track; the filled part is ink; the thumb is a square block (no pills). */
+.range { appearance: none; -webkit-appearance: none; height: 44px; background: transparent; cursor: pointer; }
+.range::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(90deg, var(--text) var(--fill), var(--border-strong) var(--fill)); }
+.range::-moz-range-track { height: 2px; background: var(--border-strong); }
+.range::-moz-range-progress { height: 2px; background: var(--text); }
+.range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 22px; margin-top: -10px; background: var(--text); border: 2px solid var(--bg); border-radius: 2px; box-shadow: 0 0 0 1px var(--text); }
+.range::-moz-range-thumb { width: 12px; height: 20px; background: var(--text); border: 2px solid var(--bg); border-radius: 2px; }
+.range:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---------------------------------------------------------------- finder: readout */
+.readout { position: relative; }
+.nameMask { overflow: hidden; padding-bottom: 0.08em; }
+.nameIn { display: inline-block; animation: name-in var(--dur-slow) var(--ease-reconstruct) both; }
+@keyframes name-in {
+  from { clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); transform: translateY(0.12em); }
+  to { clip-path: polygon(0 0, 115% 0, 100% 100%, 0 100%); transform: none; }
+}
+/* A short beam inspects a limit whenever its value changes (remounted by key). */
+.beam { position: absolute; left: 0; bottom: -1px; height: 2px; width: 40%; background: var(--accent); transform: translateX(-100%); opacity: 0; animation: beam-pass 760ms var(--ease-settle) 60ms both; pointer-events: none; }
+@keyframes beam-pass { 0% { transform: translateX(-100%); opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(250%); opacity: 0; } }
+
+/* Phone peek bar: slides away when the readout itself is visible. */
+.peek { transition: transform var(--dur-base) var(--ease-standard), opacity var(--dur-base); }
+.peek[data-hidden] { transform: translateY(12px); opacity: 0; pointer-events: none; }
+
+/* ---------------------------------------------------------------- the scale of five plans */
+.scale { position: relative; display: grid; grid-template-columns: 1fr; border-top: 1px solid var(--border-strong); }
+.stop { position: relative; display: block; cursor: pointer; padding: 0.75rem 0.75rem 0.75rem 1rem; min-height: 44px; border-bottom: 1px solid var(--border); transition: background-color var(--dur-quick); }
+.stop:hover { background: var(--surface-2); }
+.stop[data-on] { background: var(--surface); }
+.stop[data-on]::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--text); }
+.stop:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+.scaleMarker { display: none; }
+@media (min-width: 640px) {
+  .scale { grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid var(--border); }
+  .stop { border-bottom: 0; border-left: 1px solid var(--border); padding: 1rem 0.75rem 0.875rem; }
+  .stop:first-of-type { border-left: 0; }
+  .stop[data-on]::before { display: none; }
+  /* A marker slides along the top rule to the chosen plan. */
+  .scaleMarker { display: block; position: absolute; top: -2px; left: 0; height: 3px; width: 20%; background: var(--text); transform: translateX(calc(var(--sel, 0) * 100%)); transition: transform var(--dur-slow) var(--ease-reconstruct); }
+}
+
+/* ---------------------------------------------------------------- comparison rows */
+.dim { border-bottom: 1px solid var(--border); }
+.dim > summary { list-style: none; cursor: pointer; }
+.dim > summary::-webkit-details-marker { display: none; }
+.dim > summary:hover .dimLabel { color: var(--accent-text); }
+.dimChevron { transition: transform var(--dur-base) var(--ease-standard); }
+.dim[open] .dimChevron { transform: rotate(180deg); }
+.dimBody { animation: dim-open var(--dur-slow) var(--ease-reconstruct) both; }
+@keyframes dim-open { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.bar { height: 10px; background: var(--text); transform-origin: 0 50%; animation: bar-grow var(--dur-scene) var(--ease-reconstruct) both; animation-delay: calc(var(--i, 0) * 50ms); }
+.barZero { height: 10px; width: 10px; border: 1px dashed var(--border-strong); }
+@keyframes bar-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .nameIn, .beam, .dimBody, .bar { animation: none; }
+  .beam { display: none; }
+}

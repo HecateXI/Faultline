@@ -1,0 +1,18 @@
+.item { border-bottom: 1px solid var(--border); }
+.summary { list-style: none; cursor: pointer; }
+.summary::-webkit-details-marker { display: none; }
+.summary:hover .q { color: var(--accent-text); }
+.q { transition: color var(--dur-quick) var(--ease-standard); }
+
+/* Two short strata; the right one has slipped down. Open: they line up and the gap closes. */
+.mark { position: relative; flex: none; width: 22px; height: 16px; margin-top: 4px; }
+.a, .b { position: absolute; top: 7px; height: 1.5px; background: var(--text); transition: transform var(--dur-slow) var(--ease-reconstruct), background-color var(--dur-quick); }
+.a { left: 0; width: 10px; }
+.b { left: 12px; width: 10px; transform: translateY(5px); }
+.item[open] .b { transform: translate(-2px, 0); }
+.item[open] .a { transform: translateX(0); }
+.summary:hover .a, .summary:hover .b { background: var(--accent-text); }
+
+.answer { animation: answer-in var(--dur-slow) var(--ease-reconstruct) both; }
+@keyframes answer-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .answer { animation: none; } }

@@ -1,0 +1,10 @@
+/* The crack in the footer's top edge draws as the footer scrolls into view (scroll-driven, no JS).
+   Without support, or with reduced motion, it is simply drawn. */
+.edge { margin-bottom: -1px; }
+.crack { stroke-dasharray: 1; stroke-dashoffset: 0; }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .crack { animation: footer-crack linear both; animation-timeline: view(); animation-range: entry 10% entry 90%; }
+  }
+}
+@keyframes footer-crack { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }

@@ -14,31 +14,40 @@ export function siteUrl(): string {
   return (process.env.APP_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
 }
 
-/** Token the scanner adds to its User-Agent (configured per deployment, see .env.example). */
+/** Token the scanner adds to its User-Agent (same source as src/engine/collect/browser.ts). */
 export function botUserAgentToken(): string {
   return process.env.SCANNER_USER_AGENT_SUFFIX?.trim() || `${BRAND.botName}/0.1 (+${siteUrl()}/bot)`;
 }
 
-export const NAV_PRIMARY = [
+export interface NavLink { href: string; label: string }
+
+/** Header navigation (desktop). The mobile sheet adds NAV_SECONDARY. */
+export const NAV_PRIMARY: readonly NavLink[] = [
   { href: '/product', label: 'Product' },
   { href: '/pricing', label: 'Pricing' },
   { href: '/agencies', label: 'Agencies' },
+  { href: '/use-cases', label: 'Use cases' },
   { href: '/faq', label: 'FAQ' },
-] as const;
+];
+export const NAV_SECONDARY: readonly NavLink[] = [
+  { href: '/bot', label: `About ${BRAND.botName}` },
+  { href: '/security', label: 'Security' },
+  { href: '/contact', label: 'Contact' },
+];
 
 export const SIGN_IN_HREF = '/login';
 export const SIGN_UP_HREF = '/signup';
 export const SCAN_HREF = '/#scan';
 
-export const FOOTER_GROUPS: Array<{ title: string; links: Array<{ href: string; label: string }> }> = [
+export const FOOTER_GROUPS: Array<{ title: string; links: NavLink[] }> = [
   { title: 'Product', links: [
     { href: '/product', label: 'How the report works' },
     { href: '/pricing', label: 'Pricing' },
     { href: '/agencies', label: 'For agencies' },
     { href: '/use-cases', label: 'Use cases' },
-    { href: '/faq', label: 'FAQ' },
+    { href: '/faq', label: 'Questions' },
   ] },
-  { title: 'Scanner', links: [
+  { title: 'The scanner', links: [
     { href: '/bot', label: BRAND.botName },
     { href: '/bot#opt-out', label: 'Opt out of scans' },
     { href: '/security', label: 'Security' },
@@ -70,6 +79,8 @@ export function pageMeta({ title, description, path, absoluteTitle }: { title: s
   };
 }
 
+/* ------------------------------------------------------------------ plans (display helpers over PLANS) */
+
 /** Plans in display order, straight from src/lib/plans.ts. */
 export const PLAN_IDS: readonly PlanId[] = PLAN_ORDER;
 export const PAID_PLAN_IDS: readonly PlanId[] = PLAN_ORDER.filter((id) => PLANS[id].priceEur > 0);
@@ -86,7 +97,7 @@ export function scheduleLabel(id: PlanId): string {
   const s = PLANS[id].schedules;
   if (s.includes('daily')) return 'Daily or weekly';
   if (s.includes('weekly')) return 'Weekly';
-  return 'Manual only';
+  return 'By hand only';
 }
 
 export function historyLabel(days: number): string {
@@ -101,6 +112,8 @@ export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 
 
 export const earlyAccessHref = (id: PlanId) => `/contact?kind=demo&plan=${id}`;
 
+export const euro = (n: number) => `€${n}`;
+
 /**
  * Planned features from src/lib/plans.ts, with the plans each one is meant for (plan names mentioned in the
  * text; none mentioned = every paid plan). Online checkout is handled separately: it is not a plan feature.
@@ -114,11 +127,10 @@ export const PLANNED_ROWS: Array<{ label: string; plans: PlanId[] }> = PLANNED_F
   });
 
 /** Things we talk about but have not shipped. Always presented as planned, never as included. */
-export const ROADMAP: Array<{ title: string; body: string; stage: 'Next' | 'Later' }> = [
-  { stage: 'Next', title: 'Authorised customer-journey tests', body: `With your written permission and proof that the site is yours, ${BRAND.name} would go one step further than looking: sending a clearly marked test enquiry and confirming that it arrives. Today every scan is passive and nothing is ever submitted.` },
-  { stage: 'Next', title: 'Email alerts', body: 'A message when a scheduled scan finds something new, sent only after the problem has been seen a second time. Today new issues appear in your dashboard after each scan.' },
-  { stage: 'Next', title: 'Daily key-page check', body: 'A short daily look at your home, contact and booking or checkout pages on the Starter and Studio plans, between the weekly full scans.' },
-  { stage: 'Later', title: 'Documents and approved facts', body: 'Comparing your pages with facts you have confirmed and with your own price lists or brochures. Today pages are compared with each other only.' },
-  { stage: 'Later', title: 'Integrations', body: 'Sending issues to the tools your team already works in. None exist today.' },
-  { stage: 'Next', title: 'Online checkout', body: 'Paying for a plan by card on this site. Today paid plans are activated by hand during early access.' },
+export const ROADMAP: Array<{ title: string; body: string }> = [
+  { title: 'Authorised customer-journey tests', body: `With your written permission and proof that the site is yours, ${BRAND.name} would go one step further than looking: sending a clearly marked test enquiry and confirming that it arrives. Today every scan is passive and nothing is ever submitted.` },
+  { title: 'Email alerts', body: 'A message when a scheduled scan finds something new, sent only after the problem has been seen a second time. Today new issues appear in your dashboard after each scan.' },
+  { title: 'Daily key-page check', body: 'A short daily look at your home, contact and booking or checkout pages on the Starter and Studio plans, between the weekly full scans.' },
+  { title: 'Documents and approved facts', body: 'Comparing your pages with facts you have confirmed and with your own price lists or brochures. Today pages are compared with each other only.' },
+  { title: 'Online checkout', body: 'Paying for a plan by card on this site. Today paid plans are activated by hand during early access.' },
 ];
