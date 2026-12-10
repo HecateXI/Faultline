@@ -158,10 +158,11 @@ export class FaultFieldEngine {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
   private readonly camera: PerspectiveCamera;
-  private readonly geometry: BufferGeometry;
+  private geometry: BufferGeometry;
   private readonly material: ShaderMaterial;
   private readonly points: Points;
-  private readonly generatedTier: TierName;
+  private generatedTier: TierName;
+  private rebuilding: Promise<void> | null = null;
   private readonly rendererName: string;
   private currentTier: TierName;
   private drawn: number;
@@ -232,15 +233,7 @@ export class FaultFieldEngine {
     renderer.setClearColor(0x000000, 0);
     this.camera = new PerspectiveCamera(CAMERA.fov, 1.6, CAMERA.near, CAMERA.far);
 
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(data.position, 3));
-    g.setAttribute('aTarget', new BufferAttribute(data.target, 3));
-    g.setAttribute('normal', new BufferAttribute(data.normal, 3));
-    g.setAttribute('aFault', new BufferAttribute(data.fault, 4));
-    g.setAttribute('aCrack', new BufferAttribute(data.crack, 4));
-    g.setAttribute('aCell', new BufferAttribute(data.cell, 4));
-    g.setAttribute('aMisc', new BufferAttribute(data.misc, 4));
-    g.boundingSphere = new Sphere(new Vector3(0, 0, 0), 4);
+    const g = makeGeometry(data);
     this.geometry = g;
 
     const v3 = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
@@ -262,7 +255,7 @@ export class FaultFieldEngine {
         uBeam: { value: 0 }, uBeamOn: { value: 0 }, uFilled: { value: 0 }, uHead: { value: 0 }, uHeadOn: { value: 0 },
         uInspect: { value: 0 }, uSplit: { value: 0 }, uHot: { value: 0 },
         uPulse: { value: this.pulses }, uFind: { value: this.findings },
-        uPointScale: { value: 400 }, uSize: { value: 0.0125 }, uAspect: { value: 1.6 }, uDensity: { value: 0.5 },
+        uPointScale: { value: 400 }, uViewH: { value: 600 }, uLenScale: { value: 1 }, uDots: { value: 1 }, uSize: { value: 0.0125 }, uAspect: { value: 1.6 }, uDensity: { value: 0.5 },
         uInk: { value: new Vector4(0.07, 0.08, 0.09, 0.7) }, uSteel: { value: v3(0.54, 0.57, 0.61) }, uBeamColor: { value: v3(0, 0.6, 0.7) },
         uFracture: { value: v3() }, uHotColor: { value: v3(0.77, 0.16, 0.11) },
         uSpectral: { value: [v3(), v3(), v3(), v3(), v3()] }, uSev: { value: [v3(), v3(), v3(), v3()] },
@@ -555,9 +548,40 @@ export class FaultFieldEngine {
     if (this.opts.adaptive === false || document.visibilityState !== 'visible') return;
     if (frameMs > 22) {
       const lower = lowerTier(this.currentTier);
-      if (lower) { this.currentTier = lower; this.applyTierUniforms(); this.resize(); this.opts.onTierChange?.(lower); this.framesSinceStart = 0; this.slowWindows = 0; }
+      if (lower) {
+        // Relieve the GPU at once (draw a subset), then rebuild the particles for the lower tier so its
+        // lines are engraved properly (a random subset would break them into dashes).
+        this.currentTier = lower; this.applyTierUniforms(); this.resize(); this.opts.onTierChange?.(lower);
+        this.framesSinceStart = 0; this.slowWindows = 0;
+        this.rebuild();
+      }
       else if (frameMs > 40 && ++this.slowWindows >= 2) this.opts.onTooSlow?.();
     } else this.slowWindows = 0;
+  }
+
+  /** Rebuild the particle buffers for the current tier (over several tasks) and swap them in. */
+  private rebuild() {
+    if (this.rebuilding || this.disposed || this.generatedTier === this.currentTier) return;
+    const tier = this.currentTier;
+    const run = async () => {
+      const data = await buildParticles({ count: TIERS[tier].count, rows: TIERS[tier].rows }, async () => {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        if (this.disposed) throw new DOMException('aborted', 'AbortError');
+      });
+      if (this.disposed) return;
+      const old = this.geometry;
+      this.geometry = makeGeometry(data);
+      this.points.geometry = this.geometry;
+      this.generatedTier = tier;
+      old.dispose();
+      this.applyTierUniforms();
+      this.requestStill();
+    };
+    this.rebuilding = run().catch(() => undefined).finally(() => {
+      this.rebuilding = null;
+      // The probe may have stepped down again meanwhile.
+      if (!this.disposed && this.generatedTier !== this.currentTier) this.rebuild();
+    });
   }
 
   private applyTierUniforms() {
@@ -566,15 +590,17 @@ export class FaultFieldEngine {
     this.geometry.setDrawRange(0, this.drawn);
     const u = this.material.uniforms;
     u.uSize.value = 0.0118 * cur.size;
-    // Fewer points read lighter: compensate part of the loss in density. Dark mode needs less ink.
-    const thin = Math.pow(gen.count / this.drawn, 0.3);
-    const base = this.colors?.dark ? 0.6 : 0.56;
-    u.uDensity.value = base * thin * (gen.rows < 40 ? 1.25 : 1) * Math.pow(64_000 / gen.count, 0.42);
+    // Lines keep their tone at every tier (the shader normalises dash overlap, and a lower tier draws
+    // longer dashes: uLenScale). Dots (stipple) thin out with the count: compensate part of that.
+    u.uLenScale.value = gen.count / this.drawn;
+    u.uDensity.value = this.colors?.dark ? 0.95 : 0.9;
+    u.uDots.value = 0.62 * Math.pow(64_000 / this.drawn, 0.12);
   }
 
   private updatePointScale() {
     const h = this.renderer.getDrawingBufferSize(this.v2).y;
     this.material.uniforms.uPointScale.value = h * this.camera.projectionMatrix.elements[5] * 0.5;
+    this.material.uniforms.uViewH.value = h;
   }
 
   private snapAll() {
@@ -687,6 +713,20 @@ export class FaultFieldEngine {
     this.updatePointScale();
     this.renderer.render(this.scene, this.camera);
   }
+}
+
+function makeGeometry(data: ParticleBuffers): BufferGeometry {
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(data.position, 3));
+  g.setAttribute('aTarget', new BufferAttribute(data.target, 3));
+  g.setAttribute('normal', new BufferAttribute(data.normal, 3));
+  g.setAttribute('aFault', new BufferAttribute(data.fault, 4));
+  g.setAttribute('aCrack', new BufferAttribute(data.crack, 4));
+  g.setAttribute('aCell', new BufferAttribute(data.cell, 4));
+  g.setAttribute('aMisc', new BufferAttribute(data.misc, 4));
+  g.setAttribute('aLen', new BufferAttribute(data.len, 1));
+  g.boundingSphere = new Sphere(new Vector3(0, 0, 0), 4);
+  return g;
 }
 
 /** Convenience: create an engine if WebGL2 is available, else null. */

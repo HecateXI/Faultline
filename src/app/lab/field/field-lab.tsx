@@ -9,11 +9,12 @@ export function FieldLab({ still, tier }: { still?: React.ReactNode; tier?: Tier
   const [mode, setMode] = useState<FieldMode>('still');
   const [progress, setProgress] = useState<number | null>(null);
   const [stats, setStats] = useState('');
+  const [mounted, setMounted] = useState(true);
   const sev = ['critical', 'high', 'medium', 'low'] as const;
   return (
     <div className="mx-auto grid max-w-page gap-8 px-gutter py-10 lg:grid-cols-12">
       <div className="lg:col-span-8">
-        <FaultField ref={ref} fallback={still ?? <StaticField />} debug eager tier={tier} adaptive={!tier} onModeChange={setMode} />
+        {mounted ? <FaultField ref={ref} fallback={still ?? <StaticField />} debug eager tier={tier} adaptive={!tier} onModeChange={setMode} /> : <div className="aspect-[16/10] w-full" />}
       </div>
       <div className="flex flex-col gap-3 lg:col-span-4">
         <p className="diag">mode: {mode}</p>
@@ -32,7 +33,10 @@ export function FieldLab({ still, tier }: { still?: React.ReactNode; tier?: Tier
         <div className="flex flex-wrap gap-2">
           {sev.map((s) => <Button key={s} variant="secondary" size="lg" onClick={() => ref.current?.addFinding(s)}>finding: {s}</Button>)}
         </div>
-        <Button variant="ghost" size="lg" onClick={() => setStats(JSON.stringify(ref.current?.stats(), null, 1))}>stats</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" size="lg" onClick={() => setStats(JSON.stringify(ref.current?.stats(), null, 1))}>stats</Button>
+          <Button variant="ghost" size="lg" data-lab="mount" onClick={() => { setMounted((m) => !m); setMode('still'); }}>{mounted ? 'unmount' : 'mount'}</Button>
+        </div>
         <pre className="diag whitespace-pre-wrap">{stats}</pre>
       </div>
     </div>

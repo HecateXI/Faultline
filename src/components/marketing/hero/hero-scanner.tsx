@@ -35,6 +35,7 @@ export function HeroScanner({ className }: { className?: string }) {
   const [value, setValue] = useState(actionState.status === 'error' ? actionState.value : '');
   const [phase, setPhase] = useState<Phase>(() => actionState.status === 'error' ? { kind: 'error', error: { code: actionState.code, message: actionState.message, retryAfterSec: actionState.retryAfterSec } } : { kind: 'idle' });
   const skipRef = useRef<(() => void) | null>(null);
+  const [beat, setBeat] = useState(false);
 
   const pending = phase.kind === 'pending' || phase.kind === 'success';
   const error = phase.kind === 'error' ? phase.error : null;
@@ -94,7 +95,7 @@ export function HeroScanner({ className }: { className?: string }) {
       let gone = false;
       const go = () => { if (gone) return; gone = true; skipRef.current = null; router.push(href, { transitionTypes: ['scan-start'] }); };
       skipRef.current = go;
-      if (live) { field?.current?.beginScan(); window.setTimeout(go, BEAT_MS); }
+      if (live) { setBeat(true); field?.current?.beginScan(); window.setTimeout(go, BEAT_MS); }
       else go();
       return; // stay in this state while the report page loads
     }
@@ -106,17 +107,18 @@ export function HeroScanner({ className }: { className?: string }) {
   return (
     <form
       action={formAction} onSubmit={onSubmit} noValidate aria-label="Scan a website" aria-busy={pending || undefined}
-      className={cn('hero-scanner', className)} data-phase={phase.kind}
+      className={cn('hero-scanner @container', className)} data-phase={phase.kind}
     >
       <label htmlFor={`${id}-url`} className="block text-sm font-[550] text-ink-2">Your website address</label>
-      <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-4">
+      {/* Input and button share a row when the form itself is wide enough (container query), else they stack. */}
+      <div className="mt-2 flex flex-col gap-3 @min-[28rem]:flex-row @min-[28rem]:items-end @min-[28rem]:gap-4">
         <div
           className={cn(
             'hero-scanner__line group/line relative flex min-w-0 flex-1 items-center border-b transition-colors duration-(--dur-quick)',
             fieldError ? 'border-critical' : 'border-line-strong hover:border-ink-3',
           )}
         >
-          <span aria-hidden="true" className={cn('mono shrink-0 select-none text-[1.0625rem] text-ink-3 sm:text-lg', /^[a-z][a-z0-9+.-]*:\/\//i.test(value.trim()) && 'hidden')}>https://</span>
+          <span aria-hidden="true" className={cn('mono shrink-0 select-none text-base text-ink-3 lg:text-[1.0625rem] xl:text-lg', /^[a-z][a-z0-9+.-]*:\/\//i.test(value.trim()) && 'hidden')}>https://</span>
           <input
             ref={inputRef} id={`${id}-url`} name="url" type="text" inputMode="url" autoComplete="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
             placeholder="yourbusiness.com" value={value} readOnly={pending} maxLength={2000} enterKeyHint="go" required
@@ -124,7 +126,7 @@ export function HeroScanner({ className }: { className?: string }) {
             onChange={(e) => { setValue(e.target.value); if (phase.kind === 'error') setPhase({ kind: 'idle' }); }}
             onFocus={() => { field?.current?.setState('inspect'); pulseFromInput(0.55); }}
             onBlur={() => { if (!pending) field?.current?.setState('idle'); }}
-            className="mono h-13 min-w-0 flex-1 bg-transparent pl-0.5 pr-2 text-[1.0625rem] text-ink outline-none placeholder:text-ink-3/80 sm:text-lg [&:focus-visible]:outline-none"
+            className="mono h-13 min-w-0 flex-1 bg-transparent pl-0.5 pr-2 text-base text-ink outline-none placeholder:text-ink-3 lg:text-[1.0625rem] xl:text-lg [&:focus-visible]:outline-none"
           />
           {/* Focus: a 2 px focus-coloured rule draws in from the left; a short beam inspects it once. */}
           <span aria-hidden="true" className="hero-scanner__focus pointer-events-none absolute inset-x-0 -bottom-px h-0.5 origin-left scale-x-0 bg-focus transition-transform duration-(--dur-slow) ease-reconstruct group-focus-within/line:scale-x-100" />
@@ -133,17 +135,18 @@ export function HeroScanner({ className }: { className?: string }) {
         <Button
           type="submit" variant="accent" size="xl" loading={pending}
           iconRight={<IconArrowRight size={18} />}
-          className="w-full sm:w-auto"
+          className="w-full @min-[28rem]:w-auto"
         >
           {pending ? 'Starting' : 'Crash-test my site'}
         </Button>
       </div>
 
-      <div className="mt-3 min-h-11 text-sm leading-5">
+      {/* One line that is never empty: what will happen, the live status, or what went wrong. */}
+      <div className="mt-3 min-h-5 text-sm leading-5" data-slot="status">
         {error ? (
           <div id={`${id}-err`} role="alert" className="flex gap-2 text-critical-ink">
-            <IconWarning size={16} className="mt-0.5" />
-            <div className="flex flex-col gap-1">
+            <IconWarning size={16} className="mt-0.5 shrink-0" />
+            <div className="flex min-w-0 flex-col gap-1">
               <p>{error.message}</p>
               {error.code === 'rate_limited' && <p className="text-ink-2">Accounts get their own allowance. <Link href="/signup" className="link">Create a free account</Link></p>}
               {error.code === 'opted_out' && <p className="text-ink-2">Is this your website and do you want it scanned after all? <Link href="/contact" className="link">Tell us</Link></p>}
@@ -153,13 +156,18 @@ export function HeroScanner({ className }: { className?: string }) {
         ) : phase.kind === 'pending' ? (
           <p role="status" className="text-ink-2">Checking the address and queueing a read-only scan.</p>
         ) : phase.kind === 'success' ? (
-          <p role="status" className="text-ink-2">{phase.reused ? 'This site was scanned recently. Opening that report.' : 'Scan queued. Opening your report.'}</p>
+          <p role="status" className="text-ink-2">
+            {phase.reused ? 'This site was scanned recently. Opening that report.' : 'Scan queued. Opening your report.'}
+            {beat && <span className="text-ink-3"> Press any key to skip.</span>}
+          </p>
         ) : check?.ok ? (
-          <p className="diag text-ink-2" aria-hidden="true">Opens <span className="text-ink">{check.display}</span> on a phone and a desktop</p>
-        ) : null}
+          <p className="truncate text-ink-2" aria-hidden="true">Opens <span className="mono text-ink">{check.display}</span> on a phone and a desktop.</p>
+        ) : (
+          <p className="text-ink-3">Opens your site on a phone and a desktop, the way a customer would.</p>
+        )}
       </div>
 
-      <p id={`${id}-note`} className="mt-1 text-sm leading-5 text-ink-2">
+      <p id={`${id}-note`} className="mt-2 text-sm leading-5 text-ink-2">
         Free. No account.{' '}
         <Link href="/bot" className="link">Read-only: we never submit forms or place orders.</Link>
       </p>

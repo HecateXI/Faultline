@@ -6,24 +6,13 @@ import { MiniSite } from '@/components/marketing/demo/mini-site';
 import { EXAMPLE, FOUND_ORDER, NATIVE, PAGE_PATH, keyEvidence, type ProblemId } from '@/components/marketing/demo/example';
 import { BrowserFrame, PhoneFrame } from './device';
 import { Crop } from './crop';
+import { Crack } from '@/components/marketing/demo/crack';
 import st from './story.module.css';
 import { LAYOUT, STAGE_SPOT, type StageDevice } from './stage-config';
 
 const EVIDENCE_NAME = { screenshot: 'Screenshot', element: 'Element', http: 'HTTP status', comparison: 'Two pages compared', console: 'Console error', metric: 'Measurement' } as const;
 
 const su = (n: number) => `calc(var(--su) * ${n})`;
-
-/** A hairline fracture across a problem region: graphite core with a faint spectral edge (diagnostic only). */
-function Crack({ seed }: { seed: number }) {
-  const d = seed % 2 === 0 ? 'M0 62 L22 48 L31 57 L52 30 L63 41 L84 18 L100 26' : 'M0 30 L18 44 L34 33 L49 58 L67 45 L82 66 L100 54';
-  return (
-    <svg data-crack viewBox="0 0 100 80" preserveAspectRatio="none" className={cn(st.crack, 'inset-0 size-full')}>
-      <path d={d} fill="none" stroke="var(--spectral-1)" strokeWidth="2.2" vectorEffect="non-scaling-stroke" opacity="0.5" transform="translate(0.8 0.8)" />
-      <path d={d} fill="none" stroke="var(--spectral-4)" strokeWidth="2.2" vectorEffect="non-scaling-stroke" opacity="0.55" transform="translate(-0.8 -0.6)" />
-      <path d={d} fill="none" stroke="var(--critical)" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
 
 function stageSpots(dev: StageDevice) {
   return FOUND_ORDER.filter((p) => STAGE_SPOT[p.id].dev === dev).map((p) => p.id);
@@ -43,7 +32,7 @@ function LayerLabels({ labels, side = 'left' }: { labels: Array<[string, string]
   );
 }
 
-const crackFor = (id: ProblemId) => <Crack seed={FOUND_ORDER.findIndex((p) => p.id === id)} />;
+const crackFor = (id: ProblemId) => <Crack data-crack="" seed={FOUND_ORDER.findIndex((p) => p.id === id)} className={st.crack} />;
 /** X-ray of the button under the cookie banner, drawn by the inspection (the visitor cannot see it). */
 export const coveredGhost = (id: ProblemId) => id === 'cookie'
   ? <span className="absolute inset-[3px] flex items-center justify-center border border-dashed border-critical text-[0.62em] font-[650] uppercase tracking-[0.08em] text-critical-ink" style={{ fontSize: 'calc(var(--u) * 17)' }}>Book now · underneath</span>
@@ -59,7 +48,7 @@ export function StageScene() {
           {(['notfound', 'contact', 'prices'] as const).map((page) => (
             <BrowserFrame
               key={page} data-dev={page} path={PAGE_PATH[page]} className={st.dev}
-              style={{ left: su(LAYOUT.desktop.x), top: su(LAYOUT.desktop.y), width: su(LAYOUT.desktop.w), opacity: 0 }}
+              style={{ position: 'absolute', left: su(LAYOUT.desktop.x), top: su(LAYOUT.desktop.y), width: su(LAYOUT.desktop.w), opacity: 0 }}
             >
               <MiniSite viewport="desktop" page={page} spots={stageSpots(page)} spotClassName={st.spotOutline} spotChildren={crackFor} />
               <span data-pagelabel className={cn(st.layerLabel)} style={{ right: `calc(100% + ${su(10)})`, top: '46%', transformOrigin: '100% 50%' }}>
@@ -67,11 +56,11 @@ export function StageScene() {
               </span>
             </BrowserFrame>
           ))}
-          <BrowserFrame data-dev="desktop" path="/" className={st.dev} style={{ left: su(LAYOUT.desktop.x), top: su(LAYOUT.desktop.y), width: su(LAYOUT.desktop.w) }}>
+          <BrowserFrame data-dev="desktop" path="/" className={st.dev} style={{ position: 'absolute', left: su(LAYOUT.desktop.x), top: su(LAYOUT.desktop.y), width: su(LAYOUT.desktop.w) }}>
             <MiniSite viewport="desktop" page="home" visitor spots={stageSpots('desktop')} spotClassName={st.spotOutline} spotChildren={crackFor} />
             <LayerLabels labels={[['page', 'The page'], ['controls', 'Links and buttons'], ['overlay', 'Banners on top']]} />
           </BrowserFrame>
-          <PhoneFrame data-dev="phone" className={st.dev} style={{ left: su(LAYOUT.phone.x), top: su(LAYOUT.phone.y), width: su(LAYOUT.phone.w) }}>
+          <PhoneFrame data-dev="phone" className={st.dev} style={{ position: 'absolute', left: su(LAYOUT.phone.x), top: su(LAYOUT.phone.y), width: su(LAYOUT.phone.w) }}>
             <MiniSite viewport="mobile" page="home" visitor ghost radius={44} spots={stageSpots('phone')} spotClassName={st.spotOutline} spotChildren={crackFor} />
             <LayerLabels side="right" labels={[['page', 'The page'], ['controls', 'Booking bar'], ['overlay', 'Cookie banner']]} />
           </PhoneFrame>

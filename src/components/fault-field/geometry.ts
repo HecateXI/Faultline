@@ -30,7 +30,7 @@ export const FRAME = { width: 1600, height: 1000 } as const;
 export const FRAME_ASPECT = FRAME.width / FRAME.height;
 
 /** Camera of the canonical frame (degrees and world units). Scroll and states move away from it. */
-export const CAMERA = { fov: 30, yaw: 30, pitch: 30, distance: 7.0, target: [0.05, -0.36, 0.02] as const, near: 0.1, far: 40 } as const;
+export const CAMERA = { fov: 24, yaw: 30, pitch: 30, distance: 7.0, target: [0.06, -0.52, 0.02] as const, near: 0.1, far: 40 } as const;
 
 /* ------------------------------------------------------------------ random */
 
@@ -119,9 +119,9 @@ export function generateCracks(seed = 7): CrackSegment[] {
       x = nx; z = nz;
     }
   };
-  const count = 11;
+  const count = 15;
   for (let k = 0; k < count; k++) {
-    const t = 0.06 + (k / (count - 1)) * 0.88 + (r() - 0.5) * 0.05;
+    const t = 0.05 + (k / (count - 1)) * 0.9 + (r() - 0.5) * 0.04;
     const z = BLOCK.depth / 2 - t * BLOCK.depth;
     const side = k % 2 === 0 ? 1 : -1;
     const x = faultX(z) + side * 0.015;
@@ -130,19 +130,45 @@ export function generateCracks(seed = 7): CrackSegment[] {
     const strike = Math.atan2(-1, -s); // pointing to the back
     const off = (0.6 + r() * 0.6) * (r() < 0.5 ? 1 : -1);
     const angle = side > 0 ? strike - Math.PI / 2 + off * 0.5 : strike + Math.PI / 2 + off * 0.5;
-    grow(x, z, angle, 0.28 + r() * 0.5, 0.65 + r() * 0.35, 0);
+    grow(x, z, angle, 0.3 + r() * 0.55, 0.65 + r() * 0.35, 0);
   }
-  // Two isolated hairlines inside the plates, far from the fault (found only by inspection).
-  grow(-1.15, 0.35, -0.4, 0.5, 0.7, 1);
-  grow(1.05, -0.55, 2.4, 0.45, 0.7, 1);
+  // Isolated hairlines inside both plates, away from the fault: invisible at rest, found only by inspection
+  // (the lens, the beam, a pulse). A jittered 4 x 3 layout so the lens finds one wherever it goes.
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+    const x = -W + 0.25 + ((i + 0.2 + r() * 0.6) / 4) * (2 * W - 0.5);
+    const z = -D + 0.2 + ((j + 0.2 + r() * 0.6) / 3) * (2 * D - 0.4);
+    if (Math.abs(x - faultX(z)) < 0.28) continue;
+    grow(x, z, r() * Math.PI * 2, 0.3 + r() * 0.35, 0.6 + r() * 0.3, 0);
+  }
   return segs;
 }
 
+/** Cracks farther than this from a particle are ignored (the shader only reacts within ~0.05). */
+const CRACK_REACH = 0.12;
+
+/** Uniform-grid index of crack segments, so the nearest-crack query stays cheap at 120k particles. */
+export function indexCracks(segs: CrackSegment[]) {
+  const cell = 0.25;
+  const W = BLOCK.width / 2 + CRACK_REACH, D = BLOCK.depth / 2 + CRACK_REACH;
+  const cols = Math.ceil((2 * W) / cell), rows = Math.ceil((2 * D) / cell);
+  const buckets: number[][] = Array.from({ length: cols * rows }, () => []);
+  const cx = (x: number) => Math.min(cols - 1, Math.max(0, Math.floor((x + W) / cell)));
+  const cz = (z: number) => Math.min(rows - 1, Math.max(0, Math.floor((z + D) / cell)));
+  segs.forEach((s, i) => {
+    const x0 = cx(Math.min(s.ax, s.bx) - CRACK_REACH), x1 = cx(Math.max(s.ax, s.bx) + CRACK_REACH);
+    const z0 = cz(Math.min(s.az, s.bz) - CRACK_REACH), z1 = cz(Math.max(s.az, s.bz) + CRACK_REACH);
+    for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) buckets[b * cols + a].push(i);
+  });
+  return { segs, near: (x: number, z: number) => buckets[cz(z) * cols + cx(x)] };
+}
+
 /** Distance from (x, z) to the nearest crack, with the unit normal pointing from the crack to the point. */
-export function nearestCrack(x: number, z: number, segs: CrackSegment[]) {
+export function nearestCrack(x: number, z: number, index: ReturnType<typeof indexCracks>) {
   let best = 1e9, bnx = 0, bnz = 0, bs = 0;
-  for (let i = 0; i < segs.length; i++) {
-    const s = segs[i];
+  const segs = index.segs;
+  const list = index.near(x, z);
+  for (let k = 0; k < list.length; k++) {
+    const s = segs[list[k]];
     const ex = s.bx - s.ax, ez = s.bz - s.az;
     const len2 = ex * ex + ez * ez || 1e-9;
     let u = ((x - s.ax) * ex + (z - s.az) * ez) / len2;
@@ -159,7 +185,7 @@ export function nearestCrack(x: number, z: number, segs: CrackSegment[]) {
       bnx = nx; bnz = nz; bs = s.strength;
     }
   }
-  return { d: best, nx: bnx, nz: bnz, strength: bs };
+  return best > CRACK_REACH ? { d: 9, nx: 0, nz: 0, strength: 0 } : { d: best, nx: bnx, nz: bnz, strength: bs };
 }
 
 /* ------------------------------------------------------------------ fragments (Voronoi cells) */
@@ -206,8 +232,10 @@ export interface ParticleBuffers {
   crack: Float32Array;
   /** fragment centre xyz, fragment random */
   cell: Float32Array;
-  /** face, random seed, tangent axis (0 = x, 1 = z, 2 = y), visibility (1 visible at rest, 0 only when reconstructed) */
+  /** face, random seed, tangent axis (0 = x, 1 = z, 2 = y; on the faces 2 = a dot and 3 = a line along y), visibility (1 visible at rest, 0 only when reconstructed) */
   misc: Float32Array;
+  /** Spacing to the next particle on the same line (world units; 0 = a dot). Dashes are drawn this long. */
+  len: Float32Array;
 }
 
 export interface BuildSpec { count: number; rows: number; seed?: number }
@@ -215,7 +243,7 @@ export interface BuildSpec { count: number; rows: number; seed?: number }
 /** Share of particles per face. */
 const SHARE = { row: 0.47, stipple: 0.11, front: 0.24, side: 0.1, scarp: 0.05, edge: 0.03 };
 /** Small tiers: less stipple (it turns to noise when sparse), more to the lines. */
-const SHARE_LOW = { row: 0.54, stipple: 0.04, front: 0.25, side: 0.1, scarp: 0.04, edge: 0.03 };
+const SHARE_LOW = { row: 0.58, stipple: 0, front: 0.25, side: 0.1, scarp: 0.04, edge: 0.03 };
 
 /**
  * Build the particle sheet. Particles are written in a random order, so drawing only the first N of them
@@ -226,11 +254,11 @@ export async function buildParticles(spec: BuildSpec, yieldEvery?: () => Promise
   const N = Math.max(1000, Math.floor(spec.count));
   const seed = spec.seed ?? 20261210;
   const r = rng(seed);
-  const cracks = generateCracks(seed % 97);
+  const cracks = indexCracks(generateCracks(seed % 97));
   const cells = generateCells(seed % 89);
   const out: ParticleBuffers = {
     count: N,
-    position: new Float32Array(N * 3), target: new Float32Array(N * 3), normal: new Float32Array(N * 3),
+    position: new Float32Array(N * 3), target: new Float32Array(N * 3), normal: new Float32Array(N * 3), len: new Float32Array(N),
     fault: new Float32Array(N * 4), crack: new Float32Array(N * 4), cell: new Float32Array(N * 4), misc: new Float32Array(N * 4),
   };
   const cellIndex = new Uint16Array(N);
@@ -248,7 +276,7 @@ export async function buildParticles(spec: BuildSpec, yieldEvery?: () => Promise
    * Write one particle. (x, y, z) is the pre-displacement position on the intact block; `below` is the depth
    * under the top surface (for the dipping fault plane); `face`, normal and tangent axis describe it.
    */
-  const put = async (x: number, y: number, z: number, below: number, face: number, n: readonly [number, number, number], axis: number, flatY: number) => {
+  const put = async (x: number, y: number, z: number, below: number, face: number, n: readonly [number, number, number], axis: number, flatY: number, len = 0) => {
     if (k >= N) return;
     const fi = faultInfo(x, z, below);
     const side = face === FACE.scarp ? -1 : fi.d >= 0 ? 1 : -1;
@@ -268,11 +296,13 @@ export async function buildParticles(spec: BuildSpec, yieldEvery?: () => Promise
     }
     cellIndex[i] = nearestCell(x, z, side, cells);
     out.misc[i * 4] = face; out.misc[i * 4 + 1] = r(); out.misc[i * 4 + 2] = axis; out.misc[i * 4 + 3] = visible;
+    out.len[i] = len;
     if (yieldEvery && ++sinceYield >= 6000) { sinceYield = 0; await yieldEvery(); }
   };
 
   const strataDepths = strataLines();
-  const share = N < 20_000 ? SHARE_LOW : SHARE;
+  const low = N < 40_000;
+  const share = low ? SHARE_LOW : SHARE;
   const nRow = Math.floor(N * share.row), nStip = Math.floor(N * share.stipple), nFront = Math.floor(N * share.front), nSide = Math.floor(N * share.side);
   const nEdge = Math.floor(N * share.edge);
   const nScarp = N - nRow - nStip - nFront - nSide - nEdge;
@@ -284,10 +314,11 @@ export async function buildParticles(spec: BuildSpec, yieldEvery?: () => Promise
     const z0 = -D / 2 + ((j + 0.5) / rows) * D;
     const count = Math.round(perRow * (j + 1)) - Math.round(perRow * j);
     for (let i = 0; i < count; i++) {
-      const x = -W / 2 + ((i + r()) / count) * W;
+      // Stratified with a little jitter: rows read as engraved lines at every density, not as noise.
+      const x = -W / 2 + ((i + 0.5 + (r() - 0.5) * 0.6) / count) * W;
       const z = z0 + gauss(r) * (D / rows) * 0.11;
       const y = surfaceHeight(x, z) + gauss(r) * 0.0012;
-      await put(x, y, z, 0, FACE.row, surfaceNormal(x, z), 0, surfaceHeight(x, z) * FLAT);
+      await put(x, y, z, 0, FACE.row, surfaceNormal(x, z), 0, surfaceHeight(x, z) * FLAT, W / count);
     }
   }
   // 2. Stipple: tone between the rows, denser on slopes that face away from the light.
@@ -307,25 +338,54 @@ export async function buildParticles(spec: BuildSpec, yieldEvery?: () => Promise
   ];
   const lineWeight = strataDepths.reduce((a, l) => a + l.weight, 0);
   for (const f of faceSpecs) {
-    const nStippleBand = Math.floor(f.n * (N < 20_000 ? 0.13 : 0.24));
+    const nStippleBand = Math.floor(f.n * (low ? 0.13 : 0.24));
     const nLines = f.n - nStippleBand;
     for (const line of strataDepths) {
       const count = Math.round((nLines * line.weight) / lineWeight);
       for (let i = 0; i < count; i++) {
-        const [x, z] = f.at((i + r()) / count);
+        const [x, z] = f.at((i + 0.5 + (r() - 0.5) * 0.6) / count);
         const below = line.depth + gauss(r) * 0.0012;
-        await put(x, strataY(x, z, below), z, below, f.face, f.normal, f.axis, strataY(x, z, below, FLAT));
+        await put(x, strataY(x, z, below), z, below, f.face, f.normal, f.axis, strataY(x, z, below, FLAT), f.len / count);
       }
     }
     const band = STRATA[1];
-    for (let i = 0; i < nStippleBand; i++) {
-      const [x, z] = f.at(r());
-      const below = band.from + 0.012 + r() * (band.to - band.from - 0.024);
-      await put(x, strataY(x, z, below), z, below, f.face, f.normal, 2, strataY(x, z, below, FLAT));
+    if (low) {
+      // Sparse stipple turns into dirt: at low density the band is engraved as evenly dotted lines.
+      const lines = 5, per = Math.floor(nStippleBand / lines);
+      for (let l = 0; l < lines; l++) {
+        const below = band.from + ((l + 0.5) / lines) * (band.to - band.from);
+        for (let i = 0; i < per; i++) {
+          const [x, z] = f.at((i + 0.5 + (r() - 0.5) * 0.3) / per);
+          await put(x, strataY(x, z, below), z, below, f.face, f.normal, 2, strataY(x, z, below, FLAT));
+        }
+      }
+    } else {
+      for (let i = 0; i < nStippleBand; i++) {
+        const [x, z] = f.at(r());
+        const below = band.from + 0.012 + r() * (band.to - band.from - 0.024);
+        await put(x, strataY(x, z, below), z, below, f.face, f.normal, 2, strataY(x, z, below, FLAT));
+      }
     }
   }
-  // 5. Scarp: the exposed face of the left plate along the fault; its top edge is drawn crisp.
-  for (let i = 0; i < nScarp; i++) {
+  // 5. Scarp: the exposed face of the left plate along the fault; its top edge is drawn crisp. High tiers
+  // stipple the face; low tiers engrave it with hachures (short strokes down the dip), as block diagrams do.
+  const scarpLine = (z: number, below: number, axis: number, len: number) => {
+    const x = faultPlaneX(z, below) - 0.004;
+    const s = faultSlope(z);
+    const l = Math.hypot(1, s, FAULT.dipCot);
+    return put(x, surfaceHeight(faultX(z), z) - below, z, below, FACE.scarp, [1 / l, FAULT.dipCot / l, -s / l], axis, surfaceHeight(faultX(z), z) * FLAT, len);
+  };
+  if (low) {
+    const nTop = Math.floor(nScarp * 0.34);
+    for (let i = 0; i < nTop; i++) await scarpLine(D / 2 - ((i + 0.5 + (r() - 0.5) * 0.5) / nTop) * D, 0, 1, (D * 1.1) / nTop);
+    const hachures = 56, per = Math.max(3, Math.floor((nScarp - nTop) / hachures));
+    for (let h = 0; h < hachures; h++) {
+      const z = D / 2 - ((h + 0.5) / hachures) * D;
+      const reach = 0.55 + 0.45 * ((h * 7) % 3) / 2; // alternate long and short strokes
+      for (let i = 0; i < per; i++) await scarpLine(z, ((i + 0.5) / per) * FAULT.throw * reach, 3, (FAULT.throw * reach) / per);
+    }
+  }
+  for (let i = 0; !low && i < nScarp; i++) {
     const t = r();
     const z = D / 2 - t * D;
     const lr = r();
@@ -334,7 +394,7 @@ export async function buildParticles(spec: BuildSpec, yieldEvery?: () => Promise
     const x = faultPlaneX(z, below) - 0.004;
     const s = faultSlope(z);
     const l = Math.hypot(1, s, FAULT.dipCot);
-    await put(x, surfaceHeight(faultX(z), z) - below, z, below, FACE.scarp, [1 / l, FAULT.dipCot / l, -s / l], u === 0 ? 1 : 2, surfaceHeight(faultX(z), z) * FLAT);
+    await put(x, surfaceHeight(faultX(z), z) - below, z, below, FACE.scarp, [1 / l, FAULT.dipCot / l, -s / l], u === 0 ? 1 : 2, surfaceHeight(faultX(z), z) * FLAT, u === 0 ? (D * 1.1) / (nScarp * 0.34) : 0);
   }
   // 6. Silhouette edges: back and left rims of the top surface, vertical corners.
   const edges: Array<{ w: number; at: (u: number) => [number, number, number, number]; axis: number; normal: readonly [number, number, number] }> = [
@@ -348,8 +408,8 @@ export async function buildParticles(spec: BuildSpec, yieldEvery?: () => Promise
   for (const e of edges) {
     const count = Math.round((nEdge * e.w) / edgeLen);
     for (let i = 0; i < count && k < N; i++) {
-      const [x, y, z, below] = e.at((i + r()) / count);
-      await put(x, y, z, below, FACE.edge, e.normal, e.axis, e.axis === 2 ? strataY(x, z, below, FLAT) : surfaceHeight(x, z) * FLAT);
+      const [x, y, z, below] = e.at((i + 0.5 + (r() - 0.5) * 0.6) / count);
+      await put(x, y, z, below, FACE.edge, e.normal, e.axis, e.axis === 2 ? strataY(x, z, below, FLAT) : surfaceHeight(x, z) * FLAT, e.w / count);
     }
   }
   // Any rounding remainder: extra stipple.
@@ -501,15 +561,16 @@ export function buildStill({ rows = 30, samples = 44 }: { rows?: number; samples
       line(side, s.kind === 'dots' ? 'dots' : 'side', s.w);
     }
   }
-  // Scarp: the crisp upper edge and a few lines down the exposed fault face.
-  for (let u = 0; u <= 3; u++) {
-    const below = (u / 3) * FAULT.throw;
-    const pts: Array<[number, number, number]> = [];
-    for (let i = 0; i <= 28; i++) {
-      const z = D / 2 - (i / 28) * D;
-      pts.push([faultPlaneX(z, below) - 0.004, surfaceHeight(faultX(z), z) - below, z]);
-    }
-    line(pts, 'scarp', u === 0 ? 1.6 : 1);
+  // Scarp: the crisp upper edge, and hachures (short strokes down the dip) on the exposed fault face.
+  const scarpPoint = (z: number, below: number): [number, number, number] => [faultPlaneX(z, below) - 0.004, surfaceHeight(faultX(z), z) - below, z];
+  const edge: Array<[number, number, number]> = [];
+  for (let i = 0; i <= 28; i++) edge.push(scarpPoint(D / 2 - (i / 28) * D, 0));
+  line(edge, 'scarp', 1.6);
+  const hachures = 56;
+  for (let h = 0; h < hachures; h++) {
+    const z = D / 2 - ((h + 0.5) / hachures) * D;
+    const reach = 0.55 + 0.45 * ((h * 7) % 3) / 2;
+    line([scarpPoint(z, 0.004), scarpPoint(z, FAULT.throw * reach)], 'scarp', 0.9);
   }
   // Silhouette: back and left rims of the top surface, vertical corners.
   const rim = (pts: Array<[number, number, number]>) => line(pts, 'edge', 1.35);

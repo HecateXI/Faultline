@@ -1,0 +1,160 @@
+/*
+ * The interactive example ("Inspect it yourself"). Large screens: problems on the left (sticky), the device and
+ * the evidence on the right. Below 1024 px the two columns dissolve (display: contents) into one stack:
+ * device switch, device, problems, evidence.
+ */
+
+.bench { position: relative; display: grid; row-gap: 20px; }
+.left, .stage, .panel { min-width: 0; }
+
+/* lg: problems | device, with the evidence under the device; the problem list stays in view (sticky). */
+@media (min-width: 1024px) {
+  .bench {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: clamp(24px, 3vw, 48px);
+    grid-template-areas: "list stage" "list panel"; align-items: start;
+  }
+  .left { grid-area: list; position: sticky; top: 88px; display: flex; flex-direction: column; gap: 24px; }
+  .stage { grid-area: stage; }
+  .panel { grid-area: panel; }
+}
+/* xl: three columns, everything in one view: problems | device | evidence. */
+@media (min-width: 1280px) {
+  .bench { grid-template-columns: minmax(0, 3.3fr) minmax(0, 4.9fr) minmax(0, 3.8fr); grid-template-areas: "list stage panel"; }
+  .left { position: static; }
+}
+@media (max-width: 1023.98px) {
+  .left { display: contents; }
+  .switch { order: 1; }
+  .stage { order: 2; }
+  .tabsWrap { order: 3; }
+  .panel { order: 4; }
+}
+
+/* ---------------------------------------------------------------- device switch (native radios) */
+.switch { margin: 0; padding: 0; border: 1px solid var(--border-strong); border-radius: 4px; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; background: var(--surface); }
+.seg {
+  position: relative; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; cursor: pointer;
+  font-size: 0.9375rem; font-weight: 560; color: var(--text-2); user-select: none;
+  transition: background-color var(--dur-quick) var(--ease-standard), color var(--dur-quick) var(--ease-standard);
+}
+.seg + .seg { border-left: 1px solid var(--border-strong); }
+.seg:hover { background: var(--surface-2); color: var(--text); }
+.seg[data-on] { background: var(--inverse); color: var(--inverse-text); }
+.seg[data-on] :global(.diag) { color: inherit; opacity: 0.78; }
+.seg :global(.diag) { margin-left: auto; }
+.seg:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -4px; }
+@media (max-width: 380px) { .seg :global(.diag) { display: none; } }
+
+/* ---------------------------------------------------------------- problems (vertical tablist) */
+.tabs { margin-top: 12px; border-top: 1px solid var(--border-strong); }
+.tab {
+  position: relative; display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); column-gap: 10px; width: 100%; min-height: 48px;
+  padding: 13px 12px 14px 14px; text-align: left; border-bottom: 1px solid var(--border); cursor: pointer;
+  transition: background-color var(--dur-quick) var(--ease-standard);
+}
+.tab:hover { background: var(--surface-2); }
+.tab[aria-selected="true"] { background: var(--accent-soft); }
+.tab::before {
+  content: ""; position: absolute; left: 0; top: -1px; bottom: -1px; width: 3px; background: var(--accent);
+  transform: scaleY(0); transform-origin: 50% 0; transition: transform var(--dur-slow) var(--ease-reconstruct);
+}
+.tab[aria-selected="true"]::before { transform: scaleY(1); }
+.tab:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.tab > :first-child { padding-top: 2px; }
+.tabTitle { font-size: 0.9375rem; line-height: 1.35; font-weight: 560; color: var(--text); text-wrap: pretty; }
+.tab[data-off] .tabTitle { color: var(--text-3); font-weight: 500; }
+
+/* ---------------------------------------------------------------- the device stage (reserved size) */
+.stage {
+  position: relative; container-type: size; display: grid; place-items: center; overflow-x: clip;
+  height: clamp(400px, 112vw, 500px);
+}
+@media (min-width: 640px) { .stage { height: 520px; } }
+@media (min-width: 1024px) { .stage { height: auto; aspect-ratio: 16 / 10.4; } }
+@media (min-width: 1280px) { .stage { aspect-ratio: auto; height: clamp(540px, calc(100svh - 150px), 680px); } }
+/* Small screens, desktop view: the browser takes the full width and the stage hugs it. */
+@media (max-width: 1023.98px) {
+  .stage[data-vp="desktop"] { container-type: inline-size; height: auto; padding-block: 28px 4px; }
+  .stage[data-vp="desktop"] .browser { width: 100%; }
+}
+
+.phone { position: relative; container-type: inline-size; width: calc((100cqh - 56px) / 2.066); }
+.browser { position: relative; width: min(100cqw, (100cqh - 56px) / 0.632); }
+.pageIn { animation: fadeIn var(--dur-base) var(--ease-standard) both; }
+
+/* Dimension lines under the device: the scanner's viewport width, and on the overflow problem the page width. */
+.dims { margin-top: 14px; display: grid; row-gap: 6px; }
+.dimsPhone { margin-inline: 4.2cqw; }
+.dim {
+  position: relative; display: flex; justify-content: center; height: 16px; width: 100%;
+  border-inline: 1px solid var(--text-3); color: var(--text-3);
+}
+.dim::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: currentColor; opacity: 0.6; }
+.dim > span { position: relative; padding: 0 6px; background: var(--bg); line-height: 16px; color: var(--text-2); }
+.dimBad { border-color: var(--critical); color: var(--critical); animation: fadeIn var(--dur-slow) var(--ease-standard) 200ms both; }
+.dimBad > span { color: var(--critical-text); }
+
+/* ---------------------------------------------------------------- the lens (transform-only, in % of the screen) */
+.lens { position: absolute; inset: 0; container-type: size; pointer-events: none; z-index: 8; --c: var(--critical); }
+.lens[data-tone="pass"] { --c: var(--pass); }
+.edge, .corner, .tag { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: transform 640ms var(--ease-reconstruct), background-color var(--dur-base) var(--ease-standard), border-color var(--dur-base) var(--ease-standard); }
+.edge { background: var(--c); }
+/* Edges are full-size hairlines scaled DOWN to the region (scaling a tiny box up would magnify rounding). */
+.eT { width: 100cqw; height: 2px; transform: translate(calc(var(--x) * 1cqw), calc(var(--y) * 1cqh)) scaleX(calc(var(--w) / 100)); }
+.eB { width: 100cqw; height: 2px; transform: translate(calc(var(--x) * 1cqw), calc((var(--y) + var(--h)) * 1cqh - 2px)) scaleX(calc(var(--w) / 100)); }
+.eL { width: 2px; height: 100cqh; transform: translate(calc(var(--x) * 1cqw), calc(var(--y) * 1cqh)) scaleY(calc(var(--h) / 100)); }
+.eR { width: 2px; height: 100cqh; transform: translate(calc((var(--x) + var(--w)) * 1cqw - 2px), calc(var(--y) * 1cqh)) scaleY(calc(var(--h) / 100)); }
+.corner { width: 12px; height: 12px; border: 0 solid var(--focus); }
+.cTL { border-top-width: 2px; border-left-width: 2px; transform: translate(calc(var(--x) * 1cqw - 7px), calc(var(--y) * 1cqh - 7px)); }
+.cTR { border-top-width: 2px; border-right-width: 2px; transform: translate(calc((var(--x) + var(--w)) * 1cqw - 5px), calc(var(--y) * 1cqh - 7px)); }
+.cBL { border-bottom-width: 2px; border-left-width: 2px; transform: translate(calc(var(--x) * 1cqw - 7px), calc((var(--y) + var(--h)) * 1cqh - 5px)); }
+.cBR { border-bottom-width: 2px; border-right-width: 2px; transform: translate(calc((var(--x) + var(--w)) * 1cqw - 5px), calc((var(--y) + var(--h)) * 1cqh - 5px)); }
+.tag {
+  display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 7px; border-radius: 2px; white-space: nowrap;
+  font-family: var(--font-sans); font-size: 11px; font-weight: 600; letter-spacing: 0; line-height: 1;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); box-shadow: var(--shadow-sm);
+  transform: translate(calc(var(--x) * 1cqw - 7px), calc(var(--y) * 1cqh - 100% - 10px));
+}
+.tagBelow { transform: translate(calc(var(--x) * 1cqw - 7px), calc((var(--y) + var(--h)) * 1cqh + 10px)); }
+.lens:not([data-armed]) .tag { opacity: 0; }
+/* X-ray of the button the banner covers: the visitor cannot see it, the inspection can. */
+.xray { position: absolute; padding: 5px; box-sizing: border-box; animation: fadeIn var(--dur-slow) var(--ease-standard) 480ms both; }
+.xray > span {
+  display: flex; height: 100%; align-items: center; justify-content: center; border: 1.5px dashed var(--critical);
+  background: color-mix(in oklab, var(--critical-soft) 60%, transparent); color: var(--critical-text);
+  font-family: var(--font-sans); font-weight: 650; font-size: 3.6cqw; line-height: 1; white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- evidence panel */
+.panel { display: grid; row-gap: 22px; }
+@media (min-width: 640px) and (max-width: 1023.98px) { .panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; align-items: start; } }
+@media (min-width: 1024px) and (max-width: 1279.98px) { .panel { margin-top: 28px; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 32px; align-items: start; } }
+@media (min-width: 1280px) { .panel { row-gap: 18px; } }
+.panelTitle { font-family: var(--font-display); font-stretch: 112%; font-weight: 600; letter-spacing: -0.02em; font-size: clamp(1.375rem, 1.05rem + 0.9vw, 1.75rem); line-height: 1.12; text-wrap: balance; }
+
+.mag {
+  position: relative; overflow: hidden; aspect-ratio: 16 / 10; background: var(--surface-2);
+  border: 1px solid var(--border-strong); border-radius: 4px; transform-origin: 0 0;
+}
+.magRegion { position: absolute; z-index: 6; border: 2px solid var(--critical); border-radius: 2px; transition: border-color var(--dur-base) var(--ease-standard); }
+.magRegion[data-tone="pass"] { border-color: var(--pass); }
+.crack { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: crack-in 520ms var(--ease-standard) 320ms both; }
+@keyframes crack-in { from { clip-path: inset(-30% 100% -30% 0%); } to { clip-path: inset(-30% 0% -30% 0%); } }
+
+.evBox { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 10px 12px; min-width: 0; overflow-wrap: anywhere; }
+.compare { position: relative; margin-top: 8px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 20px; }
+/* The two answers sit on either side of a fault: the second one has slipped. */
+.compare::before { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: var(--critical); transform: skewX(-8deg); }
+.quote { margin: 0; padding-top: 8px; border-top: 1px solid var(--border-strong); min-width: 0; }
+.quote + .quote { transform: translateY(8px); }
+.quoteValue { display: block; font-size: 1.75rem; line-height: 1; color: var(--text); }
+
+.fixBtn[aria-pressed="true"] { border-color: var(--pass); background: var(--pass-soft); color: var(--pass-text); }
+.fixBox { display: inline-grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid currentColor; border-radius: 2px; }
+
+.nojs { display: none; }
+:global(html:not(.js)) .nojs { display: block; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* Touch: the shared lg button is 40px tall; on touch-sized screens the demo's buttons get the full 44px. */
+@media (max-width: 1023px) { .tap { min-height: 44px; } }

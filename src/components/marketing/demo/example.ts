@@ -39,6 +39,9 @@ export interface ProblemSpot {
   menuOpen?: boolean;
 }
 
+/** Where the same check was made on a viewport the problem does not affect, and passed (the demo outlines it). */
+export interface PassSpot { page: PageId; rect: Rect; note: string }
+
 export type EvidenceLine =
   | { kind: 'screenshot'; caption: string }
   | { kind: 'element'; rows: Array<[string, string]> }
@@ -63,6 +66,8 @@ export interface ExampleProblem {
   /** Viewports on which the problem happens. */
   viewports: Viewport[];
   spots: Partial<Record<Viewport, ProblemSpot>>;
+  /** Viewports where the problem does not happen: what the scan saw there instead. */
+  passes?: Partial<Record<Viewport, PassSpot>>;
   evidence: Partial<Record<Viewport, EvidenceLine[]>>;
   impact: string;
   recommendation: string;
@@ -81,6 +86,7 @@ export const PROBLEMS: ExampleProblem[] = [
     short: 'Book now covered',
     viewports: ['mobile'],
     spots: { mobile: { page: 'home', rect: { x: 12, y: 772, w: 366, h: 56 }, layer: 'controls' } },
+    passes: { desktop: { page: 'home', rect: { x: 24, y: 540, w: 470, h: 248 }, note: 'At desktop size the banner sits in a corner and “Book now” can still be clicked.' } },
     evidence: {
       mobile: [
         shot('mobile', '/'),
@@ -154,6 +160,7 @@ export const PROBLEMS: ExampleProblem[] = [
     short: 'Page slides sideways',
     viewports: ['mobile'],
     spots: { mobile: { page: 'home', rect: { x: 20, y: 372, w: 470, h: 176 }, layer: 'page' } },
+    passes: { desktop: { page: 'home', rect: { x: 52, y: 664, w: 1262, h: 66 }, note: 'At desktop size the opening hours fit on the screen.' } },
     evidence: {
       mobile: [shot('mobile', '/'), { kind: 'metric', label: 'page width on a 390 px screen', value: '490 px' }, { kind: 'element', rows: [['element', 'table.hours'], ['right edge', '490 px (screen ends at 390 px)']] }],
     },

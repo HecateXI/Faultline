@@ -1,7 +1,8 @@
 /**
  * Quality tiers. Chosen once at start from the device (cores, memory, viewport, pointer, renderer) and then
- * lowered at runtime by the frame-time probe in engine.ts (the engine draws a uniform subset of the
- * particles, so a downgrade costs nothing). Static = no WebGL: the server-rendered SVG still stays.
+ * lowered at runtime by the frame-time probe in engine.ts (it draws a subset at once, then rebuilds the
+ * particles for the lower tier in the background and swaps them in, so lines stay continuous).
+ * Static = no WebGL: the server-rendered SVG still stays.
  */
 
 export type TierName = 'xl' | 'l' | 'm' | 's';

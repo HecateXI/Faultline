@@ -1,0 +1,71 @@
+/* Closing beats: "It looks. It never touches.", who it is for + price hint, and the final scan. */
+.closing { position: relative; }
+
+/* ---------------------------------------------------------------- never */
+.never { border-top: 1px solid var(--border-strong); }
+.never li { padding: 14px 0 15px; border-bottom: 1px solid var(--border); font-size: var(--text-body-lg); line-height: 1.5; color: var(--text-2); max-width: 46ch; }
+.never strong { color: var(--text); font-weight: 600; }
+
+/* The inspection passes over real-looking controls of the fictional site and leaves them untouched. */
+.controls { position: relative; overflow: hidden; border-top: 1px solid var(--border-strong); }
+.row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 18px 0; border-bottom: 1px solid var(--border); }
+@media (min-width: 640px) { .row { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; align-items: center; } }
+.control { display: flex !important; align-items: center; gap: 8px; padding: 12px; background: var(--nq-bg); border-radius: 2px; }
+/* Seen, not pressed: the dashed outline is the "observed only" mark (same language as Not tested). */
+.control::after { content: ""; position: absolute; inset: -5px; border: 1.5px dashed var(--untested); border-radius: 3px; pointer-events: none; }
+.field { flex: 1; min-width: 0; display: flex; align-items: center; height: 40px; padding: 0 12px; background: var(--nq-white); border: 1.5px solid var(--nq-line); color: var(--nq-ink-2); font-size: 14px; white-space: nowrap; overflow: hidden; }
+.context { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--nq-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.btn { height: 40px; padding: 0 18px; font-size: 14px; white-space: nowrap; flex: none; }
+.note { display: grid; gap: 3px; }
+.note :global(.diag) { color: var(--text-3); }
+.noteText { font-size: 0.9375rem; line-height: 1.4; color: var(--text); }
+
+.beam { position: absolute; inset: 0; pointer-events: none; z-index: 2; display: none; }
+.beam::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 36px;
+  background: linear-gradient(transparent, color-mix(in oklab, var(--beam) 16%, transparent));
+  border-bottom: 2px solid var(--beam);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global(html.js) .controls .beam { display: block; transform: translateY(-100%); }
+  :global(html.js) .controls[data-inview] .beam { animation: sweep 2200ms var(--ease-settle) 150ms both; }
+  :global(html.js) .controls .control::after { opacity: 0; transition: opacity var(--dur-slow) var(--ease-standard); }
+  :global(html.js) .controls .noteText { opacity: 0.35; transition: opacity var(--dur-slow) var(--ease-standard); }
+  :global(html.js) .controls[data-inview] .control::after,
+  :global(html.js) .controls[data-inview] .noteText { opacity: 1; }
+  .row:nth-of-type(1) .control::after, .row:nth-of-type(1) .noteText { transition-delay: 500ms; }
+  .row:nth-of-type(2) .control::after, .row:nth-of-type(2) .noteText { transition-delay: 950ms; }
+  .row:nth-of-type(3) .control::after, .row:nth-of-type(3) .noteText { transition-delay: 1400ms; }
+  .row:nth-of-type(4) .control::after, .row:nth-of-type(4) .noteText { transition-delay: 1850ms; }
+}
+@keyframes sweep {
+  0% { transform: translateY(-100%); opacity: 1; }
+  92% { transform: translateY(0%); opacity: 1; }
+  100% { transform: translateY(0%); opacity: 0; }
+}
+
+/* ---------------------------------------------------------------- who + price */
+.who { border-top: 1px solid var(--border-strong); }
+.whoRow { display: grid; gap: 8px 32px; padding: 26px 0 28px; border-bottom: 1px solid var(--border); }
+@media (min-width: 1024px) {
+  .whoRow { grid-template-columns: minmax(0, 3.2fr) minmax(0, 4.6fr) minmax(0, 2fr) auto; align-items: baseline; padding: 34px 0 36px; }
+}
+.whoTitle { font-family: var(--font-display); font-stretch: 112%; font-weight: 600; letter-spacing: -0.022em; font-size: var(--text-display-s); line-height: 1.08; color: var(--text); text-wrap: balance; }
+.whoText { font-size: var(--text-body-lg); line-height: 1.55; color: var(--text-2); max-width: 48ch; }
+.whoPrice { font-size: 1rem; color: var(--text); }
+.whoPrice :global(.numeral) { font-size: 1.75rem; }
+.whoLink {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 560; color: var(--accent-text);
+  text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; text-decoration-color: color-mix(in oklab, var(--accent-text) 45%, transparent);
+  justify-self: start;
+}
+.whoLink:hover { text-decoration-color: currentColor; }
+
+/* ---------------------------------------------------------------- final */
+.final { position: relative; }
+.strata { width: 100%; height: auto; margin-top: 12%; overflow: visible; }
+.stratum { fill: var(--surface-3); }
+.slipped { transform: translateY(16px); transition: transform var(--dur-scene) var(--ease-reconstruct); }
+.faultLine { fill: none; stroke: var(--text-3); stroke-width: 1; opacity: 0.8; transition: opacity var(--dur-slow) var(--ease-standard); }
+.final:focus-within .slipped { transform: none; }
+.final:focus-within .faultLine { opacity: 0; }

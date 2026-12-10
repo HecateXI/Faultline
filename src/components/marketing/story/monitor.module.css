@@ -1,0 +1,104 @@
+/*
+ * Act 5: the monitoring seismograph. One ordered list of scans, two layouts:
+ * - below 1024 px: a vertical trace (each row draws its own segment; slipped rows sit to the right);
+ * - from 1024 px: a horizontal chart, callouts stacked in rows above the trace, week labels below.
+ */
+.act { border-top: 1px solid var(--border); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.75rem; color: var(--text-2); }
+.legend li { display: inline-flex; align-items: center; gap: 7px; }
+
+/* Scan markers: square points; colour + fill style carry the state (never colour alone). */
+.mark, .marker { display: inline-block; width: 9px; height: 9px; background: var(--text-3); box-sizing: border-box; }
+[data-state="new"] > .marker, .mark[data-state="new"],
+[data-state="back"] > .marker, .mark[data-state="back"] { background: var(--critical); }
+[data-state="open"] > .marker, .mark[data-state="open"] { background: transparent; border: 2px solid var(--critical); }
+[data-state="resolved"] > .marker, .mark[data-state="resolved"] { background: var(--pass); }
+[data-state="untested"] > .marker, .mark[data-state="untested"] { background: transparent; border: 1.5px dashed var(--untested); }
+[data-state="quiet"] > .marker { width: 5px; height: 5px; background: var(--text-3); }
+
+.chart { position: relative; margin-top: 28px; container-type: inline-size; }
+.band { display: none; }
+.trace { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.line { fill: none; stroke: var(--text-2); stroke-width: 1.5; stroke-linejoin: round; }
+.lineSlip { fill: none; stroke: var(--critical); stroke-width: 1.75; stroke-linejoin: round; }
+.fault { fill: none; stroke: var(--fracture); stroke-width: 1.25; }
+.faultSpec1 { fill: none; stroke: var(--spectral-1); stroke-width: 1.5; opacity: 0.55; }
+.faultSpec2 { fill: none; stroke: var(--spectral-4); stroke-width: 1.5; opacity: 0.6; }
+.close { fill: none; stroke: var(--pass); stroke-width: 1.25; stroke-dasharray: 2 3; }
+.head { position: absolute; top: -14px; bottom: -14px; left: 0; width: 2px; background: var(--beam); opacity: 0; pointer-events: none; }
+.update { position: absolute; top: -6px; bottom: -6px; border-left: 1px dashed var(--border-strong); }
+.update > span { position: absolute; left: 7px; bottom: 0; white-space: nowrap; color: var(--text-3); }
+
+.week { color: var(--text-3); white-space: nowrap; }
+.state { display: block; font-size: 0.8125rem; font-weight: 620; line-height: 1.2; color: var(--text); }
+[data-state="new"] .state, [data-state="back"] .state, [data-state="open"] .state { color: var(--critical-text); }
+[data-state="resolved"] .state { color: var(--pass-text); }
+.text { display: block; margin-top: 3px; font-size: 0.8125rem; line-height: 1.38; color: var(--text-2); text-wrap: pretty; }
+.untestedTag { color: var(--text-2); }
+.updateNote { font-family: var(--font-mono); font-stretch: 87.5%; font-size: 0.6875rem; color: var(--text-3); }
+
+/* ---------------------------------------------------------------- vertical (below 1024 px) */
+@media (max-width: 1023.98px) {
+  .scans { border-top: 1px solid var(--border); }
+  .scan {
+    position: relative; display: grid; grid-template-columns: 4.5rem 34px minmax(0, 1fr); align-items: start;
+    padding: 9px 0; min-height: 36px;
+  }
+  /* The trace segment of this scan: a vertical line, slipped to the right while a problem is open. */
+  .scan::before {
+    content: ""; position: absolute; top: 0; bottom: 0; left: calc(4.5rem + 8px); width: 1.5px; background: var(--text-3);
+  }
+  .scan[data-displaced]::before { left: calc(4.5rem + 22px); width: 2px; background: var(--critical); }
+  .scan[data-state="resolved"]::before { background: linear-gradient(var(--critical) 0 14px, var(--text-3) 14px); }
+  .scan[data-state="resolved"]::after {
+    content: ""; position: absolute; top: 13px; left: calc(4.5rem + 8px); width: 15px; height: 1.5px; background: var(--pass);
+  }
+  .scan[data-state="new"]::after, .scan[data-state="back"]::after {
+    content: ""; position: absolute; top: 0; left: calc(4.5rem + 7px); width: 17px; height: 1.5px; background: var(--critical); transform: skewY(-20deg); transform-origin: 0 0;
+  }
+  .week { grid-column: 1; padding-top: 3px; }
+  .marker { grid-column: 2; position: relative; z-index: 1; margin-top: 5px; margin-left: calc(8px - 3.5px); }
+  .scan[data-displaced] > .marker { margin-left: calc(22px - 3.5px); }
+  [data-state="quiet"] > .marker { margin-left: calc(8px - 1.75px); margin-top: 7px; }
+  .callout, .quietText { grid-column: 3; padding-bottom: 6px; }
+  .quietText { font-size: 0.8125rem; line-height: 1.4; color: var(--text-3); padding-top: 1px; }
+  .scan[data-state="untested"] .quietText { color: var(--text-2); }
+  .updateNote {
+    grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin: -2px 0 8px;
+  }
+  .updateNote::after { content: ""; flex: 1; border-top: 1px dashed var(--border-strong); }
+  .scan[data-state="new"], .scan[data-state="back"] { padding-top: 12px; }
+}
+
+/* ---------------------------------------------------------------- horizontal (from 1024 px) */
+@media (min-width: 1024px) {
+  .chart { --row-h: 84px; --band-h: 120px; --band-top: calc(3 * var(--row-h) + 18px); --co-w: min(300px, 23.6cqw); height: calc(var(--band-top) + var(--band-h) + 70px); margin-top: 36px; }
+  .band { display: block; position: absolute; left: 0; right: 0; top: var(--band-top); height: var(--band-h); }
+  .scans { position: absolute; inset: 0; }
+  .scan { position: absolute; top: 0; bottom: 0; left: calc((var(--i) + 0.5) / 12 * 100%); width: 0; }
+  .week { position: absolute; top: calc(var(--band-top) + var(--band-h) + 14px); transform: translateX(-50%); }
+  .marker { position: absolute; top: calc(var(--band-top) + var(--y) / 120 * var(--band-h)); left: 0; transform: translate(-50%, -50%); z-index: 2; }
+  /* A callout hangs from its row down to its scan: its border is the leader line. */
+  .callout {
+    position: absolute; left: 0; top: calc(var(--row) * var(--row-h)); width: var(--co-w);
+    height: calc(var(--band-top) + var(--y) / 120 * var(--band-h) - var(--row) * var(--row-h) - 8px);
+    padding-left: 12px; border-left: 1px solid var(--border-strong);
+  }
+  [data-state="new"] .callout, [data-state="back"] .callout, [data-state="open"] .callout { border-left-color: color-mix(in oklab, var(--critical) 70%, transparent); }
+  [data-state="resolved"] .callout { border-left-color: color-mix(in oklab, var(--pass) 70%, transparent); }
+  .calloutRight { left: auto; right: 0; padding-left: 0; padding-right: 12px; text-align: right; border-left: 0; border-right: 1px solid var(--border-strong); }
+  [data-state="back"] .calloutRight { border-right-color: color-mix(in oklab, var(--critical) 70%, transparent); }
+  [data-state="resolved"] .calloutRight { border-right-color: color-mix(in oklab, var(--pass) 70%, transparent); }
+  .quietText { position: absolute; top: calc(var(--band-top) + var(--band-h) + 32px); transform: translateX(-50%); white-space: nowrap; font-size: 0.6875rem; color: var(--text-3); }
+  [data-state="quiet"] .quietText, .untestedText, .updateNote {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+}
+@media (min-width: 1280px) { .chart { --row-h: 76px; } }
+
+/* ---------------------------------------------------------------- facts under the chart */
+.facts { margin-top: 56px; display: grid; gap: 18px; border-top: 1px solid var(--border-strong); padding-top: 18px; }
+@media (min-width: 768px) { .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 32px; } }
+.facts dt { font-size: 0.875rem; font-weight: 600; color: var(--text); }
+.facts dd { margin-top: 4px; font-size: 0.875rem; line-height: 1.5; color: var(--text-2); max-width: 34ch; }

@@ -4,6 +4,9 @@ import { JsonLd } from '@/components/marketing/layout';
 import { SITE, pageMeta } from '@/components/marketing/site';
 import { homeLd } from '@/components/marketing/structured-data';
 import { Story } from '@/components/marketing/story';
+import { Demo } from '@/components/marketing/demo';
+import { Monitor } from '@/components/marketing/story/monitor';
+import { Closing } from '@/components/marketing/story/closing';
 
 export const metadata: Metadata = pageMeta({
   title: `${SITE.name}: find out what is broken on your website before customers do`,
@@ -23,6 +26,9 @@ export default function HomePage() {
       <JsonLd data={homeLd()} />
       <Hero />
       <Story />
+      <Demo />
+      <Monitor />
+      <Closing />
     </>
   );
 }

@@ -80,11 +80,11 @@ function FlowBlock({ children }: { children: ReactNode }) {
 function FlowComposition() {
   return (
     <figure className="m-0">
-      <div aria-hidden="true" className={st.flowStage}>
-        <BrowserFrame path="/" className="absolute" style={{ left: 'calc(var(--su) * 10)', top: 'calc(var(--su) * 30)', width: 'calc(var(--su) * 760)' }}>
+      <div aria-hidden="true" className={st.flowStage} style={{ aspectRatio: '1000 / 800' }}>
+        <BrowserFrame path="/" style={{ position: 'absolute', left: 0, top: 0, width: 'calc(var(--su) * 820)' }}>
           <MiniSite viewport="desktop" page="home" />
         </BrowserFrame>
-        <PhoneFrame className="absolute" style={{ left: 'calc(var(--su) * 724)', top: 'calc(var(--su) * 150)', width: 'calc(var(--su) * 262)' }}>
+        <PhoneFrame style={{ position: 'absolute', left: 'calc(var(--su) * 742)', top: 'calc(var(--su) * 262)', width: 'calc(var(--su) * 250)' }}>
           <MiniSite viewport="mobile" page="home" radius={44} />
         </PhoneFrame>
       </div>
@@ -95,16 +95,16 @@ function FlowComposition() {
 
 /** Act 2 (flow): the phone page pulled apart into its layers. */
 function FlowExplode() {
-  const labels: Array<[string, string]> = [['page', 'The page'], ['controls', 'Links and buttons'], ['overlay', 'Cookie banner on top']];
+  const labels: Array<[string, string]> = [['page', 'The page'], ['controls', 'Links and buttons'], ['overlay', 'Cookie banner']];
   return (
     <figure className="m-0">
       <div aria-hidden="true" className={cn(st.explode, 'relative mx-auto flex aspect-[1/1] max-w-[34rem] items-center justify-center overflow-hidden sm:aspect-[5/4]')} data-observe>
-        <div className={cn(st.explodeWorld, 'relative w-[40%]')}>
+        <div className={cn(st.explodeWorld, 'relative mr-[36%] w-[36%]')}>
           <PhoneFrame>
             <MiniSite viewport="mobile" page="home" visitor ghost radius={44} />
             {labels.map(([z, text], i) => (
-              <span key={z} data-z={z} className="absolute left-[104%] flex items-center gap-2 whitespace-nowrap text-[11px] font-[560] text-ink-2 sm:text-xs" style={{ top: `${58 + i * 3}%` }}>
-                <span className="h-px w-5 bg-line-strong" />{text}
+              <span key={z} data-z={z} className="absolute left-[110%] flex items-center gap-2 whitespace-nowrap text-[11px] font-[560] text-ink-2 sm:text-xs" style={{ top: `${58 + i * 3}%` }}>
+                <span className="h-px w-9 bg-line-strong" />{text}
               </span>
             ))}
           </PhoneFrame>

@@ -260,8 +260,9 @@ function buildStage({ gsap, ScrollTrigger }: Gsap, root: HTMLElement) {
     const tx = sr.left - sRect.left, ty = sr.top - sRect.top - 1;
     const at = reconAt + 0.04 + i * 0.05;
     tl.to(pin, { x: tx, y: ty, duration: 0.26, ease: 'expo.out' }, at);
-    tl.to(rows[i], { opacity: 1, y: 0, duration: 0.16, ease: 'expo.out' }, at + 0.16);
-    tl.to(pin, { opacity: 0, duration: 0.05 }, at + 0.24);
+    tl.to(rows[i], { opacity: 1, y: 0, duration: 0.16, ease: 'expo.out' }, at + 0.12);
+    // The pin hands over to the row's badge as soon as it lands, so its wider label never sits on the row title.
+    tl.to(pin, { opacity: 0, duration: 0.04 }, at + 0.14);
   });
   // Hold on the report until the end of the track.
   tl.to({}, { duration: Math.max(0, STAGE_TOTAL - tl.duration()) });
