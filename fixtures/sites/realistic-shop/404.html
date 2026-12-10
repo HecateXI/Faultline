@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<!-- {{BRAND}} test fixture "realistic-shop". Fictional business; a false-positive control with no planted problems (see fixtures/README.md). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="faultline-fixture" content="true">
+<title>Page not found — Atelier Vlas</title>
+<meta name="description" content="Page not found.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/css/shop.css">
+<script src="/assets/js/shop.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/"><img src="/img/logo.svg" alt="" width="40" height="40"> Atelier Vlas</a>
+    <nav class="main-nav" aria-label="Main">
+      <ul>
+        <li><a href="/">Shop</a></li>
+        <li><a href="/#/category/aprons">Aprons</a></li>
+        <li><a href="/#/category/kitchen">Kitchen</a></li>
+        <li><a href="/#/category/table">Table linen</a></li>
+        <li><a href="/about">About</a></li>
+        <li><a href="/delivery">Delivery</a></li>
+        <li><a href="/contact">Contact</a></li>
+      </ul>
+    </nav>
+    <a class="basket-link" href="/cart">Basket (<span data-basket-count>0</span>)</a>
+  </div>
+</header>
+<main id="main" class="container narrow page">
+  <h1>Page not found</h1>
+  <p>Sorry, we could not find that page. <a href="/">Back to the shop</a></p>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div>
+      <h2>Atelier Vlas</h2>
+      <p>Workshop and shop: Leiestraat 9, 8500 Kortrijk<br>Wednesday–Saturday 10:00–17:30</p>
+    </div>
+    <div>
+      <h2>Customer service</h2>
+      <p>Phone: <a href="tel:+3256223344">+32 56 22 33 44</a><br>Email: <a href="mailto:hallo@ateliervlas.example">hallo@ateliervlas.example</a></p>
+    </div>
+    <div>
+      <h2>Good to know</h2>
+      <ul>
+        <li><a href="/delivery">Delivery &amp; returns</a></li>
+        <li><a href="/about">Our workshop</a></li>
+        <li><a href="/contact">Contact us</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="container">
+    <p class="copyright">© 2015–{{YEAR}} Atelier Vlas · Linen sewn in Kortrijk</p>
+    <p class="fixture-note">Demonstration site for {{BRAND}} testing — not a real business.</p>
+  </div>
+</footer>
+<div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

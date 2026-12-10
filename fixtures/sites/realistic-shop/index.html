@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<!-- {{BRAND}} test fixture "realistic-shop". Fictional business; a false-positive control with no planted problems (see fixtures/README.md). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="faultline-fixture" content="true">
+<title>Atelier Vlas — Linen aprons, tea towels and table linen</title>
+<meta name="description" content="Linen aprons, tea towels and table linen from Belgian flax, sewn in our workshop in Kortrijk.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/css/shop.css">
+<script src="/assets/js/shop.js" defer></script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Store","name":"Atelier Vlas","url":"http://127.0.0.1:4112/","telephone":"+32 56 22 33 44","email":"hallo@ateliervlas.example",
+ "address":{"@type":"PostalAddress","streetAddress":"Leiestraat 9","postalCode":"8500","addressLocality":"Kortrijk","addressCountry":"BE"},
+ "openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":["Wednesday","Thursday","Friday","Saturday"],"opens":"10:00","closes":"17:30"}]}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/"><img src="/img/logo.svg" alt="" width="40" height="40"> Atelier Vlas</a>
+    <nav class="main-nav" aria-label="Main">
+      <ul>
+        <li><a href="/" aria-current="page">Shop</a></li>
+        <li><a href="/#/category/aprons">Aprons</a></li>
+        <li><a href="/#/category/kitchen">Kitchen</a></li>
+        <li><a href="/#/category/table">Table linen</a></li>
+        <li><a href="/about">About</a></li>
+        <li><a href="/delivery">Delivery</a></li>
+        <li><a href="/contact">Contact</a></li>
+      </ul>
+    </nav>
+    <a class="basket-link" href="/cart">Basket (<span data-basket-count>0</span>)</a>
+  </div>
+</header>
+<main id="main">
+<section class="hero">
+  <div class="container hero-inner">
+    <div>
+      <p class="eyebrow">Woven and sewn in Kortrijk</p>
+      <h1>Linen for kitchen and table</h1>
+      <p class="lead">Aprons, tea towels and table linen from Belgian flax, sewn in our workshop on the Leie.</p>
+      <p><a class="btn" href="#/category/all">Shop the collection</a></p>
+    </div>
+    <img src="/img/hero-linen.svg" alt="Folded linen tea towels in natural and indigo" width="480" height="340">
+  </div>
+</section>
+<section class="container shop" aria-labelledby="grid-title">
+  <div class="grid-head">
+    <h2 id="grid-title">All products</h2>
+    <button type="button" id="filter-toggle" class="btn btn-outline btn-small" aria-expanded="false" aria-controls="category-chips">Filter</button>
+  </div>
+  <ul id="category-chips" class="chips">
+    <li><a href="#/category/all">All</a></li>
+    <li><a href="#/category/aprons">Aprons</a></li>
+    <li><a href="#/category/kitchen">Kitchen</a></li>
+    <li><a href="#/category/table">Table linen</a></li>
+  </ul>
+  <div id="product-grid" class="product-grid" aria-live="polite"></div>
+  <noscript><p>Our shop needs JavaScript to show the products. You can also <a href="/contact">contact us</a> to order by email.</p></noscript>
+</section>
+<section class="container band">
+  <h2>Free delivery in Belgium from EUR 50</h2>
+  <p>Orders leave the workshop within two working days. Below EUR 50 delivery in Belgium costs EUR 4.95. <a href="/delivery">Delivery and returns</a></p>
+</section>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div>
+      <h2>Atelier Vlas</h2>
+      <p>Workshop and shop: Leiestraat 9, 8500 Kortrijk<br>Wednesday–Saturday 10:00–17:30</p>
+    </div>
+    <div>
+      <h2>Customer service</h2>
+      <p>Phone: <a href="tel:+3256223344">+32 56 22 33 44</a><br>Email: <a href="mailto:hallo@ateliervlas.example">hallo@ateliervlas.example</a></p>
+    </div>
+    <div>
+      <h2>Good to know</h2>
+      <ul>
+        <li><a href="/delivery">Delivery &amp; returns</a></li>
+        <li><a href="/about">Our workshop</a></li>
+        <li><a href="/contact">Contact us</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="container">
+    <p class="copyright">© 2015–{{YEAR}} Atelier Vlas · Linen sewn in Kortrijk</p>
+    <p class="fixture-note">Demonstration site for {{BRAND}} testing — not a real business.</p>
+  </div>
+</footer>
+<div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

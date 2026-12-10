@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<!-- {{BRAND}} test fixture "realistic-multilingual". Fictional business; a false-positive control with no planted problems (see fixtures/README.md). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="faultline-fixture" content="true">
+<title>Contact — Kanaal Translations</title>
+<meta name="description" content="Contact Kanaal Translations in Brussels or ask for a quote.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="alternate" hreflang="nl-BE" href="http://127.0.0.1:4113/contact">
+<link rel="alternate" hreflang="fr-BE" href="http://127.0.0.1:4113/fr/contact">
+<link rel="alternate" hreflang="en" href="http://127.0.0.1:4113/en/contact">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/en/"><img src="/img/logo.svg" alt="" width="40" height="40"> Kanaal Translations</a>
+    <nav class="main-nav" aria-label="Main">
+      <ul>
+        <li><a href="/en/">Home</a></li>
+        <li><a href="/en/blog/">Blog</a></li>
+        <li><a href="/en/contact" aria-current="page">Contact</a></li>
+      </ul>
+    </nav>
+    <ul class="lang-switch" aria-label="Language"><li><a href="/contact" lang="nl" hreflang="nl">NL</a></li><li><a href="/fr/contact" lang="fr" hreflang="fr">FR</a></li><li><a href="/en/contact" lang="en" hreflang="en" aria-current="true">EN</a></li></ul>
+  </div>
+</header>
+<main id="main">
+<div class="container narrow page">
+  <h1>Contact</h1>
+  <p class="lead">Call, email or send us your text: you will have a quote within one working day.</p>
+  <dl class="facts">
+      <dt>Phone</dt><dd><a href="tel:+3221234567">+32 2 123 45 67</a></dd>
+      <dt>Email</dt><dd><a href="mailto:kantoor@kanaal-vertalingen.example">kantoor@kanaal-vertalingen.example</a></dd>
+      <dt>Address</dt><dd>Rue de Flandre / Vlaamsesteenweg 58, 1000 Brussels</dd>
+      <dt>Opening hours</dt><dd>Mon-Fri 9am-5pm</dd>
+    </dl>
+  <h2>Ask for a quote</h2>
+  <form id="quote" method="post" action="/offerte-aanvraag" class="contact-form">
+    <input type="hidden" name="lang" value="en">
+    <div class="field"><label for="e-name">Name</label><input id="e-name" name="name" autocomplete="name" required></div>
+    <div class="field"><label for="e-email">Email address</label><input id="e-email" name="email" type="email" autocomplete="email" required></div>
+    <div class="field"><label for="e-langs">Languages (from – to)</label><input id="e-langs" name="languages"></div>
+    <div class="field"><label for="e-question">Your question</label><textarea id="e-question" name="question" rows="5" required></textarea></div>
+    <p><button type="submit" class="btn">Send</button></p>
+  </form>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div><h2>Kanaal Translations</h2><p>Rue de Flandre / Vlaamsesteenweg 58, 1000 Brussels</p></div>
+    <div><h2>Contact</h2><p>Phone: <a href="tel:+3221234567">+32 2 123 45 67</a><br>Email: <a href="mailto:kantoor@kanaal-vertalingen.example">kantoor@kanaal-vertalingen.example</a><br>Opening hours: Mon-Fri 9am-5pm</p></div>
+  </div>
+  <div class="container">
+    <p class="copyright">© {{YEAR}} Kanaal BV</p>
+    <p class="fixture-note" lang="en">Demonstration site for {{BRAND}} testing — not a real business.</p>
+  </div>
+</footer>
+</body>
+</html>

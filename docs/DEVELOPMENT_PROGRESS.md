@@ -13,7 +13,7 @@ Updated 2026-12-10. Honest status; "verified" means tested for real, not just wr
 ## In progress (background workflows)
 | Workstream | Status |
 |---|---|
-| Frontend overhaul | remaining pages + site chrome, signed-in app, then art-director critique, fixes, release QA |
+| Visual identity: **Liquid Aurora** (founder request 2026-12-10; supersedes the Controlled Fracture look) | shared GPU stage + Particle, Liquid Glass and Aurora engines; homepage + scan experience; all pages; restrained app/report; video-based critique, fixes, release QA. The signed-in app is being finished in parallel |
 | Detection engine accuracy | collector + analyzer done; fixture sites (incl. false-positive controls), accuracy harness, security audit, false-positive audit |
 | Growth Engine | research done (compliance matrix, providers); architecture, pipeline, comms, analytics, lead report, Mission Control admin, security + compliance verification |
 | Brand | founder chose **Nullora** (2026-12-10); trademark/conflict check of Nullora running |

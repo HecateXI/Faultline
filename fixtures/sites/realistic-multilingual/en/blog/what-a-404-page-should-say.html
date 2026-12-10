@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<!-- {{BRAND}} test fixture "realistic-multilingual". Fictional business; a false-positive control with no planted problems (see fixtures/README.md). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="faultline-fixture" content="true">
+<title>What a 404 page should say — Kanaal Translations</title>
+<meta name="description" content="Three short sentences that keep a lost visitor on your website, in Dutch, French and English.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/en/"><img src="/img/logo.svg" alt="" width="40" height="40"> Kanaal Translations</a>
+    <nav class="main-nav" aria-label="Main">
+      <ul>
+        <li><a href="/en/">Home</a></li>
+        <li><a href="/en/blog/">Blog</a></li>
+        <li><a href="/en/contact">Contact</a></li>
+      </ul>
+    </nav>
+    <ul class="lang-switch" aria-label="Language"><li><a href="/" lang="nl" hreflang="nl">NL</a></li><li><a href="/fr/" lang="fr" hreflang="fr">FR</a></li><li><a href="/en/" lang="en" hreflang="en" aria-current="true">EN</a></li></ul>
+  </div>
+</header>
+<main id="main">
+<article class="container narrow page post">
+  <p class="meta"><a href="/en/blog/">Blog</a> · 12 November 2026 · Website translation</p>
+  <h1>What a 404 page should say</h1>
+  <p class="lead">When a visitor follows an old link, your website shows its "page not found" page. Most of those pages are an apology and a dead end. Here is what we put on the error pages we translate for our clients.</p>
+  <h2>1. Say what happened, in plain words</h2>
+  <p>Skip the technical code in the headline. "Error 404" means nothing to most people. Compare:</p>
+  <blockquote><p>Error 404. The requested URL was not found on this server.</p></blockquote>
+  <blockquote><p>Sorry, we can’t find that page. It may have moved, or the link may be out of date.</p></blockquote>
+  <p>The second version tells the visitor what happened and that it is not their fault.</p>
+  <h2>2. Offer a way forward</h2>
+  <p>Link to your home page, your most visited pages and a search box. A lost visitor who finds the opening hours is not lost any more.</p>
+  <h2>3. Translate it like any other page</h2>
+  <p>A bilingual website needs a bilingual error page. In Brussels we usually show all three languages on the same page:</p>
+  <ul>
+    <li lang="nl">Pagina niet gevonden. Misschien is ze verhuisd: probeer onze startpagina.</li>
+    <li lang="fr">Page introuvable. Elle a peut-être été déplacée : essayez notre page d’accueil.</li>
+    <li>Page not found. It may have moved: try our home page.</li>
+  </ul>
+  <h2>One technical detail</h2>
+  <p>The error page must still answer with HTTP status 404. If it answers with status 200 (a "soft 404"), search engines keep the broken address in their index and monitoring tools cannot tell that the link is broken.</p>
+  <p>Want your error pages, forms and buttons translated as carefully as your home page? <a href="/en/contact#quote">Ask us for a quote</a>.</p>
+</article>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div><h2>Kanaal Translations</h2><p>Rue de Flandre / Vlaamsesteenweg 58, 1000 Brussels</p></div>
+    <div><h2>Contact</h2><p>Phone: <a href="tel:+3221234567">+32 2 123 45 67</a><br>Email: <a href="mailto:kantoor@kanaal-vertalingen.example">kantoor@kanaal-vertalingen.example</a><br>Opening hours: Mon-Fri 9am-5pm</p></div>
+  </div>
+  <div class="container">
+    <p class="copyright">© {{YEAR}} Kanaal BV</p>
+    <p class="fixture-note" lang="en">Demonstration site for {{BRAND}} testing — not a real business.</p>
+  </div>
+</footer>
+</body>
+</html>

@@ -252,7 +252,12 @@ describe('ai_call gate and budget ledger', () => {
     // Settle one reservation at its real (lower) cost: the freed budget can be reserved again.
     expect(await settleAiUsage(first.reservation!.aiUsageId!, { inputTokens: 4000, outputTokens: 600, costEur: 0.002 })).toBe(true);
     expect((await canPerform('ai_call', ai({ estimatedCostEur: 0.99 }), { consume: true })).ok).toBe(true);
-    expect((await db().select().from(schema.growthNotifications)).map((n) => n.dedupeKey).sort()).toEqual([`ai_budget:${localDay(new Date(), 'Europe/Brussels').slice(0, 7)}:50`]);
+    expect(await db().select().from(schema.growthNotifications)).toEqual([]); // ~EUR 4 of 20: below 50%
+    // Drafting has its own 60% share (EUR 12): a EUR 7 reservation takes the month past 50% -> one alert, once.
+    expect((await canPerform('ai_call', ai({ purpose: 'draft_message', estimatedCostEur: 7 }), { consume: true })).ok).toBe(true);
+    expect((await canPerform('ai_call', ai({ purpose: 'draft_message', estimatedCostEur: 0.5 }), { consume: true })).ok).toBe(true);
+    expect((await db().select().from(schema.growthNotifications)).map((n) => n.dedupeKey)).toEqual([`ai_budget:${localDay(new Date(), 'Europe/Brussels').slice(0, 7)}:50`]);
+    expect(await canPerform('ai_call', ai({ purpose: 'draft_message', estimatedCostEur: 5 }), { consume: true })).toMatchObject({ ok: false, reason: 'ai_task_budget_exceeded' });
   });
 
   it('caps AI drafts per lead', async () => {
@@ -448,7 +453,10 @@ describe('audit and data isolation', () => {
   it('the tenant role cannot read any growth table', async () => {
     const tables = (await db().execute(sql`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND (tablename LIKE 'growth\\_%' OR tablename = 'lead_scan_facts')`)) as unknown as Array<{ tablename: string }>;
     expect(tables.length).toBe(30);
-    for (const t of tables) await expect(appDb().execute(sql.raw(`SELECT 1 FROM ${t.tablename} LIMIT 1`)), t.tablename).rejects.toThrow(/permission denied/);
+    for (const t of tables) {
+      const err = await appDb().execute(sql.raw(`SELECT 1 FROM ${t.tablename} LIMIT 1`)).then(() => null, (e: Error & { cause?: Error }) => e);
+      expect(`${err?.message} ${err?.cause?.message}`, t.tablename).toMatch(/permission denied/);
+    }
   });
 });
 

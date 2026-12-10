@@ -1,0 +1,51 @@
+/* Kanaal — trilingual translation agency in Brussels (fixture: realistic-multilingual, a false-positive control). */
+:root { --bg: #f8f9fb; --text: #1b2433; --muted: #4b5565; --surface: #ffffff; --border: #d9dee7; --accent: #1f4e9c; --accent-dark: #173c78; --on-accent: #ffffff; --footer-bg: #1b2433; --footer-text: #eef1f6; --footer-link: #b9cdf2; --radius: 8px; }
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; font-size: 17px; line-height: 1.6; color: var(--text); background: var(--bg); }
+h1, h2, h3 { line-height: 1.2; margin: 0 0 .5em; }
+h1 { font-size: clamp(30px, 5vw, 42px); }
+h2 { font-size: clamp(22px, 3vw, 28px); }
+p, ul { margin: 0 0 1em; }
+img { max-width: 100%; height: auto; display: block; }
+a { color: var(--accent-dark); }
+main p a, main li a, main dd a { display: inline-block; padding: 2px 0; }
+.container { max-width: 1060px; margin: 0 auto; padding: 0 20px; }
+.narrow { max-width: 760px; }
+.page { padding-top: 36px; padding-bottom: 56px; }
+.section { margin-top: 40px; margin-bottom: 40px; }
+.skip { position: absolute; left: 12px; top: -64px; z-index: 50; background: var(--accent); color: var(--on-accent); padding: 10px 16px; }
+.skip:focus { top: 12px; }
+.site-header { background: var(--surface); border-bottom: 1px solid var(--border); }
+.header-inner { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; padding-top: 10px; padding-bottom: 10px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; color: var(--text); text-decoration: none; min-height: 44px; margin-right: auto; }
+.main-nav ul, .lang-switch { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; }
+.main-nav a, .lang-switch a { display: inline-block; padding: 10px 10px; color: var(--text); text-decoration: none; }
+.main-nav a[aria-current="page"], .main-nav a:hover { text-decoration: underline; }
+.lang-switch a { font-weight: 700; font-size: 15px; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; min-width: 44px; text-align: center; }
+.lang-switch a[aria-current="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn { display: inline-block; padding: 12px 22px; min-height: 48px; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); text-decoration: none; border: 2px solid var(--accent); font: inherit; font-weight: 700; cursor: pointer; }
+.btn:hover { background: var(--accent-dark); }
+.hero { background: linear-gradient(135deg, #e8eefb, #f8f9fb); border-bottom: 1px solid var(--border); padding: 48px 0 32px; }
+.eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: 14px; font-weight: 700; color: var(--accent-dark); }
+.lead { font-size: 19px; color: var(--muted); max-width: 680px; }
+table { border-collapse: collapse; width: 100%; max-width: 640px; background: var(--surface); }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+td { white-space: nowrap; }
+dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; }
+dl.facts dt { font-weight: 700; }
+dl.facts dd { margin: 0; }
+form .field { margin-bottom: 16px; }
+label { display: block; font-weight: 600; margin-bottom: 4px; }
+input, textarea { width: 100%; padding: 10px 12px; font: inherit; color: var(--text); background: #fff; border: 1px solid #6b7486; border-radius: 6px; min-height: 44px; }
+.meta { color: var(--muted); font-size: 15px; }
+blockquote { margin: 0 0 1em; padding: 12px 18px; border-left: 4px solid var(--accent); background: var(--surface); }
+blockquote p { margin: 0; }
+.post-summary { border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+.site-footer { background: var(--footer-bg); color: var(--footer-text); padding: 36px 0 28px; font-size: 15px; }
+.site-footer a { color: var(--footer-link); display: inline-block; padding: 4px 0; }
+.site-footer h2 { font-size: 17px; }
+.footer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; }
+.copyright { margin: 20px 0 6px; }
+.fixture-note { font-size: 14px; margin: 0; }
+@media (max-width: 760px) { body { font-size: 16px; } .header-inner { gap: 4px 12px; } .main-nav a { padding: 10px 8px; } }

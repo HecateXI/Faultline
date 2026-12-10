@@ -1,0 +1,70 @@
+[
+ {
+  "slug": "linen-apron",
+  "categoryLabel": "Aprons",
+  "name": "Linen apron",
+  "category": "aprons",
+  "price": 29.0,
+  "was": 39.0,
+  "image": "/img/products/linen-apron.svg",
+  "colour": "Natural",
+  "size": "One size, adjustable neck strap",
+  "description": "A full-length apron in heavy washed linen with two deep pockets and long ties."
+ },
+ {
+  "slug": "bib-apron",
+  "categoryLabel": "Aprons",
+  "name": "Striped bib apron",
+  "category": "aprons",
+  "price": 34.0,
+  "image": "/img/products/bib-apron.svg",
+  "colour": "Indigo stripe",
+  "size": "One size",
+  "description": "Woven indigo stripes, a chest pocket for a pen and cross-back straps that do not pull on your neck."
+ },
+ {
+  "slug": "tea-towel-set",
+  "categoryLabel": "Kitchen",
+  "name": "Tea towels, set of 3",
+  "category": "kitchen",
+  "price": 24.0,
+  "image": "/img/products/tea-towel-set.svg",
+  "colour": "Natural, indigo and rust",
+  "size": "50 × 70 cm",
+  "description": "Absorbent linen tea towels that dry glasses without lint. They get softer with every wash."
+ },
+ {
+  "slug": "bread-bag",
+  "categoryLabel": "Kitchen",
+  "name": "Bread bag",
+  "category": "kitchen",
+  "price": 14.5,
+  "image": "/img/products/bread-bag.svg",
+  "colour": "Natural",
+  "size": "30 × 40 cm",
+  "description": "Keeps a sourdough loaf fresh for days. Drawstring closure, machine washable."
+ },
+ {
+  "slug": "napkins-set",
+  "categoryLabel": "Table linen",
+  "name": "Napkins, set of 4",
+  "category": "table",
+  "price": 32.0,
+  "was": 36.0,
+  "image": "/img/products/napkins-set.svg",
+  "colour": "Sage",
+  "size": "45 × 45 cm",
+  "description": "Stonewashed linen napkins with mitred corners, for every day and for guests."
+ },
+ {
+  "slug": "tablecloth",
+  "categoryLabel": "Table linen",
+  "name": "Tablecloth",
+  "category": "table",
+  "price": 89.0,
+  "image": "/img/products/tablecloth.svg",
+  "colour": "Natural",
+  "size": "150 × 250 cm",
+  "description": "A heavy linen tablecloth for a table for six to eight people, hemmed by hand."
+ }
+]

@@ -71,7 +71,8 @@ export const COMPLETE_SENDER: GrowthConfig['sender'] = {
 
 export async function makeBusiness(opts: { host?: string; country?: string; status?: 'new' | 'qualified' | 'in_outreach' | 'do_not_contact' } = {}): Promise<{ id: string; hostname: string }> {
   seq++;
-  const hostname = opts.host ?? `biz${seq}-${randomToken(3).toLowerCase().replace(/[^a-z0-9]/g, 'x')}.example.com`;
+  // Each test business gets its OWN registrable domain (suppression and touch limits are domain-wide).
+  const hostname = opts.host ?? `www.gt${seq}${randomToken(4).toLowerCase().replace(/[^a-z0-9]/g, 'x')}.be`;
   const [b] = await db().insert(schema.growthBusinesses).values({
     name: `Business ${seq}`, website: `https://${hostname}/`, hostname, registrableDomain: registrableDomain(hostname), country: opts.country ?? 'BE',
     discoveryChannel: 'manual', status: opts.status ?? 'qualified', entityType: 'legal_person',

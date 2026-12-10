@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<!-- {{BRAND}} test fixture "realistic-multilingual". Fictional business; a false-positive control with no planted problems (see fixtures/README.md). -->
+<html lang="fr-BE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="faultline-fixture" content="true">
+<title>Contact — Bureau de traduction Kanaal</title>
+<meta name="description" content="Contact et demande de devis au Bureau de traduction Kanaal à Bruxelles.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="alternate" hreflang="nl-BE" href="http://127.0.0.1:4113/contact">
+<link rel="alternate" hreflang="fr-BE" href="http://127.0.0.1:4113/fr/contact">
+<link rel="alternate" hreflang="en" href="http://127.0.0.1:4113/en/contact">
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/fr/"><img src="/img/logo.svg" alt="" width="40" height="40"> Bureau de traduction Kanaal</a>
+    <nav class="main-nav" aria-label="Menu principal">
+      <ul>
+        <li><a href="/fr/">Accueil</a></li>
+        <li><a href="/fr/contact" aria-current="page">Contact</a></li>
+      </ul>
+    </nav>
+    <ul class="lang-switch" aria-label="Langue"><li><a href="/contact" lang="nl" hreflang="nl">NL</a></li><li><a href="/fr/contact" lang="fr" hreflang="fr" aria-current="true">FR</a></li><li><a href="/en/contact" lang="en" hreflang="en">EN</a></li></ul>
+  </div>
+</header>
+<main id="main">
+<div class="container narrow page">
+  <h1>Contact</h1>
+  <p class="lead">Appelez-nous, écrivez-nous ou envoyez-nous votre texte : vous recevez un devis dans un délai d’un jour ouvrable.</p>
+  <dl class="facts">
+      <dt>Téléphone</dt><dd><a href="tel:+3221234567">02 123 45 67</a></dd>
+      <dt>E-mail</dt><dd><a href="mailto:kantoor@kanaal-vertalingen.example">kantoor@kanaal-vertalingen.example</a></dd>
+      <dt>Adresse</dt><dd>Rue de Flandre 58, 1000 Bruxelles</dd>
+      <dt>Heures d'ouverture</dt><dd>lun-ven 9h-17h</dd>
+    </dl>
+  <h2>Demander un devis</h2>
+  <form id="devis" method="post" action="/offerte-aanvraag" class="contact-form">
+    <input type="hidden" name="lang" value="fr">
+    <div class="field"><label for="f-name">Nom</label><input id="f-name" name="name" autocomplete="name" required></div>
+    <div class="field"><label for="f-email">Adresse e-mail</label><input id="f-email" name="email" type="email" autocomplete="email" required></div>
+    <div class="field"><label for="f-langs">Langues (de – vers)</label><input id="f-langs" name="languages"></div>
+    <div class="field"><label for="f-question">Votre question</label><textarea id="f-question" name="question" rows="5" required></textarea></div>
+    <p><button type="submit" class="btn">Envoyer</button></p>
+  </form>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div><h2>Bureau de traduction Kanaal</h2><p>Rue de Flandre 58, 1000 Bruxelles</p></div>
+    <div><h2>Contact</h2><p>Téléphone: <a href="tel:+3221234567">02 123 45 67</a><br>E-mail: <a href="mailto:kantoor@kanaal-vertalingen.example">kantoor@kanaal-vertalingen.example</a><br>Heures d'ouverture : lun-ven 9h-17h</p></div>
+  </div>
+  <div class="container">
+    <p class="copyright">© {{YEAR}} Kanaal BV</p>
+    <p class="fixture-note" lang="en">Demonstration site for {{BRAND}} testing — not a real business.</p>
+  </div>
+</footer>
+</body>
+</html>

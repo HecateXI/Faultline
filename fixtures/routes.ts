@@ -158,7 +158,7 @@ async function wordpressCanonical(ctx: FixtureContext) {
   if (!(await ctx.file(pathname))) await ctx.file('404.html', 404);
 }
 
-interface ShopProduct { slug: string; name: string; category: string; price: number; was?: number; image: string; colour: string; size: string; description: string }
+interface ShopProduct { slug: string; name: string; category: string; categoryLabel: string; price: number; was?: number; image: string; colour: string; size: string; description: string }
 
 let productCache: { root: string; list: ShopProduct[] } | null = null;
 function shopProducts(root: string): ShopProduct[] {
@@ -180,7 +180,8 @@ async function shopProductPage(ctx: FixtureContext) {
   const html = template
     .replaceAll('{{SLUG}}', esc(product.slug)).replaceAll('{{NAME}}', esc(product.name)).replaceAll('{{IMAGE}}', esc(product.image))
     .replaceAll('{{PRICE_HTML}}', priceHtml).replaceAll('{{PRICE}}', eur(product.price)).replaceAll('{{COLOUR}}', esc(product.colour))
-    .replaceAll('{{SIZE}}', esc(product.size)).replaceAll('{{DESCRIPTION}}', esc(product.description)).replaceAll('{{CATEGORY}}', esc(product.category));
+    .replaceAll('{{SIZE}}', esc(product.size)).replaceAll('{{DESCRIPTION}}', esc(product.description)).replaceAll('{{CATEGORY}}', esc(product.category))
+    .replaceAll('{{CATEGORY_LABEL_LOWER}}', esc(product.categoryLabel.toLowerCase())).replaceAll('{{CATEGORY_LABEL}}', esc(product.categoryLabel));
   ctx.html(200, html);
 }
 
