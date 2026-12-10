@@ -57,15 +57,15 @@ export function SideNav({ data }: { data: ShellData }) {
 export function BottomNav({ data }: { data: ShellData }) {
   const path = usePathname();
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] lg:hidden">
-      <ul className="mx-auto grid max-w-xl grid-cols-5">
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden">
+      <ul className="app-bottombar mx-auto grid max-w-xl grid-cols-5 rounded-2xl">
         {NAV.map((n) => {
           const Icon = n.icon;
           const active = isActive(path, n.href, 'exact' in n ? n.exact : false);
           return (
             <li key={n.href}>
               <Link href={n.href} aria-current={active ? 'page' : undefined}
-                className="app-tab relative flex h-14 flex-col items-center justify-center gap-1 text-2xs font-[560] text-ink-3">
+                className="app-tab relative flex h-14 flex-col items-center justify-center gap-1 rounded-2xl text-2xs font-[560] text-ink-3 transition-colors duration-(--dur-quick) active:bg-surface-2">
                 <span className="relative">
                   <Icon size={20} />
                   {n.href === '/app/scans' && data.counts.running > 0 && <span className="live-dot absolute -top-0.5 -right-1.5" aria-hidden="true" />}

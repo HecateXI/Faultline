@@ -96,12 +96,11 @@
     var bar = document.querySelector('.sticky-buy');
     if (bar) {
       bar.querySelector('[data-add]').addEventListener('click', function () { add(addBtn.getAttribute('data-slug'), 1); });
-      if ('IntersectionObserver' in window) {
-        new IntersectionObserver(function (entries) {
-          var e = entries[0];
-          bar.hidden = e.isIntersecting || e.boundingClientRect.top > 0;
-        }).observe(addBtn);
-      }
+      // Shown only once the main button has scrolled up out of view, so the bar never duplicates or covers it.
+      var syncBar = function () { bar.hidden = addBtn.getBoundingClientRect().bottom >= 0; };
+      window.addEventListener('scroll', syncBar, { passive: true });
+      window.addEventListener('resize', syncBar);
+      syncBar();
     }
   }
 

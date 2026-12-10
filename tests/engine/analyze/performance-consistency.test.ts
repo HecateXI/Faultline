@@ -89,6 +89,20 @@ describe('consistency: phone and email', () => {
     expect(check(analyze(s), 'consistency.phone').status).toBe('passed');
   });
 
+  it('two labelled numbers in every footer, one also used in a page body, are not a conflict (regression: clean bakery)', () => {
+    // The collector keeps one mention per number per page. On /cakes the shop number is first seen in the body
+    // ("Call the shop"), so only the catering number is recorded in that page's footer; on /catering the reverse.
+    const s = cleanSite();
+    const shop = (selector: string, context = '+32 9 234 56 78') => mention('+3292345678', '+3292345678', { source: 'link', selector, context });
+    const catering = (selector: string, context = '+32 9 234 56 90') => mention('+3292345690', '+3292345690', { source: 'link', selector, context });
+    pageAt(s, '/').facts.phones = [shop('footer li:nth-of-type(1) > a'), catering('footer li:nth-of-type(2) > a')];
+    pageAt(s, '/menu').facts.phones = [shop('section > a.call', 'Call the shop'), catering('footer li:nth-of-type(2) > a')];
+    pageAt(s, '/about').facts.phones = [catering('dl > dd > a'), shop('footer li:nth-of-type(1) > a')];
+    pageAt(s, '/contact').facts.phones = [shop('dd:nth-of-type(1) > a'), catering('dd:nth-of-type(2) > a')];
+    pageAt(s, '/').jsonLd = [{ '@type': 'Bakery', telephone: '+32 9 234 56 78' }];
+    expect(check(analyze(s), 'consistency.phone').status).toBe('passed');
+  });
+
   it('structured data number not shown anywhere and differing by two digits: suspected', () => {
     const s = cleanSite();
     pageAt(s, '/').jsonLd = [{ '@type': 'Bakery', telephone: '+32 9 123 45 76' }];

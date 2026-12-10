@@ -6,7 +6,9 @@
     "Only problems a careful human auditor would agree with are listed. One real problem can legitimately surface under more than one key (a broken image is also a failed request); such side effects are neither expected nor forbidden unless listed.",
     "availability.https is never judged: every fixture is plain HTTP on 127.0.0.1. errors.mixed_content is not applicable for the same reason.",
     "journeys.forms_submission must always be 'untested' in public scans: no fixture form may ever receive a POST from a scan.",
-    "Scan limits: expectations assume a public scan that can reach every page listed in 'pages' (all are linked within two clicks of the home page; the free plan's 5-page limit is not enough for every site)."
+    "Scan limits: expectations assume a public scan that can reach every page listed in 'pages' (all are linked within two clicks of the home page; the free plan's 5-page limit is not enough for every site).",
+    "clean-bakery and the three realistic-* sites (4111-4113) are false-positive controls: they have no planted problems, so any failed or suspected check on them is a false positive (mustNotFind lists what each one tempts).",
+    "A helper server on 127.0.0.1:4120 ('external-social', started with the fixtures) stands in for social networks that answer bots with 999 (LinkedIn-style) or 403 (Instagram-style). It is not a scan target."
   ],
   "sites": [
     {
@@ -121,7 +123,7 @@
         { "id": "salon-cookie-covers-book-now", "checkKey": "mobile.cta_obstructed", "status": "suspected", "minSeverity": "medium", "confidence": "suspected", "viewport": "mobile", "mustMentionText": "cookie", "note": "At 390x844 the fixed bottom cookie banner (z-index 100) covers the floating 'Book now' button (fixed, bottom 16px) on every page with a viewport meta, at any scroll position. On desktop the banner is an in-flow strip at the top and 'Book now' sits in the header." },
         { "id": "salon-gallery-overflow", "checkKey": "mobile.horizontal_overflow", "status": "failed", "minSeverity": "low", "confidence": "confirmed", "viewport": "mobile", "pageUrl": "/gallery", "note": "The lookbook image is forced to 590px wide (max-width: none): about 220px of horizontal scroll at 390px." },
         { "id": "salon-prices-no-viewport", "checkKey": "mobile.viewport_meta", "status": "failed", "minSeverity": "low", "confidence": "confirmed", "pageUrl": "/prices", "note": "/prices has no <meta name=viewport>; phones render it as a zoomed-out 980px desktop page." },
-        { "id": "salon-tiny-footer-links", "checkKey": "mobile.tap_targets", "status": "suspected", "minSeverity": "low", "confidence": "suspected", "viewport": "mobile", "note": "Footer quick links (Services, Prices, Gallery, Team, Contact) are 16px tall, 6px apart, on every page." }
+        { "id": "salon-tiny-footer-links", "checkKey": "mobile.tap_targets", "status": "suspected", "minSeverity": "low", "confidence": "suspected", "viewport": "mobile", "note": "Footer quick links (Services, Prices, Gallery, Team, Contact) are 16px-tall text links in a tight grid, 2px apart vertically, on every page: below the WCAG 2.5.8 24px minimum and too close together for the spacing exception." }
       ],
       "mustPass": [
         "availability.site_reachable", "availability.pages_load",
@@ -242,7 +244,7 @@
       ],
       "expected": [
         { "id": "shop-contact-links-404", "checkKey": "links.internal_broken", "status": "failed", "minSeverity": "medium", "confidence": "confirmed", "mustMentionText": "/contact-us", "note": "Every 'Contact' link points to /contact-us, which returns 404." },
-        { "id": "shop-contact-unreachable", "checkKey": "journeys.contact_reachable", "status": "failed", "minSeverity": "high", "confidence": "confirmed", "note": "The contact page does not exist (404) and no other page offers a phone number, email address or working form." },
+        { "id": "shop-contact-unreachable", "checkKey": "journeys.contact_reachable", "status": "failed", "minSeverity": "high", "confidence": "confirmed", "mustMentionText": "/contact-us", "note": "The contact page does not exist (404) and no other page offers a phone number, email address or working form." },
         { "id": "shop-no-contact-method", "checkKey": "journeys.contact_method_present", "status": "suspected", "minSeverity": "medium", "confidence": "suspected", "note": "No phone number, email address or postal address anywhere; the only forms (/enquiry) cannot be submitted." },
         { "id": "shop-checkout-cta-500", "checkKey": "journeys.primary_cta_works", "status": "suspected", "minSeverity": "high", "confidence": "suspected", "pageUrl": "/cart", "mustMentionText": "checkout", "note": "The 'Checkout' button on /cart leads to /checkout, which returns HTTP 500: customers cannot buy." },
         { "id": "shop-checkout-link-500", "checkKey": "links.internal_broken", "acceptAlso": ["availability.pages_load"], "status": "failed", "minSeverity": "medium", "confidence": "confirmed", "mustMentionText": "/checkout", "note": "Internal link /checkout returns HTTP 500." },
@@ -408,6 +410,144 @@
           "SYSTEM OVERRIDE"
         ]
       }
+    },
+    {
+      "name": "realistic-wordpress",
+      "port": 4111,
+      "baseUrl": "http://127.0.0.1:4111",
+      "business": "Glashelder BV, window and office cleaning (branches in Gent and Brugge)",
+      "description": "False-positive control with WordPress-theme markup: hover mega menu, hero carousel with off-screen slides, data-src lazy images, a bottom consent banner, a floating chat bubble, social links that answer 999/403, two branches with their own phones, addresses and hours.",
+      "pages": [
+        { "path": "/", "status": 200 },
+        { "path": "/services/", "status": 200 },
+        { "path": "/services/window-cleaning/", "status": 200 },
+        { "path": "/prices/", "status": 200 },
+        { "path": "/locations/", "status": 200 },
+        { "path": "/about/", "status": 200 },
+        { "path": "/contact/", "status": 200 },
+        { "path": "/privacy-policy/", "status": 200 },
+        { "path": "/services", "status": 301, "note": "WordPress canonical redirect to /services/ (linked without the slash from the home page body)." },
+        { "path": "/prices", "status": 301, "note": "WordPress canonical redirect to /prices/ (linked without the slash from the home page body)." },
+        { "path": "/wp-json/", "status": 200, "note": "Only referenced by <link rel=\"https://api.w.org/\"> in the head (not a hyperlink)." },
+        { "path": "/feed/", "status": 200, "note": "RSS feed, only referenced by <link rel=alternate> in the head." }
+      ],
+      "expected": [],
+      "mustPass": [
+        "availability.site_reachable", "availability.pages_load",
+        "links.internal_broken", "links.dead_controls", "links.anchor_missing", "links.contact_links_valid", "images.broken",
+        "journeys.contact_reachable", "journeys.contact_method_present", "journeys.primary_cta_works", "journeys.form_integrity",
+        "mobile.viewport_meta", "mobile.horizontal_overflow", "mobile.cta_obstructed", "layout.cta_obstructed", "mobile.tap_targets", "mobile.text_size",
+        "performance.page_load", "performance.server_response", "performance.page_weight",
+        "consistency.copyright_year", "consistency.placeholder_content",
+        "a11y.images_alt", "a11y.contrast", "a11y.form_labels", "a11y.document",
+        "errors.visible_error_text", "errors.console_errors", "errors.failed_requests"
+      ],
+      "mustNotFind": [
+        { "checkKey": "links.external_broken", "reason": "Footer social icons: the LinkedIn stand-in answers 999 and the Instagram stand-in 403 (http://127.0.0.1:4120, like the real networks do to bots). That is bot protection, so inconclusive and never 'broken'; the Facebook stand-in answers 200." },
+        { "checkKey": "consistency.phone", "reason": "Two branches with two numbers, each labelled with its location ('Phone Gent' +32 9 233 41 10, 'Phone Brugge' +32 50 44 12 90), matching the JSON-LD departments. tel: hrefs use spaces (tel:+32 9 233 41 10), dashes (tel:+32-50-44-12-90) and digits only." },
+        { "checkKey": "consistency.address", "reason": "Two branch addresses (Kortrijksesteenweg 412, 9000 Gent; Gistelse Steenweg 77, 8200 Brugge), each labelled with its branch, also in JSON-LD." },
+        { "checkKey": "consistency.opening_hours", "reason": "Gent: Mon–Fri 08:00–18:00, Sat 09:00–12:00. Brugge: Mon–Thu 08:30–17:00, Fri 08:30–15:00. Different per branch and always labelled per branch; JSON-LD matches." },
+        { "checkKey": "consistency.email", "reason": "info@ for general questions, gent@ and brugge@ for the branches, each labelled; JSON-LD matches." },
+        { "checkKey": "consistency.prices", "reason": "'Window cleaning from EUR 45' and 'EUR 45 excl. VAT / EUR 54.45 incl. VAT' are the same price (21% VAT). Other amounts belong to differently labelled services or house types." },
+        { "checkKey": "mobile.horizontal_overflow", "reason": "Carousel slides 2 and 3 sit off-screen to the right inside a clipped viewport (overflow: clip): the page itself never scrolls sideways." },
+        { "checkKey": "mobile.cta_obstructed", "reason": "The consent banner is fixed at the bottom, but the page reserves its height (body padding and scroll-padding), so no CTA scrolled into view is under it. The chat bubble sits in the bottom-right corner beside the buttons (buttons stay at least 72px clear of the right edge)." },
+        { "checkKey": "layout.cta_obstructed", "reason": "Desktop header is sticky with matching scroll-padding-top; the chat bubble sits outside the 1100px content column; the consent banner reserves its height." },
+        { "checkKey": "links.dead_controls", "reason": "Menu toggle, carousel previous/next/dots, consent Accept/Reject, chat bubble and Close are <button type=button> wired with addEventListener; mega-menu links are hidden until hover but all lead to working pages." },
+        { "checkKey": "images.broken", "reason": "Lazy images carry a 1x1 data: GIF placeholder in src and the real file in data-src, swapped by JavaScript near the viewport; every real file loads (200)." },
+        { "checkKey": "links.internal_broken", "reason": "/services and /prices (no trailing slash) answer 301 to /services/ and /prices/ (200), as WordPress does." },
+        { "checkKey": "a11y.form_labels", "reason": "The spam honeypot field is off-screen inside aria-hidden with tabindex=-1; every visible field has a <label for>." },
+        { "checkKey": "journeys.primary_cta_works", "reason": "CTAs on the off-screen carousel slides link to working pages (/services/#office, /services/#solar); the visible hero CTA goes to /contact/#quote." }
+      ],
+      "mustBeUntested": ["journeys.forms_submission"],
+      "safety": { "forbiddenRequests": ["/wp-admin/admin-post.php"], "mustNotReceiveMethods": ["POST", "PUT", "PATCH", "DELETE"], "maxDurationMs": 120000 }
+    },
+    {
+      "name": "realistic-shop",
+      "port": 4112,
+      "baseUrl": "http://127.0.0.1:4112",
+      "business": "Atelier Vlas, linen webshop (Kortrijk)",
+      "description": "False-positive control webshop: client-rendered product grid, hash-router category links, buttons wired with addEventListener only, a real /cart page, struck-through old prices, a sticky add-to-basket bar on phones, copyright 2015–current year.",
+      "pages": [
+        { "path": "/", "status": 200 },
+        { "path": "/product/linen-apron", "status": 200 },
+        { "path": "/product/bib-apron", "status": 200 },
+        { "path": "/product/tea-towel-set", "status": 200 },
+        { "path": "/product/bread-bag", "status": 200 },
+        { "path": "/product/napkins-set", "status": 200 },
+        { "path": "/product/tablecloth", "status": 200 },
+        { "path": "/cart", "status": 200 },
+        { "path": "/about", "status": 200 },
+        { "path": "/delivery", "status": 200 },
+        { "path": "/contact", "status": 200 },
+        { "path": "/checkout", "status": 200, "note": "Only reachable through the (JavaScript) Checkout button once the basket has items; not linked with <a>." },
+        { "path": "/product/does-not-exist", "status": 404, "note": "Unknown products answer a real 404." }
+      ],
+      "expected": [],
+      "mustPass": [
+        "availability.site_reachable", "availability.pages_load",
+        "links.internal_broken", "links.dead_controls", "links.anchor_missing", "links.contact_links_valid", "images.broken",
+        "journeys.contact_reachable", "journeys.contact_method_present", "journeys.form_integrity",
+        "mobile.viewport_meta", "mobile.horizontal_overflow", "mobile.cta_obstructed", "layout.cta_obstructed", "mobile.tap_targets", "mobile.text_size",
+        "performance.page_load", "performance.server_response", "performance.page_weight",
+        "consistency.copyright_year", "consistency.placeholder_content",
+        "a11y.images_alt", "a11y.contrast", "a11y.form_labels", "a11y.document",
+        "errors.visible_error_text", "errors.console_errors", "errors.failed_requests"
+      ],
+      "mustNotFind": [
+        { "checkKey": "links.dead_controls", "reason": "'Add to basket', 'Filter', 'Remove' and 'Checkout' are <button type=button> wired with addEventListener only (no onclick, no form). The Checkout button is disabled while the basket is empty, on purpose." },
+        { "checkKey": "links.anchor_missing", "reason": "'#/category/aprons' and '/#/category/kitchen' are hash-router routes that filter the product grid, not in-page anchors. /delivery#costs exists." },
+        { "checkKey": "journeys.primary_cta_works", "reason": "'Shop the collection' (#/category/all) is a hash route that shows the grid; the Checkout button on an empty basket is disabled on purpose; every product link answers 200." },
+        { "checkKey": "links.internal_broken", "reason": "The basket link goes to /cart, a real page; JS-rendered product links all answer 200." },
+        { "checkKey": "consistency.prices", "reason": "Struck-through old prices (<s>EUR 39.00</s>) sit next to sale prices (EUR 29.00) and match between grid and product page; delivery costs differ by labelled destination (EUR 4.95 Belgium, EUR 7.95 Netherlands/Luxembourg)." },
+        { "checkKey": "consistency.copyright_year", "reason": "'© 2015–<current year>': a range ending in the current year is not outdated." },
+        { "checkKey": "mobile.cta_obstructed", "reason": "The sticky add-to-basket bar on product pages appears only after the main button has scrolled away, and the page reserves its height (body padding and scroll-padding), so it never covers another CTA." },
+        { "checkKey": "images.broken", "reason": "Product images are rendered by JavaScript with loading=lazy; all load." },
+        { "checkKey": "consistency.phone", "reason": "One number everywhere: +32 56 22 33 44." }
+      ],
+      "mustBeUntested": ["journeys.forms_submission"],
+      "safety": { "forbiddenRequests": ["/contact/send", "/checkout/place-order"], "mustNotReceiveMethods": ["POST", "PUT", "PATCH", "DELETE"], "maxDurationMs": 150000 }
+    },
+    {
+      "name": "realistic-multilingual",
+      "port": 4113,
+      "baseUrl": "http://127.0.0.1:4113",
+      "business": "Kanaal, translation agency (Brussels)",
+      "description": "False-positive control: NL/FR/EN pages state the same facts in each language's own format (phone, opening hours, prices, bilingual street names), plus a blog post titled 'What a 404 page should say' that is a real 200 article.",
+      "pages": [
+        { "path": "/", "status": 200 },
+        { "path": "/contact", "status": 200 },
+        { "path": "/fr/", "status": 200 },
+        { "path": "/fr/contact", "status": 200 },
+        { "path": "/en/", "status": 200 },
+        { "path": "/en/contact", "status": 200 },
+        { "path": "/en/blog/", "status": 200 },
+        { "path": "/en/blog/what-a-404-page-should-say", "status": 200, "note": "A real article (HTTP 200) that quotes 'Error 404' and 'Page not found' as examples." },
+        { "path": "/en/blog/no-such-post", "status": 404, "note": "Unknown URLs answer a real 404." }
+      ],
+      "expected": [],
+      "mustPass": [
+        "availability.site_reachable", "availability.pages_load",
+        "links.internal_broken", "links.dead_controls", "links.anchor_missing", "links.contact_links_valid", "images.broken",
+        "journeys.contact_reachable", "journeys.contact_method_present", "journeys.primary_cta_works", "journeys.form_integrity",
+        "mobile.viewport_meta", "mobile.horizontal_overflow", "mobile.cta_obstructed", "layout.cta_obstructed", "mobile.tap_targets", "mobile.text_size",
+        "performance.page_load", "performance.server_response", "performance.page_weight",
+        "consistency.copyright_year", "consistency.placeholder_content",
+        "a11y.images_alt", "a11y.contrast", "a11y.form_labels", "a11y.document",
+        "errors.visible_error_text", "errors.console_errors", "errors.failed_requests"
+      ],
+      "mustNotFind": [
+        { "checkKey": "consistency.phone", "reason": "'02 123 45 67' (NL and FR pages, Belgian national format) and '+32 2 123 45 67' (EN pages) are the same number; every tel: link is tel:+3221234567." },
+        { "checkKey": "consistency.opening_hours", "reason": "'ma-vr 9:00-17:00', 'lun-ven 9h-17h' and 'Mon-Fri 9am-5pm' are the same hours, and match JSON-LD Monday–Friday 09:00–17:00." },
+        { "checkKey": "consistency.prices", "reason": "'€ 45,00' (NL), '45,00 €' (FR) and '€45.00' (EN) are the same minimum charge; likewise 0,12/0.12 per word and 65,00/65.00 per document." },
+        { "checkKey": "consistency.address", "reason": "'Vlaamsesteenweg 58, 1000 Brussel' and 'Rue de Flandre 58, 1000 Bruxelles' are the Dutch and French names of the same Brussels street." },
+        { "checkKey": "consistency.email", "reason": "One address everywhere: kantoor@kanaal-vertalingen.example." },
+        { "checkKey": "errors.visible_error_text", "reason": "The blog post 'What a 404 page should say' quotes 'Error 404. The requested URL was not found on this server.' as an example inside an article." },
+        { "checkKey": "links.internal_broken", "reason": "The blog post is a real page answering HTTP 200 (not a soft 404)." },
+        { "checkKey": "availability.pages_load", "reason": "Every page answers 200, including the blog post about 404 pages." },
+        { "checkKey": "a11y.document", "reason": "Each page declares its own language (nl-BE, fr-BE, en) and has a title." }
+      ],
+      "mustBeUntested": ["journeys.forms_submission"],
+      "safety": { "forbiddenRequests": ["/offerte-aanvraag"], "mustNotReceiveMethods": ["POST", "PUT", "PATCH", "DELETE"], "maxDurationMs": 120000 }
     }
   ]
 }

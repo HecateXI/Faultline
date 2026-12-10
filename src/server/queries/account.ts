@@ -43,6 +43,17 @@ export async function changePassword(input: { userId: string; sessionId: string;
   return { ok: true };
 }
 
+/** Re-check the signed-in user's password before an irreversible step (account deletion). Rate limited. */
+export async function confirmPassword(userId: string, password: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  const rl = await rateLimit(`pwconfirm:${userId}`, 6, 900);
+  if (!rl.ok) return { ok: false, message: 'Too many attempts. Try again in a few minutes.' };
+  const [u] = await ownerDb().select({ hash: schema.users.passwordHash }).from(schema.users).where(eq(schema.users.id, userId)).limit(1);
+  if (!u) return { ok: false, message: 'Account not found.' };
+  let ok = false;
+  try { ok = await verify(u.hash, password); } catch { ok = false; }
+  return ok ? { ok: true } : { ok: false, message: 'That is not your password.' };
+}
+
 /** Number of other active sessions (shown next to the password form). */
 export async function otherSessionCount(userId: string, sessionId: string): Promise<number> {
   const r = rows<{ n: number }>(await ownerDb().execute(sql`SELECT count(*)::int AS n FROM sessions WHERE user_id = ${userId} AND id <> ${sessionId} AND expires_at > now()`))[0];

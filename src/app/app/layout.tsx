@@ -30,8 +30,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     isDemo: demo,
   };
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[236px_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line lg:flex" aria-label="Workspace">
+    <div className="app-shell min-h-dvh lg:grid lg:grid-cols-[236px_minmax(0,1fr)]">
+      <aside className="app-rail sticky top-0 hidden h-dvh flex-col border-r border-line lg:flex" aria-label="Workspace">
         <div className="flex h-14 items-center px-5">
           <Link href="/app" className="group -mx-1.5 inline-flex min-h-9 items-center rounded-sm px-1.5" aria-label={`${BRAND.name}, overview`}><Logo size={20} /></Link>
         </div>
@@ -42,7 +42,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="min-w-0">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-line bg-bg px-2 lg:hidden">
+        <header className="app-topbar sticky top-0 z-30 flex h-14 items-center gap-1 px-2 lg:hidden">
           <Link href="/app" className="group inline-flex size-11 shrink-0 items-center justify-center rounded-md" aria-label={`${BRAND.name}, overview`}><LogoMark size={22} /></Link>
           <div className="min-w-0 flex-1"><OrgSwitcher data={data} compact /></div>
           <SearchButton compact />
@@ -53,7 +53,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             Demo workspace: the sites here are test fixtures, not real businesses.
           </div>
         )}
-        <main id="main" tabIndex={-1} className="px-4 pt-6 pb-28 outline-none sm:px-6 md:px-8 lg:px-10 lg:pt-8 lg:pb-16">
+        <main id="main" tabIndex={-1} className="px-4 pt-6 pb-32 outline-none sm:px-6 md:px-8 lg:px-10 lg:pt-8 lg:pb-16">
           <div className="mx-auto max-w-content">{children}</div>
         </main>
       </div>

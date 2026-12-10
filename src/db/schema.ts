@@ -474,3 +474,136 @@ export type GrowthJob = typeof growthJobs.$inferSelect;
 export type GrowthCampaign = typeof growthCampaigns.$inferSelect;
 export type GrowthInboxMessage = typeof growthInboxMessages.$inferSelect;
 export type GrowthSettingsRow = typeof growthSettings.$inferSelect;
+
+/* --- migration 0036 (Growth Engine: communications). STAFF-ONLY. Owner: comms (src/server/growth/{ai,outreach,email,inbox}). --- */
+
+export interface DraftValidationRecord { ok: boolean; issues: Array<{ code: string; message: string }>; wordCount: number; checkedAt: string }
+export const growthMessageDrafts = pgTable('growth_message_drafts', {
+  messageId: uuid('message_id').primaryKey(), bodyCore: text('body_core').notNull(),
+  facts: jsonb('facts').$type<Record<string, unknown>>().notNull().default({}),
+  validation: jsonb('validation').$type<DraftValidationRecord | Record<string, never>>().notNull().default({}),
+  generator: text('generator').$type<'template' | 'ai' | 'human'>().notNull(),
+  generatorDetail: jsonb('generator_detail').$type<Record<string, unknown>>().notNull().default({}),
+  editedBy: uuid('edited_by'), editedAt: ts('edited_at'),
+  createdAt: ts('created_at').notNull().defaultNow(), updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export const growthOutbox = pgTable('growth_outbox', {
+  id: id(), messageId: uuid('message_id').notNull(), idempotencyKey: text('idempotency_key').notNull().unique(),
+  rfcMessageId: text('rfc_message_id').notNull().unique(), envelopeFrom: text('envelope_from').notNull(), envelopeTo: text('envelope_to').notNull(),
+  subject: text('subject').notNull(), raw: text('raw').notNull(), rawSha256: text('raw_sha256').notNull(), bytes: integer('bytes').notNull(),
+  fileKey: text('file_key'), createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const growthTransmissions = pgTable('growth_transmissions', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(), messageId: uuid('message_id').notNull(), jobId: uuid('job_id'),
+  transport: text('transport').notNull(), isReal: boolean('is_real').notNull(), rfcMessageId: text('rfc_message_id').notNull(),
+  status: text('status').$type<'pending' | 'accepted' | 'failed' | 'ambiguous'>().notNull().default('pending'),
+  providerMessageId: text('provider_message_id'), providerThreadId: text('provider_thread_id'), errorCode: text('error_code'),
+  error: text('error'), permanent: boolean('permanent'), startedAt: ts('started_at').notNull().defaultNow(), finishedAt: ts('finished_at'),
+});
+
+export const growthUnsubscribeTokens = pgTable('growth_unsubscribe_tokens', {
+  tokenHash: text('token_hash').primaryKey(), messageId: uuid('message_id'), businessId: uuid('business_id'),
+  recipientHash: text('recipient_hash').notNull(), domainHash: text('domain_hash').notNull(), keyVersion: smallint('key_version').notNull(),
+  language: text('language').$type<'en' | 'nl' | 'fr' | 'de'>().notNull().default('en'), createdAt: ts('created_at').notNull().defaultNow(),
+  firstUsedAt: ts('first_used_at'), lastUsedAt: ts('last_used_at'), useCount: integer('use_count').notNull().default(0),
+});
+
+export const growthAiCache = pgTable('growth_ai_cache', {
+  cacheKey: text('cache_key').primaryKey(), purpose: growthAiPurpose('purpose').notNull(), model: text('model').notNull(),
+  output: jsonb('output').$type<unknown>().notNull(), usageId: bigint('usage_id', { mode: 'number' }), businessId: uuid('business_id'),
+  hits: integer('hits').notNull().default(0), createdAt: ts('created_at').notNull().defaultNow(), expiresAt: ts('expires_at').notNull(),
+});
+
+export const growthInboxState = pgTable('growth_inbox_state', {
+  source: text('source').primaryKey(), cursor: text('cursor'), lastPolledAt: ts('last_polled_at'), lastSuccessAt: ts('last_success_at'),
+  lastError: text('last_error'), polls: integer('polls').notNull().default(0), imported: integer('imported').notNull().default(0),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export type InboxIntent = 'interested' | 'more_info' | 'demo_request' | 'pricing' | 'technical_help' | 'not_interested' | 'unsubscribe' | 'out_of_office' | 'complaint' | 'auto_reply' | 'bounce' | 'unknown';
+export const growthInboxTriage = pgTable('growth_inbox_triage', {
+  inboxMessageId: uuid('inbox_message_id').primaryKey(), intent: text('intent').$type<InboxIntent>().notNull(),
+  method: growthClassificationMethod('method').notNull(), confidence: numeric('confidence').notNull(),
+  reasons: text('reasons').array().notNull().default([]), aiUsageId: bigint('ai_usage_id', { mode: 'number' }),
+  suppressed: boolean('suppressed').notNull().default(false), notified: boolean('notified').notNull().default(false),
+  createdAt: ts('created_at').notNull().defaultNow(), updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export const growthDomainAuthChecks = pgTable('growth_domain_auth_checks', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(), domain: text('domain').notNull(), dkimSelector: text('dkim_selector'), transport: text('transport').notNull(),
+  spf: text('spf').$type<'pass' | 'fail' | 'unknown'>().notNull(), dkim: text('dkim').$type<'pass' | 'fail' | 'unknown'>().notNull(),
+  dmarc: text('dmarc').$type<'pass' | 'fail' | 'unknown'>().notNull(), detail: jsonb('detail').$type<Record<string, unknown>>().notNull().default({}),
+  checkedBy: uuid('checked_by'), checkedAt: ts('checked_at').notNull().defaultNow(),
+});
+
+/* --- migrations 0034-0035 (Growth Engine: pipeline = discovery, scanning, contacts, qualification, compliance,
+   suppression, channels). STAFF-ONLY. Owner: pipeline (src/server/growth/{discovery,scanning,contacts,qualify,
+   compliance,suppression,channels}). --- */
+
+export const growthDiscoverySettings = pgTable('growth_discovery_settings', {
+  id: smallint('id').primaryKey().default(1), overpassUrl: text('overpass_url'), overpassPolicyNote: text('overpass_policy_note'),
+  overpassQueriesPerDay: integer('overpass_queries_per_day').notNull().default(10),
+  overpassMinIntervalSeconds: integer('overpass_min_interval_seconds').notNull().default(10),
+  overpassTimeoutSeconds: integer('overpass_timeout_seconds').notNull().default(60),
+  overpassMaxBytes: integer('overpass_max_bytes').notNull().default(16777216), operatorContact: text('operator_contact'),
+  nightlyEnabled: boolean('nightly_enabled').notNull().default(false), nightlyQuery: jsonb('nightly_query').$type<Record<string, unknown>>().notNull().default({}),
+  version: integer('version').notNull().default(1), updatedBy: uuid('updated_by'), updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export const growthProviderState = pgTable('growth_provider_state', {
+  provider: text('provider').primaryKey(), lastRequestAt: ts('last_request_at'), backoffUntil: ts('backoff_until'),
+  consecutiveFailures: integer('consecutive_failures').notNull().default(0), lastStatus: integer('last_status'), lastError: text('last_error'),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export const growthProviderRequests = pgTable('growth_provider_requests', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(), provider: text('provider').notNull(), jobId: uuid('job_id'),
+  querySha256: text('query_sha256').notNull(), startedAt: ts('started_at').notNull().defaultNow(), durationMs: integer('duration_ms'),
+  httpStatus: integer('http_status'),
+  outcome: text('outcome').$type<'ok' | 'http_error' | 'rate_limited' | 'timeout' | 'network' | 'too_large' | 'invalid_response'>().notNull(),
+  elements: integer('elements'), bytes: integer('bytes'), error: text('error'),
+});
+
+export const growthDiscoveryRuns = pgTable('growth_discovery_runs', {
+  id: id(), source: text('source').notNull(), jobId: uuid('job_id'), initiatedBy: text('initiated_by').$type<'system' | 'staff'>().notNull(),
+  createdBy: uuid('created_by'), query: jsonb('query').$type<Record<string, unknown>>().notNull(), cursorIn: text('cursor_in'),
+  nextCursor: text('next_cursor'), exhausted: boolean('exhausted'), reserved: integer('reserved').notNull().default(0),
+  returned: integer('returned').notNull().default(0), ingestJobs: integer('ingest_jobs').notNull().default(0),
+  status: text('status').$type<'running' | 'succeeded' | 'failed' | 'backoff' | 'refused'>().notNull(), error: text('error'),
+  startedAt: ts('started_at').notNull().defaultNow(), finishedAt: ts('finished_at'),
+});
+
+export interface CsvRowError { row: number; column: string | null; message: string }
+export const growthCsvImports = pgTable('growth_csv_imports', {
+  id: id(), filename: text('filename').notNull(), contentSha256: text('content_sha256').notNull().unique(), uploadedBy: uuid('uploaded_by'),
+  rightsBasis: text('rights_basis').notNull(), rightsConfirmation: text('rights_confirmation').notNull(),
+  rightsConfirmedAt: ts('rights_confirmed_at').notNull(), rowsTotal: integer('rows_total').notNull(), rowsValid: integer('rows_valid').notNull(),
+  rowsRejected: integer('rows_rejected').notNull(), rowErrors: jsonb('row_errors').$type<CsvRowError[]>().notNull().default([]),
+  status: text('status').$type<'ingesting' | 'ingested' | 'rejected'>().notNull(), ingestJobs: integer('ingest_jobs').notNull().default(0),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const growthContactObservations = pgTable('growth_contact_observations', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(), businessId: uuid('business_id').notNull(), scanId: uuid('scan_id'),
+  kind: text('kind').$type<'personal_withheld' | 'excluded_role' | 'free_mail_withheld' | 'third_party_withheld'>().notNull(),
+  pageUrl: text('page_url'), domainRelation: text('domain_relation').$type<'own' | 'third_party' | 'free_mail'>().notNull(),
+  count: integer('count').notNull().default(1), observedAt: ts('observed_at').notNull().defaultNow(),
+});
+
+export const growthQualificationInputs = pgTable('growth_qualification_inputs', {
+  qualificationId: uuid('qualification_id').primaryKey(), findingIds: uuid('finding_ids').array().notNull().default([]),
+  exclusions: text('exclusions').array().notNull().default([]), signals: jsonb('signals').$type<Record<string, unknown>>().notNull().default({}),
+  minSeverity: text('min_severity').notNull(), minScore: integer('min_score').notNull(),
+});
+
+export const growthOptoutImports = pgTable('growth_optout_imports', {
+  requestId: uuid('request_id').primaryKey(), hostname: text('hostname').notNull(), suppressionsAdded: integer('suppressions_added').notNull().default(0),
+  businessesStopped: integer('businesses_stopped').notNull().default(0), importedAt: ts('imported_at').notNull().defaultNow(),
+});
+
+export const growthBusinessOrgLinks = pgTable('growth_business_org_links', {
+  orgId: uuid('org_id').primaryKey(), businessId: uuid('business_id'), method: text('method').$type<'manual' | 'website_host' | 'free_scan'>().notNull(),
+  linkedBy: uuid('linked_by'), linkedAt: ts('linked_at').notNull().defaultNow(),
+});

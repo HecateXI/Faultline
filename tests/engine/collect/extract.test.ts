@@ -146,6 +146,16 @@ describe('opening hours', () => {
     expect(out.every((o) => o.source === 'text')).toBe(true);
   });
 
+  it('splits several day groups written on one line (regression: Sunday hours were given to Tue-Sat)', () => {
+    const out = extractOpeningHoursFromText(['Opening hours', 'Tuesday–Saturday 07:00–18:00, Sunday 07:00–13:00, Monday closed']);
+    expect(out[0].normalized).toEqual({ tue: '07:00-18:00', wed: '07:00-18:00', thu: '07:00-18:00', fri: '07:00-18:00', sat: '07:00-18:00', sun: '07:00-13:00', mon: 'closed' });
+    const nl = extractOpeningHoursFromText(['Openingsuren', 'dinsdag–zaterdag 07:00–18:00, zondag 07:00–13:00, maandag gesloten']);
+    expect(nl[0].normalized).toMatchObject({ sat: '07:00-18:00', sun: '07:00-13:00', mon: 'closed' });
+    // Two ranges for the same days stay together.
+    const split = extractOpeningHoursFromText(['Monday to Friday 8:30 - 12:00 and 13:00 - 18:00']);
+    expect(split[0].normalized).toMatchObject({ mon: '08:30-12:00, 13:00-18:00', fri: '08:30-12:00, 13:00-18:00' });
+  });
+
   it('handles day and hours on alternating lines (tables, definition lists)', () => {
     const out = extractOpeningHoursFromText(['Maandag', '09:00 - 18:00', 'Dinsdag', '09:00 - 18:00', 'Zondag', 'Gesloten']);
     expect(out[0].normalized).toEqual({ mon: '09:00-18:00', tue: '09:00-18:00', sun: 'closed' });

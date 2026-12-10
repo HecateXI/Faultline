@@ -10,10 +10,12 @@ import { IconCheck } from '@/components/icons';
 import { cn } from '@/lib/cn';
 import type { ActionState, FormAction } from './action-state';
 
-export function ActionForm<D = unknown>({ action, children, className, resetOnSuccess = false, showMessage = true, onSuccess, id, 'aria-label': ariaLabel }: {
+export function ActionForm<D = unknown>({ action, children, className, resetOnSuccess = false, showMessage = true, onSuccess, id, 'aria-label': ariaLabel, inline }: {
   action: FormAction<D>;
   children: ReactNode | ((s: { state: ActionState<D>; pending: boolean }) => ReactNode);
   className?: string; resetOnSuccess?: boolean; showMessage?: boolean; onSuccess?: (state: ActionState<D>) => void; id?: string; 'aria-label'?: string;
+  /** Fields whose errors the form shows inline (next to the field); other errors appear below the form. */
+  inline?: string[];
 }) {
   const [state, formAction, pending] = useActionState<ActionState<D>, FormData>(action, null);
   const ref = useRef<HTMLFormElement>(null);
@@ -29,7 +31,7 @@ export function ActionForm<D = unknown>({ action, children, className, resetOnSu
   return (
     <form ref={ref} action={formAction} className={className} id={id} aria-label={ariaLabel} noValidate={false}>
       {typeof children === 'function' ? children({ state, pending }) : children}
-      {showMessage && <FormMessage state={state} />}
+      {showMessage && <FormMessage state={state && !state.ok && state.field && inline?.includes(state.field) ? null : state} />}
     </form>
   );
 }

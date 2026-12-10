@@ -52,7 +52,7 @@ export function Menu({ trigger, triggerLabel, children, align = 'start', side = 
       {open && (
         <div
           ref={panel} id={id}
-          className={cn('app-pop absolute z-50 min-w-56 rounded-lg border border-line-strong bg-surface p-1 shadow-lg',
+          className={cn('app-pop app-menu absolute z-50 min-w-56 rounded-xl p-1',
             side === 'bottom' ? 'top-full mt-1.5' : 'bottom-full mb-1.5', align === 'end' ? 'right-0' : 'left-0', panelClassName)}
           style={{ ['--pop-origin' as string]: `${side === 'bottom' ? 'top' : 'bottom'} ${align === 'end' ? 'right' : 'left'}` }}
           onClick={(e) => { if ((e.target as HTMLElement).closest('[data-menu-item][data-close]')) setOpen(false); }}

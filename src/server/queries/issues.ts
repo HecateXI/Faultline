@@ -11,7 +11,7 @@ import type { ArtifactInfo, ReportPage } from '@/server/report/types';
 import { inOrg, int, intOrNull, iso, isoReq, isUuid, rows, type Ctx } from './common';
 
 export type IssueStatus = 'open' | 'resolved' | 'ignored';
-export interface IssueFilters { status?: IssueStatus | 'all'; severity?: Severity; siteId?: string; category?: Category; q?: string }
+export interface IssueFilters { status?: IssueStatus | 'all'; severity?: Severity; siteId?: string; category?: Category; q?: string; confidence?: 'confirmed' | 'suspected'; /** Exact page address of the latest observation (trailing slash ignored). */ page?: string }
 
 export interface IssueListItem {
   id: string; title: string; severity: Severity; confidence: 'confirmed' | 'suspected'; category: string; status: IssueStatus;
@@ -33,6 +33,9 @@ export async function listIssues(ctx: Ctx, filters: IssueFilters = {}, limit = 3
   if (filters.severity && SEVERITY_VALUES.includes(filters.severity)) conds.push(sql`i.severity = ${filters.severity}`);
   if (filters.siteId && isUuid(filters.siteId)) conds.push(sql`i.site_id = ${filters.siteId}`);
   if (filters.category && CATEGORY_VALUES.includes(filters.category)) conds.push(sql`i.category = ${filters.category}`);
+  if (filters.confidence === 'confirmed' || filters.confidence === 'suspected') conds.push(sql`i.confidence = ${filters.confidence}`);
+  const page = filters.page?.trim().slice(0, 2048);
+  if (page) conds.push(sql`rtrim(f.page_url, '/') = rtrim(${page}, '/')`);
   const q = filters.q?.trim().slice(0, 100);
   if (q) conds.push(sql`(i.title ILIKE ${'%' + q.replace(/[\\%_]/g, (m) => '\\' + m) + '%'} OR f.page_url ILIKE ${'%' + q.replace(/[\\%_]/g, (m) => '\\' + m) + '%'})`);
   const where = sql.join(conds, sql` AND `);

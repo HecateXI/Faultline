@@ -104,6 +104,32 @@ function parseLine(line: string): ParsedLine {
   return { days, value };
 }
 
+const CLOSED_ALL = new RegExp(CLOSED.source, 'g');
+
+/**
+ * One line can list several day groups: "Tue–Sat 07:00–18:00, Sun 07:00–13:00, Mon closed". A day word that
+ * follows a time range or a "closed" word starts a new group. The split is only used when every piece pairs
+ * days with a value; otherwise the line is parsed as a whole (as before).
+ */
+export function parseHoursLine(line: string): ParsedLine[] {
+  const folded = fold(line);
+  const valueEnds: number[] = [];
+  for (const m of folded.matchAll(TIME_RANGE)) valueEnds.push((m.index ?? 0) + m[0].length);
+  for (const m of folded.matchAll(CLOSED_ALL)) valueEnds.push((m.index ?? 0) + m[0].length);
+  const cuts: number[] = [];
+  let lastCut = 0;
+  for (const m of folded.matchAll(DAY_RE)) {
+    const at = m.index ?? 0;
+    if (valueEnds.some((e) => e > lastCut && e <= at)) { cuts.push(at); lastCut = at; }
+  }
+  if (cuts.length) {
+    const pieces = [0, ...cuts].map((start, i) => folded.slice(start, cuts[i] ?? folded.length));
+    const parsed = pieces.map(parseLine);
+    if (parsed.every((x) => x.days.length && x.value)) return parsed;
+  }
+  return [parseLine(line)];
+}
+
 /**
  * Opening hours in visible text. Looks for blocks of consecutive lines that pair weekday names with a
  * time range or a "closed" word. Day and hours may sit on the same line ("Mon-Fri 9:00-17:00") or on
@@ -123,19 +149,21 @@ export function extractOpeningHoursFromText(lines: string[]): OpeningHoursMentio
   for (let i = 0; i < lines.length && out.length < 8; i++) {
     const line = lines[i];
     if (line.length > 160) { flush(); continue; }
-    let parsed = parseLine(line);
+    let groups = parseHoursLine(line);
     let rawLine = line; let consumed = 0;
-    if (parsed.days.length && !parsed.value && i + 1 < lines.length && lines[i + 1].length <= 60) {
+    if (groups.length === 1 && groups[0].days.length && !groups[0].value && i + 1 < lines.length && lines[i + 1].length <= 60) {
       const nextParsed = parseLine(lines[i + 1]);
-      if (!nextParsed.days.length && nextParsed.value) { parsed = { days: parsed.days, value: nextParsed.value }; rawLine = `${line} ${lines[i + 1]}`; consumed = 1; }
+      if (!nextParsed.days.length && nextParsed.value) { groups = [{ days: groups[0].days, value: nextParsed.value }]; rawLine = `${line} ${lines[i + 1]}`; consumed = 1; }
     }
-    if (parsed.days.length && parsed.value) {
+    const usable = groups.filter((g): g is { days: DayKey[]; value: string } => g.days.length > 0 && !!g.value);
+    if (usable.length) {
       // A day that the current block already covers starts a new block (a second schedule further down the
       // page, e.g. another location or a contradicting footer): merging would hide the contradiction.
-      if (current && parsed.days.some((d) => d in current!.normalized)) flush();
+      const lineDays = usable.flatMap((g) => g.days);
+      if (current && lineDays.some((d) => d in current!.normalized)) flush();
       if (!current) current = { raw: [], normalized: {}, start: i };
       current.raw.push(rawLine);
-      for (const d of parsed.days) if (!(d in current.normalized)) current.normalized[d] = parsed.value;
+      for (const g of usable) for (const d of g.days) if (!(d in current.normalized)) current.normalized[d] = g.value;
       gap = 0; i += consumed;
     } else if (current) {
       // Tolerate one unrelated line inside a block (e.g. a sub-heading), then close it.

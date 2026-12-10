@@ -100,15 +100,40 @@ function groupByKey(facts: Fact[]): Array<{ key: string; facts: Fact[] }> {
 /** `region` is the display name ("footer", "header or footer"). */
 interface Conflict { kind: string; groups: Array<{ key: string; facts: Fact[] }>; note: string; region: string }
 
+/**
+ * Pages P, Q whose template values do not overlap AND where neither page shows the other's value anywhere
+ * visible. The second condition matters because the collector keeps one mention per value per page: a footer
+ * that lists two labelled numbers ("Shop", "Catering") on every page can look like "only one number in the
+ * footer" on a page where the other number was first seen in the body.
+ */
+function pagesDisagree(byPage: Map<string, Set<string>>, visibleOnPage: Map<string, Set<string>>): boolean {
+  const entries = Array.from(byPage.entries());
+  for (let i = 0; i < entries.length; i++) {
+    for (let j = i + 1; j < entries.length; j++) {
+      const [pu, a] = entries[i]!, [qu, b] = entries[j]!;
+      if ([...a].some((x) => b.has(x))) continue;
+      const onQ = visibleOnPage.get(qu) ?? new Set<string>(), onP = visibleOnPage.get(pu) ?? new Set<string>();
+      if ([...a].some((x) => onQ.has(x)) || [...b].some((x) => onP.has(x))) continue;
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Same place on the page template (header or footer) shows different values on different pages. */
 function regionConflicts(facts: Fact[]): Conflict[] {
   const out: Conflict[] = [];
+  const visibleOnPage = new Map<string, Set<string>>();
+  for (const f of facts) {
+    if (isStructured(f)) continue;
+    const s = visibleOnPage.get(f.page.url) ?? new Set<string>(); s.add(f.key); visibleOnPage.set(f.page.url, s);
+  }
   const run = (region: Region, inRegion: Fact[]) => {
     const byPage = new Map<string, Set<string>>();
     for (const f of inRegion) { const s = byPage.get(f.page.url) ?? new Set<string>(); s.add(f.key); byPage.set(f.page.url, s); }
     if (byPage.size < 2) return;
     const groups = groupByKey(inRegion);
-    if (groups.length < 2 || !hasDisjointPair(Array.from(byPage.values()))) return;
+    if (groups.length < 2 || !pagesDisagree(byPage, visibleOnPage)) return;
     out.push({ kind: `region_${region}`, region: REGION_NAME[region], groups, note: `in ${REGION_WORDS[region]}` });
   };
   for (const region of ['header', 'footer'] as const) run(region, facts.filter((f) => f.region === region && !isStructured(f)));

@@ -219,6 +219,11 @@ export function pageMatches(exp: Pick<ExpectedProblem, 'pageUrl' | 'pageUrlPatte
   return new RegExp(exp.pageUrlPattern as string).test(u.pathname + u.search);
 }
 
+/** False-positive controls (clean-bakery, realistic-*): no planted problems, so any failed or suspected check there is a false positive. */
+export function isFalsePositiveControl(site: Pick<FixtureSiteTruth, 'expected' | 'expectBlocked' | 'mustPass'>): boolean {
+  return site.expected.length === 0 && !site.expectBlocked && site.mustPass.length > 0;
+}
+
 export function severityAtLeast(actual: Severity, min: Severity): boolean {
   return SEVERITIES.indexOf(actual) >= SEVERITIES.indexOf(min);
 }

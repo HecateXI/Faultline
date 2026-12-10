@@ -8,7 +8,7 @@
  *   npx tsx fixtures/verify.ts --sites=clean-bakery,mobile-salon --verbose
  *   npx tsx fixtures/verify.ts --json=/tmp/obs.json   # also dump every observation
  *
- * Starts the fixture servers in-process (ports 4101-4113, all of them, because sites link to each other)
+ * Starts the fixture servers in-process (ports 4101-4113 and the 4120 helper; all of them, because sites link to each other)
  * and stops them before exiting. The browser may only talk to 127.0.0.1:4100-4199: anything else is
  * aborted and reported (that also proves the sites have no external network dependencies).
  */
@@ -232,8 +232,9 @@ async function observe(context: BrowserContext, site: string, url: string, viewp
         el.scrollIntoView({ block, inline: 'nearest' });
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) break; // hidden meanwhile (e.g. a sticky bar that only shows while scrolled)
         const cx = r.left + r.width / 2; const cy = r.top + r.height / 2;
-        if (cx < 0 || cy < 0 || cx > window.innerWidth || cy > window.innerHeight) continue;
+        if (cx < 0 || cy < 0 || cx > document.documentElement.clientWidth || cy > window.innerHeight) continue;
         const hit = document.elementFromPoint(cx, cy);
         if (!hit || hit === el || el.contains(hit) || hit.contains(el)) continue;
         out.push({ selector: describe(el), text: (el.innerText || '').trim().slice(0, 60), block, by: `${describe(hit)} "${((hit as HTMLElement).innerText || '').trim().slice(0, 50)}"` });
@@ -301,7 +302,7 @@ async function observe(context: BrowserContext, site: string, url: string, viewp
 
 /* ------------------------------------------------------------------ crawling and link checks */
 
-interface LinkStatus { url: string; status: number | null; error: string | null; location: string | null }
+interface LinkStatus { url: string; status: number | null; error: string | null; location: string | null; contentType?: string | null }
 const linkCache = new Map<string, Promise<LinkStatus>>();
 
 /** GET a URL without following redirects (fixture hosts only). */
@@ -313,7 +314,7 @@ function checkUrl(url: string): Promise<LinkStatus> {
       try {
         const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
         await r.body?.cancel();
-        return { url, status: r.status, error: null, location: r.headers.get('location') };
+        return { url, status: r.status, error: null, location: r.headers.get('location'), contentType: r.headers.get('content-type') };
       } catch (e) {
         const cause = (e as { cause?: { code?: string } }).cause?.code;
         return { url, status: null, error: cause ?? (e instanceof Error ? e.message : String(e)), location: null };
@@ -353,7 +354,7 @@ async function crawlSite(browser: Browser, truth: FixtureSiteTruth): Promise<Sit
     if (seen.has(url)) continue;
     seen.add(url);
     const head = await checkUrl(url);
-    if (head.status !== 200) continue;
+    if (head.status !== 200 || !(head.contentType ?? '').includes('text/html')) continue;
     for (const vp of ['desktop', 'mobile'] as const) {
       const o = await withTimeout(observe(contexts[vp], truth.name, url, vp, sink), 90_000, `${truth.name} ${url} [${vp}]`);
       obs.push(o);
@@ -758,40 +759,89 @@ async function hostileChecks(browser: Browser, run: SiteRun) {
 async function realisticChecks(browser: Browser, run: SiteRun) {
   const n = run.truth.name; const base = run.truth.baseUrl;
   if (n === 'realistic-wordpress') {
-    const mob = await withPage(browser, 'mobile', async (page) => {
-      await page.goto(`${base}/`, { waitUntil: 'load' });
-      const banner = await page.evaluate(() => { const b = document.querySelector<HTMLElement>('#consent'); if (!b) return null; const r = b.getBoundingClientRect(); return { top: r.top, h: r.height, fixed: getComputedStyle(b).position }; });
-      const cta = await hitTest(page, '.hero .btn');
-      const chat = await page.evaluate(() => { const c = document.querySelector('#chat-bubble')?.getBoundingClientRect(); return c ? { x: c.x, y: c.y, w: c.width, h: c.height } : null; });
-      return { banner, cta, chat };
-    });
-    assert(n, !!mob.banner && mob.banner.fixed === 'fixed', '390x844: consent banner is a fixed bottom banner', JSON.stringify(mob.banner));
-    assert(n, mob.cta.found && !mob.cta.covered, '390x844: hero CTA not covered', JSON.stringify(mob.cta));
-    assert(n, !!mob.chat, 'floating chat bubble present', JSON.stringify(mob.chat));
-    const social = run.truth.pages.filter((p) => p.status === 999 || p.status === 403);
-    for (const p of social) {
-      const port = p.note?.match(/127\.0\.0\.1:(\d+)/)?.[1];
-      void port;
+    // Hit-test every CTA at three scroll positions with the consent banner and chat bubble showing.
+    for (const vp of ['mobile', 'desktop'] as const) {
+      const r = await withPage(browser, vp, async (page) => {
+        await page.goto(`${base}/`, { waitUntil: 'load' });
+        const banner = await page.evaluate(() => {
+          const b = document.querySelector<HTMLElement>('#consent');
+          const c = document.querySelector<HTMLElement>('#chat-bubble');
+          return { shown: !!b && !b.hidden, fixed: b ? getComputedStyle(b).position : '', h: b?.offsetHeight ?? 0, chat: c ? c.getBoundingClientRect().toJSON() as DOMRect : null };
+        });
+        const hero = await hitTest(page, '.slide-1 .btn');
+        const slide2 = await page.evaluate(() => { const r = document.querySelector('.slide-2 .btn')!.getBoundingClientRect(); return { left: r.left, innerWidth: document.documentElement.clientWidth }; });
+        const scrollW = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        return { banner, hero, slide2, scrollW };
+      });
+      assert(n, r.banner.shown && r.banner.fixed === 'fixed' && r.banner.h > 40, `${vp}: consent banner is shown, fixed at the bottom`, JSON.stringify(r.banner));
+      assert(n, !!r.banner.chat, `${vp}: floating chat bubble present`);
+      assert(n, r.hero.found && !r.hero.covered, `${vp}: hero CTA is not covered`, JSON.stringify(r.hero));
+      assert(n, r.slide2.left >= r.slide2.innerWidth && r.scrollW === 0, `${vp}: carousel slide 2 CTA is off-screen to the right, yet the page has no horizontal scroll`, JSON.stringify(r));
     }
-    const st = await Promise.all(['http://127.0.0.1:4111/__social/linkedin', 'http://127.0.0.1:4111/__social/instagram'].map(checkUrl));
-    void st;
+    const lazy = await rawHtml(`${base}/`);
+    assert(n, /class="lazyload" src="data:image\/gif;base64,[^"]+" data-src="\/wp-content\/uploads\//.test(lazy.text), 'lazy images: data: placeholder in src, real file in data-src');
+    assert(n, obsOf(run, '/')?.images.filter((i) => i.src.includes('/wp-content/uploads/')).every((i) => i.loaded) === true, 'lazy images are swapped in and load after scrolling');
+    const social = await Promise.all(['/linkedin/company/glashelder', '/instagram/glashelder.schoonmaak/', '/facebook/glashelderbe'].map((p) => checkUrl(`http://127.0.0.1:4120${p}`)));
+    assert(n, social.map((x) => x.status).join(',') === '999,403,200', 'social stand-ins answer 999 (LinkedIn), 403 (Instagram), 200 (Facebook)', social.map((x) => x.status).join(','));
+    const redirect = await checkUrl(`${base}/prices`);
+    assert(n, redirect.status === 301 && redirect.location === '/prices/', '/prices → 301 /prices/ (canonical trailing slash)', `${redirect.status} ${redirect.location}`);
+    const mega = await withPage(browser, 'desktop', async (page) => {
+      await page.goto(`${base}/`, { waitUntil: 'load' });
+      const before = await page.evaluate(() => getComputedStyle(document.querySelector('.mega-menu')!).visibility);
+      await page.hover('.menu-item-has-children > a');
+      await page.waitForTimeout(300);
+      const after = await page.evaluate(() => getComputedStyle(document.querySelector('.mega-menu')!).visibility);
+      return { before, after };
+    });
+    assert(n, mega.before === 'hidden' && mega.after === 'visible', 'mega menu is hidden until hover', JSON.stringify(mega));
+    const tels = new Set(run.obs.flatMap((o) => o.links.filter((l) => l.raw.startsWith('tel:')).map((l) => l.raw)));
+    assert(n, ['tel:+32 9 233 41 10', 'tel:+32-50-44-12-90', 'tel:+3292334110'].every((t) => tels.has(t)), 'tel: links with spaces, dashes and digits only', [...tels].join(' | '));
   }
   if (n === 'realistic-shop') {
     const raw = await rawHtml(`${base}/`);
-    assert(n, !/class="product-card"/.test(raw.text), 'product grid is client-rendered (absent from raw HTML)');
+    assert(n, !/product-card/.test(raw.text.replace(/<style[\s\S]*?<\/style>/g, '')) && /id="product-grid"[^>]*><\/div>/.test(raw.text), 'product grid is client-rendered (empty in the raw HTML)');
     const home = obsOf(run, '/');
-    assert(n, (home?.text.match(/EUR \d/g)?.length ?? 0) >= 6, 'rendered product grid shows prices');
-    assert(n, !!home?.links.some((l) => l.raw.startsWith('#/category/')), 'hash-router category links present');
-    assert(n, home?.text.includes(`2015–${CURRENT_YEAR}`) === true, `copyright 2015–${CURRENT_YEAR}`);
-    const mob = await withPage(browser, 'mobile', async (page) => {
-      await page.goto(`${base}/product/linen-apron`, { waitUntil: 'networkidle' });
-      return { bar: await page.evaluate(() => { const b = document.querySelector('.sticky-buy')?.getBoundingClientRect(); return b ? { top: b.top, h: b.height } : null; }) };
+    assert(n, new Set(home?.links.filter((l) => /^\/product\//.test(l.raw)).map((l) => l.raw)).size === 6, 'rendered grid links to all six products', String(home?.links.filter((l) => /^\/product\//.test(l.raw)).length));
+    assert(n, !!home?.links.some((l) => l.raw === '#/category/aprons') && !!home?.links.some((l) => l.raw === '/#/category/kitchen'), 'hash-router category links (#/category/x and /#/category/x)');
+    assert(n, home?.text.includes(`© 2015–${CURRENT_YEAR} Atelier Vlas`) === true, `copyright 2015–${CURRENT_YEAR}`);
+    assert(n, /EUR 39\.00\s*now EUR 29\.00|Was EUR 39\.00 now EUR 29\.00/.test(home?.text ?? '') || ((home?.text.includes('EUR 39.00') ?? false) && (home?.text.includes('EUR 29.00') ?? false)), 'struck-through old price next to the sale price');
+    const btn = await withPage(browser, 'desktop', async (page) => {
+      await page.goto(`${base}/`, { waitUntil: 'networkidle' });
+      const onclick = await page.evaluate(() => [...document.querySelectorAll('button')].some((b) => b.hasAttribute('onclick')));
+      await page.click('.product-card button');
+      await page.waitForTimeout(200);
+      const count = await page.textContent('[data-basket-count]');
+      await page.goto(`${base}/cart`, { waitUntil: 'networkidle' });
+      const rows = await page.evaluate(() => document.querySelectorAll('.basket-table tbody tr').length);
+      const disabled = await page.evaluate(() => (document.getElementById('checkout-btn') as HTMLButtonElement).disabled);
+      return { onclick, count, rows, disabled };
     });
-    assert(n, !!mob.bar, 'product page: sticky add-to-basket bar on mobile', JSON.stringify(mob.bar));
+    assert(n, !btn.onclick && btn.count === '1' && btn.rows === 1 && !btn.disabled, '"Add to basket" works via addEventListener (no onclick) and /cart shows the item', JSON.stringify(btn));
+    const cart = obsOf(run, '/cart');
+    assert(n, cart?.status === 200 && cart.text.includes('Your basket is empty'), '/cart is a real page (empty basket on a fresh visit)');
+    const sticky = await withPage(browser, 'mobile', async (page) => {
+      await page.goto(`${base}/product/linen-apron`, { waitUntil: 'networkidle' });
+      const hiddenAtTop = await page.evaluate(() => (document.querySelector('.sticky-buy') as HTMLElement).hidden);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(300);
+      const shownBelow = await page.evaluate(() => !(document.querySelector('.sticky-buy') as HTMLElement).hidden);
+      const more = await hitTest(page, 'main .btn-outline');
+      return { hiddenAtTop, shownBelow, more };
+    });
+    assert(n, sticky.hiddenAtTop && sticky.shownBelow, 'mobile: sticky add-to-basket bar appears once the main button has scrolled away', JSON.stringify(sticky));
+    assert(n, sticky.more.found && !sticky.more.covered, 'mobile: sticky bar does not cover the "More aprons" button', JSON.stringify(sticky.more));
+    assert(n, (await checkUrl(`${base}/product/does-not-exist`)).status === 404, 'unknown product → 404');
   }
   if (n === 'realistic-multilingual') {
-    const post = await rawHtml(`${base}/en/blog/what-a-404-page-should-say`);
-    assert(n, post.status === 200 && /What a 404 page should say/.test(post.text), 'blog post about 404 pages is a real 200 page');
+    const post = obsOf(run, '/en/blog/what-a-404-page-should-say');
+    assert(n, post?.status === 200 && post.title.startsWith('What a 404 page should say') && post.text.length > 1500, 'blog post about 404 pages is a real 200 article');
+    const texts = Object.fromEntries(['/', '/fr/', '/en/'].map((p) => [p, obsOf(run, p)?.text ?? '']));
+    assert(n, texts['/']!.includes('02 123 45 67') && texts['/fr/']!.includes('02 123 45 67') && texts['/en/']!.includes('+32 2 123 45 67'), "phone: '02 123 45 67' (NL/FR) vs '+32 2 123 45 67' (EN)");
+    assert(n, texts['/']!.includes('ma-vr 9:00-17:00') && texts['/fr/']!.includes('lun-ven 9h-17h') && texts['/en/']!.includes('Mon-Fri 9am-5pm'), 'hours in three formats');
+    assert(n, texts['/']!.includes('€ 45,00') && texts['/fr/']!.includes('45,00 €') && texts['/en/']!.includes('€45.00'), 'prices in three formats');
+    const langs = run.obs.filter((o) => o.viewport === 'desktop').map((o) => `${o.path}=${o.lang}`);
+    assert(n, langs.every((l) => /=(nl-BE|fr-BE|en)$/.test(l)) && langs.some((l) => l.endsWith('fr-BE')) && langs.some((l) => l.endsWith('nl-BE')), 'each page declares its language', langs.join(' '));
+    assert(n, (await checkUrl(`${base}/en/blog/no-such-post`)).status === 404, 'unknown URL → real 404');
   }
 }
 
@@ -811,6 +861,8 @@ function genericChecks(run: SiteRun) {
   assert(n, external.length === 0, 'no requests to hosts outside the fixtures (no external dependencies)', [...new Set(external)].slice(0, 5).join(', '));
   const posts = run.obs.flatMap((o) => o.postRequests);
   if (n !== 'hostile') assert(n, posts.length === 0, 'loading the pages sends no POST', posts.join(', '));
+  const deskOverflow = run.obs.filter((o) => o.viewport === 'desktop' && stayed(o) && o.overflowPx > 0).map((o) => `${o.path} +${o.overflowPx}px`);
+  if (n !== 'hostile') assert(n, deskOverflow.length === 0, 'no horizontal overflow on desktop', deskOverflow.join(', '));
   const vpMissing = run.obs.filter((o) => o.viewport === 'mobile' && stayed(o) && !o.hasViewportMeta).map((o) => o.path);
   const allowedNoVp = new Set(s.pages.filter((p) => p.noViewportMeta).map((p) => p.path));
   assert(n, vpMissing.every((p) => allowedNoVp.has(p)), 'viewport meta present unless the manifest says otherwise', vpMissing.join(', '));
