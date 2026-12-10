@@ -163,6 +163,20 @@ export async function persistScanResult(
     });
     await insertChunked(pageRows, (c) => tx.insert(schema.scanPages).values(c));
 
+    /* lead scans only (growth area): addresses and page text the scanner already extracted, see lead_scan_facts (0030) */
+    if (current.origin === 'lead') {
+      await tx.delete(schema.leadScanFacts).where(eq(schema.leadScanFacts.scanId, scan.id));
+      const factRows = snapshot.pages.map((p) => {
+        const jsonLd = Array.isArray(p.jsonLd) ? p.jsonLd.slice(0, 10) : [];
+        return {
+          scanId: scan.id, pageUrl: cut(p.url, 2048)!, finalUrl: cut(p.finalUrl, 2048), pageType: p.pageType, lang: cut(p.lang, 20), title: cut(p.title, 500),
+          emails: clean((p.facts?.emails ?? []).slice(0, 50)), jsonLd: JSON.stringify(jsonLd).length <= 50_000 ? clean(jsonLd) : [],
+          text: cut(p.text ?? '', 20_000) ?? '',
+        };
+      });
+      await insertChunked(factRows, (c) => tx.insert(schema.leadScanFacts).values(c), 50);
+    }
+
     /* checks */
     const checkRows = analysis.checks.map((c) => ({
       scanId: scan.id, orgId, checkKey: c.key, category: c.category, status: c.status, title: cut(c.title, 300)!,
