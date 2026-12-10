@@ -101,6 +101,11 @@ export type CreateFreeScanResult =
   | { ok: true; token: string; reused: boolean }
   | { ok: false; code: 'invalid_url' | 'forbidden_target' | 'rate_limited' | 'opted_out'; message: string; retryAfterSec?: number };
 
+/**
+ * A free scan of this host that a new request can share: one still queued/running (dedupe), or one that
+ * COMPLETED in the last 24 hours. Failed, blocked and canceled scans are never reused, so a visitor whose
+ * site was unreachable can try again (subject to the rate limits).
+ */
 async function findReusableFreeScan(tx: Tx, host: string): Promise<string | null> {
   const now = new Date();
   const [row] = await tx.select({ token: schema.scans.shareToken }).from(schema.scans)
@@ -109,7 +114,7 @@ async function findReusableFreeScan(tx: Tx, host: string): Promise<string | null
       gt(schema.scans.shareExpiresAt, now),
       or(
         inArray(schema.scans.status, ['queued', 'running']),
-        and(inArray(schema.scans.status, ['completed', 'blocked']), gt(schema.scans.finishedAt, new Date(now.getTime() - DAY_MS))),
+        and(eq(schema.scans.status, 'completed'), gt(schema.scans.finishedAt, new Date(now.getTime() - DAY_MS))),
       ),
     ))
     .orderBy(desc(schema.scans.createdAt)).limit(1);

@@ -62,8 +62,11 @@ Response `200`
 - `token` is the report's share token (32 characters, `[A-Za-z0-9_-]`). It expires 30 days after the scan
   was created. It is the only key to the report: treat it like a password in URLs you log.
 - `reused: true` means no new scan was started because one of the same host already exists:
-  a queued or running free scan (in-flight dedupe), or a completed or blocked free scan that finished in the
-  last 24 hours. Simultaneous requests for one host also share a single scan.
+  a queued or running free scan (in-flight dedupe), or a **completed** free scan that finished in the last
+  24 hours. Simultaneous requests for one host also share a single scan. Failed, blocked and canceled scans
+  are never reused, so a visitor can try again after fixing the problem (the rate limits below still apply).
+- "Host" means host plus non-default port (`example.com`, `example.com:8080`); `www.example.com` and
+  `example.com` are different hosts for dedupe and rate limiting.
 
 Errors: `400 invalid_request`, `400 invalid_url`, `400 forbidden_target`, `403 opted_out`,
 `403 forbidden` (cross-origin), `413 too_large`, `429 rate_limited` (+ `Retry-After`), `500 internal_error`.
@@ -118,6 +121,11 @@ Response `200` (headers: `Cache-Control: no-store`, `X-Robots-Tag: noindex`)
 | `error` | string or `null` | Plain-language reason for `failed`/`blocked`/`canceled`, safe to show (e.g. "This website asks automated visitors not to crawl it (robots.txt), so we did not scan it.") |
 | `finishedAt` | ISO 8601 string or `null` | |
 
+`blocked` means the scan was not run on purpose: robots.txt disallows it, the owner opted out, the address is
+not scannable, or bot protection stopped it (see `error`). A site that cannot be reached at all is reported by
+the engine as `completed` with a finding that says so and `score: null` (observed with engine 0.1.0), so the
+report page must handle `score: null` on completed scans.
+
 While queued, a scan may wait for a retry ("Something went wrong; trying again shortly"): a failed attempt
 is retried twice with backoff before the scan is marked `failed`.
 
@@ -155,7 +163,9 @@ Request
 ```
 
 `hostname`: 3–300 characters; a URL is accepted and reduced to its host (`www.example.com`); must be a
-public-looking domain name. `email`: valid address, max 254.
+public-looking domain name: private or loopback IP addresses, `localhost`, single-label names and reserved
+suffixes (`.local`, `.internal`, `.test`, ...) are refused with `400 invalid_request` ("Enter the domain name of
+the website, for example example.com."). `email`: valid address, max 254. `reason`: optional, max 2000.
 
 Response `200`
 

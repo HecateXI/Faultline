@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ownerDb, schema } from '@/db/client';
+import { forbiddenHostnameReason } from '@/engine/safety/url';
 import { rateLimit } from '@/server/rate-limit';
 import { clientIpHash, handler, json, jsonError, parseBody, rejectCrossOrigin } from '../_lib/http';
 
@@ -9,10 +10,14 @@ const Body = z.object({
   reason: z.string().trim().max(2000).optional(),
 });
 
-/** "https://www.Example.com/path" -> "www.example.com"; null when it is not a public-looking domain name. */
+/**
+ * "https://www.Example.com/path" -> "www.example.com"; null when it is not a public-looking domain name
+ * (private or loopback addresses, "localhost", reserved suffixes such as .local are refused: we never scan those).
+ */
 function toHostname(input: string): string | null {
   const host = input.toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/[/?#].*$/, '').replace(/^[^@]*@/, '').replace(/:\d+$/, '').replace(/\.$/, '');
-  return /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host) && host.length <= 253 ? host : null;
+  if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host) || host.length > 253) return null;
+  return forbiddenHostnameReason(host) ? null : host;
 }
 
 /**

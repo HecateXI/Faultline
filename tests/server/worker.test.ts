@@ -12,7 +12,7 @@ import {
   USER_ERROR_TIMEOUT, type JobDeps, type RunScanFn, type Worker,
 } from '@/worker/runner';
 import { db, getScan, makeOrg, makeScan, makeSite, quietLog, resetDb, sleep, TEST_STORAGE } from './helpers';
-import { fakeAnalysis, fakeSnapshot, makeFakeEngine } from './fake-engine';
+import { fakeAnalysis, fakeSnapshot, makeFakeEngine, TINY_PNG } from './fake-engine';
 
 const W = 'test-host:1';
 const deps = (runScan: RunScanFn, over: Partial<JobDeps> = {}): JobDeps => ({
@@ -242,12 +242,20 @@ describe('processScan', () => {
     await makeScan();
     const scan = await claim();
     const shutdown = new AbortController();
-    const engine = makeFakeEngine({ untilAborted: true });
-    const job = processScan(scan, deps(engine.runScan, { shutdownSignal: shutdown.signal }));
-    await sleep(50);
+    // stores a screenshot, then keeps "crawling" until it is told to stop
+    const runScan: RunScanFn = async (_t, _l, hooks) => {
+      await hooks.artifacts.put({ kind: 'screenshot', contentType: 'image/png', data: TINY_PNG, width: 1, height: 1 });
+      return new Promise((_, reject) => hooks.signal?.addEventListener('abort', () => reject(hooks.signal!.reason), { once: true }));
+    };
+    const job = processScan(scan, deps(runScan, { shutdownSignal: shutdown.signal }));
+    for (let i = 0; i < 50 && (await db().select().from(schema.artifacts)).length === 0; i++) await sleep(20);
+    expect(await db().select().from(schema.artifacts)).toHaveLength(1);
     shutdown.abort();
     expect((await job).outcome).toBe('released');
     expect(await getScan(scan.id)).toMatchObject({ status: 'queued', attempts: 0, lockedBy: null });
+    // the partial attempt's screenshot (row and file) is gone
+    expect(await db().select().from(schema.artifacts)).toHaveLength(0);
+    expect(fs.existsSync(path.join(TEST_STORAGE, 'scans', scan.id)) ? fs.readdirSync(path.join(TEST_STORAGE, 'scans', scan.id)) : []).toEqual([]);
   });
 
   it('honours an opt-out recorded after the scan was queued', async () => {

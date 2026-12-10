@@ -14,6 +14,13 @@ import { deleteObject, deletePrefix } from '@/server/storage';
 import { scanArtifactPrefix } from './artifact-sink';
 import { isUuid } from './service';
 
+/** Copy of a row without internal fields (queue locks, pseudonymised IP hashes). */
+function omit<T extends object, K extends keyof T>(row: T, keys: K[]): Omit<T, K> {
+  const out = { ...row };
+  for (const k of keys) delete out[k];
+  return out;
+}
+
 export interface OrgDataExport {
   exportedAt: string;
   formatVersion: 1;
@@ -58,10 +65,10 @@ export async function exportOrgData(orgId: string): Promise<OrgDataExport | null
       organization: org,
       members: members.map((m) => ({ ...m, joinedAt: m.joinedAt.toISOString() })),
       sites,
-      scans: scans.map(({ lockedBy: _l, heartbeatAt: _h, requesterIpHash: _r, ...s }) => s),
+      scans: scans.map((s) => omit(s, ['lockedBy', 'heartbeatAt', 'requesterIpHash'])),
       scanPages, checks, findings, issues,
       artifacts: artifacts.map((a) => ({ id: a.id, scanId: a.scanId, kind: a.kind, storageKey: a.storageKey, contentType: a.contentType, bytes: a.bytes, createdAt: a.createdAt.toISOString() })),
-      auditLogs: auditLogs.map(({ ipHash: _i, ...a }) => a),
+      auditLogs: auditLogs.map((a) => omit(a, ['ipHash'])),
       usageEvents,
     };
   });

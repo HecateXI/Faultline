@@ -15,7 +15,13 @@ export const TINY_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcS
 
 export const fingerprintOf = (parts: string[]) => createHash('sha256').update(parts.join('|')).digest('hex').slice(0, 32);
 
-export interface FakeFinding { key: string; checkKey: string; path?: string | null; severity?: Severity; category?: Category; title?: string; withScreenshot?: boolean }
+export interface FakeFinding {
+  key: string; checkKey: string; path?: string | null; severity?: Severity; category?: Category; title?: string; withScreenshot?: boolean;
+  /** Adds HTTP evidence for this destination path (e.g. the broken link's target), like the links detector does. */
+  linkTo?: string;
+}
+/** A link on a visited page, and what the link checker did with its destination this time. */
+export interface FakeLink { from: string; to: string; check: 'ok' | 'broken' | 'inconclusive' | 'unchecked' }
 export interface FakeSpec {
   /** Paths visited, e.g. ['/', '/contact']. */
   pages?: Array<string | { path: string; status?: number | null; navError?: string | null }>;
@@ -24,6 +30,7 @@ export interface FakeSpec {
   checks?: Record<string, CheckStatus>;
   blocked?: SiteSnapshot['blocked'];
   score?: number | null;
+  links?: FakeLink[];
 }
 
 const emptyFacts = (): ExtractedFacts => ({ phones: [], emails: [], addresses: [], openingHours: [], prices: [], copyrightYears: [], socialLinks: [], businessNames: [] });
@@ -36,7 +43,11 @@ export function fakeSnapshot(target: ScanTarget, spec: FakeSpec, shots: Record<s
     return {
       url, finalUrl: url, depth: i === 0 ? 0 : 1, discoveredFrom: i === 0 ? null : origin + '/', status: o.status === undefined ? 200 : o.status,
       navError: o.navError ?? null, redirectChain: [], contentType: 'text/html', title: `Page ${o.path}`, lang: 'en', metaDescription: null,
-      pageType: o.path === '/' ? 'home' : 'other', text: 'Fake page text', links: [], images: [], forms: [], jsonLd: [], facts: emptyFacts(),
+      pageType: o.path === '/' ? 'home' : 'other', text: 'Fake page text',
+      links: (spec.links ?? []).filter((l) => l.from === o.path).map((l, j) => ({
+        rawHref: l.to, href: origin + l.to, kind: 'http' as const, text: `Link ${l.to}`, internal: true, inNav: false, selector: `main a:nth-of-type(${j + 1})`, nofollow: false,
+      })),
+      images: [], forms: [], jsonLd: [], facts: emptyFacts(),
       views: {
         desktop: {
           viewport: 'desktop', width: 1366, height: 800, screenshot: shots[url] ? { id: shots[url], width: 1, height: 1 } : undefined,
@@ -50,7 +61,12 @@ export function fakeSnapshot(target: ScanTarget, spec: FakeSpec, shots: Record<s
   return {
     target, origin, startedAt: now, finishedAt: now, engineVersion: `${ENGINE_VERSION}-fake`,
     robots: { fetched: true, startAllowed: !spec.blocked, disallowedSkipped: 0, crawlDelayMs: null },
-    blocked: spec.blocked ?? null, pages, linkChecks: [], documents: [], skipped: [], limitsHit: [],
+    blocked: spec.blocked ?? null, pages, documents: [], skipped: [],
+    linkChecks: spec.blocked ? [] : (spec.links ?? []).filter((l) => l.check !== 'unchecked').map((l) => ({
+      url: origin + l.to, kind: 'page' as const, internal: true, status: l.check === 'ok' ? 200 : l.check === 'broken' ? 404 : 429, ok: l.check === 'ok',
+      error: null, finalUrl: origin + l.to, method: 'HEAD' as const, inconclusive: l.check === 'inconclusive', sources: [{ pageUrl: origin + l.from, text: `Link ${l.to}`, selector: 'main a' }],
+    })),
+    limitsHit: (spec.links ?? []).some((l) => l.check === 'unchecked') ? ['maxLinkChecks'] : [],
   };
 }
 
@@ -65,6 +81,7 @@ export function fakeAnalysis(target: ScanTarget, spec: FakeSpec, snapshot: SiteS
   const findings: RankedFinding[] = (spec.findings ?? []).map((f, rank) => {
     const pageUrl = f.path === null ? undefined : origin + (f.path ?? '/');
     const evidence: Evidence[] = [{ kind: 'text', label: 'Observed', value: `fake evidence for ${f.key}`, sourceUrl: pageUrl }];
+    if (f.linkTo) evidence.unshift({ kind: 'http', url: origin + f.linkTo, method: 'HEAD', status: 404, foundOn: pageUrl, linkText: `Link ${f.linkTo}` });
     if (f.withScreenshot && pageUrl && shots[pageUrl]) evidence.push({ kind: 'screenshot', artifactId: shots[pageUrl], caption: 'Fake screenshot', viewport: 'desktop', pageUrl });
     const parts = [f.checkKey, f.key];
     return {

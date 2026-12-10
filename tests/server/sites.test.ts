@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { schema } from '@/db/client';
-import { PLANS } from '@/lib/plans';
+import { PLAN_ORDER, PLANS } from '@/lib/plans';
 import { addOptOut } from '@/server/scans/service';
 import {
   archiveSite, createSite, extractVerificationMeta, restoreSite, updateSite, verificationTxtRecord, VERIFICATION_FILE_PATH, VERIFICATION_META_NAME, verifySite,
@@ -87,6 +87,16 @@ describe('updateSite / archiveSite', () => {
     const viewer = await addMember(orgId, 'viewer');
     expect(await updateSite({ orgId, userId: viewer, siteId: res.siteId, name: 'x' })).toMatchObject({ ok: false, code: 'forbidden' });
     expect((await audits('site.update')).length).toBe(2);
+  });
+
+  it.each(PLAN_ORDER)('the %s plan accepts exactly the schedules it lists', async (plan) => {
+    const { orgId, ownerId } = await makeOrg({ plan });
+    const res = await createSite({ orgId, userId: ownerId, url: `${plan}-sched-example.com` });
+    if (!res.ok) throw new Error(res.message);
+    for (const schedule of ['daily', 'weekly', 'manual'] as const) {
+      const r = await updateSite({ orgId, userId: ownerId, siteId: res.siteId, schedule });
+      expect(r.ok, `${plan} ${schedule}`).toBe(PLANS[plan].schedules.includes(schedule));
+    }
   });
 
   it('archiving stops the schedule and cancels queued scans; a running scan is left to finish', async () => {

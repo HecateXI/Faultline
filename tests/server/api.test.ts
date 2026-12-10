@@ -159,7 +159,10 @@ describe('POST /api/optout', () => {
     const [r] = await db().select().from(schema.scanOptoutRequests);
     expect(r).toMatchObject({ hostname: 'www.my-shop-example.com', email: 'owner@my-shop-example.com', status: 'pending', reason: 'Please do not scan' });
     expect(await db().select().from(schema.scanOptouts)).toHaveLength(0);
-    expect((await optoutPost(post('/api/optout', { hostname: 'localhost', email: 'a@b.co' }))).status).toBe(400);
+    for (const hostname of ['localhost', '127.0.0.1', '10.1.2.3', 'printer.local', 'intranet']) {
+      expect((await optoutPost(post('/api/optout', { hostname, email: 'a@b.co' }))).status, hostname).toBe(400);
+    }
+    expect(await db().select().from(schema.scanOptoutRequests)).toHaveLength(1);
     expect((await optoutPost(post('/api/optout', { hostname: 'ok-example.com', email: 'nope' }))).status).toBe(400);
     expect((await optoutPost(post('/api/optout', { hostname: 'ok-example.com', email: 'a@b.co' }, { origin: 'https://evil.example' }))).status).toBe(403);
     const ip = { 'x-forwarded-for': '192.0.2.50' };

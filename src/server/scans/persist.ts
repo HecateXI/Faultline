@@ -8,9 +8,11 @@
  *   - existing 'resolved' issue seen again         -> reopen, recurrences += 1
  *   - existing 'ignored' issue seen again          -> stays ignored, last_seen updated
  *   - 'open' issue NOT seen in this scan           -> 'resolved' ONLY when its check was actually evaluated in
- *       this scan (check status passed/failed/suspected) AND the page it concerned was visited successfully.
- *       If the check is untested / not_applicable / absent, the page was not crawled this time, or the scan
- *       was blocked, the issue stays open: missing data is not a pass.
+ *       this scan (check status passed/failed/suspected) AND the page it concerned was visited successfully
+ *       AND the addresses it was about were re-tested (see addressRecheck). If the check is untested /
+ *       not_applicable / absent, the page was not crawled this time, a broken link is still on the page but was
+ *       not requested again (limits, inconclusive), or the scan was blocked, the issue stays open: missing data
+ *       is not a pass.
  */
 import { and, eq, inArray } from 'drizzle-orm';
 import { schema, type Db, type Tx } from '@/db/client';
@@ -62,6 +64,45 @@ export function normalizePageUrl(raw: string): string {
     const path = u.pathname.length > 1 ? u.pathname.replace(/\/+$/, '') : '/';
     return `${u.protocol}//${u.host.toLowerCase()}${path || '/'}${u.search}`;
   } catch { return raw.trim(); }
+}
+
+/**
+ * For an issue that was not observed this time: were the specific addresses it was about (the URLs in its
+ * last finding's HTTP evidence, e.g. a broken link's destination) really looked at again?
+ * An address counts as re-tested when this scan requested it (a conclusive link check, or a page it visited or
+ * tried to visit), or when no visited page links to it any more (the link was removed, which is a fix).
+ * An address that is still linked but was NOT requested this time (link-check limit reached, or the check was
+ * inconclusive: 429, bot protection, guard) means the problem may still be there: the issue stays open.
+ */
+export function addressRecheck(snapshot: SiteSnapshot): (evidence: Evidence[]) => boolean {
+  const requested = new Set<string>();
+  for (const lc of snapshot.linkChecks) {
+    if (lc.inconclusive) continue;
+    requested.add(normalizePageUrl(lc.url));
+    if (lc.finalUrl) requested.add(normalizePageUrl(lc.finalUrl));
+  }
+  for (const p of snapshot.pages) {
+    if (p.status === null && !p.navError) continue;
+    requested.add(normalizePageUrl(p.url));
+  }
+  let linked: Set<string> | null = null;
+  const stillLinked = (u: string): boolean => {
+    if (!linked) {
+      linked = new Set<string>();
+      for (const p of snapshot.pages) {
+        if (p.navError || p.status === null || p.status >= 400) continue;
+        for (const l of p.links) if (l.kind === 'http' && l.href) linked.add(normalizePageUrl(l.href));
+        for (const v of Object.values(p.views)) for (const c of v?.interactive ?? []) if (c.href && /^https?:/i.test(c.href)) linked.add(normalizePageUrl(c.href));
+      }
+    }
+    return linked.has(u);
+  };
+  return (evidence) => {
+    const urls = new Set<string>();
+    for (const e of evidence) if (e && e.kind === 'http' && typeof e.url === 'string' && /^https?:/i.test(e.url)) urls.add(normalizePageUrl(e.url));
+    for (const u of urls) if (!requested.has(u) && stillLinked(u)) return false;
+    return true;
+  };
 }
 
 async function insertChunked<R>(rows: R[], insert: (chunk: R[]) => Promise<unknown>, size = 200): Promise<void> {
@@ -188,15 +229,17 @@ export async function persistScanResult(
         }
         const latestIds = unseenOpen.map((i) => i.latestFindingId).filter((v): v is string => !!v);
         const latest = latestIds.length
-          ? await tx.select({ id: schema.findings.id, pageUrl: schema.findings.pageUrl }).from(schema.findings).where(inArray(schema.findings.id, latestIds))
+          ? await tx.select({ id: schema.findings.id, pageUrl: schema.findings.pageUrl, evidence: schema.findings.evidence }).from(schema.findings).where(inArray(schema.findings.id, latestIds))
           : [];
         const latestById = new Map(latest.map((l) => [l.id, l]));
+        const recheck = addressRecheck(snapshot);
         const toResolve: string[] = [];
         for (const issue of unseenOpen) {
           const last = issue.latestFindingId ? latestById.get(issue.latestFindingId) : undefined;
           const pageKnown = last !== undefined;                       // the last observation must still exist to know which page it concerned
           const pageOk = pageKnown && (last.pageUrl === null || visited.has(normalizePageUrl(last.pageUrl)));
-          if (!snapshot.blocked && evaluatedKeys.has(issue.checkKey) && pageOk) toResolve.push(issue.id);
+          const addressesOk = pageKnown && recheck(last.evidence ?? []);
+          if (!snapshot.blocked && evaluatedKeys.has(issue.checkKey) && pageOk && addressesOk) toResolve.push(issue.id);
           else issues.leftOpenUntested++;
         }
         if (toResolve.length) {

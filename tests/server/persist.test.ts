@@ -4,7 +4,7 @@ import { schema } from '@/db/client';
 import type { Issue } from '@/db/schema';
 import type { ScanTarget } from '@/engine/types';
 import { createArtifactSink } from '@/server/scans/artifact-sink';
-import { persistScanResult, ScanNotActiveError, normalizePageUrl } from '@/server/scans/persist';
+import { addressRecheck, persistScanResult, ScanNotActiveError, normalizePageUrl } from '@/server/scans/persist';
 import { setIssueStatus } from '@/server/scans/service';
 import { db, getScan, makeOrg, makeScan, makeSite, resetDb } from './helpers';
 import { fakeAnalysis, fakeSnapshot, fingerprintOf, TINY_PNG, type FakeSpec } from './fake-engine';
@@ -203,6 +203,41 @@ describe('persistScanResult: issue reconciliation', () => {
     await scanSite({ pages: ['/', '/contact'], findings: [BROKEN] });
     await scanSite({ pages: ['/', page], checks: { 'links.internal_broken': 'passed' } });
     expect((await issueFor(BROKEN.key, BROKEN.checkKey)).status).toBe('open');
+  });
+
+  describe('a broken link that was not observed this time', () => {
+    const LINK = { key: 'old-menu-link', checkKey: 'links.internal_broken', path: '/', linkTo: '/old-menu' } as const;
+    const first = () => scanSite({ pages: ['/', '/about'], findings: [LINK], links: [{ from: '/', to: '/old-menu', check: 'broken' }] });
+
+    it('is resolved when its destination was requested again and now works', async () => {
+      await first();
+      const { summary } = await scanSite({ pages: ['/', '/about'], checks: { 'links.internal_broken': 'passed' }, links: [{ from: '/', to: '/old-menu', check: 'ok' }] });
+      expect(summary.issues).toMatchObject({ resolved: 1, leftOpenUntested: 0 });
+      expect((await issueFor(LINK.key, LINK.checkKey)).status).toBe('resolved');
+    });
+
+    it('is resolved when the link was removed from the page (nothing links to it any more)', async () => {
+      await first();
+      await scanSite({ pages: ['/', '/about'], checks: { 'links.internal_broken': 'passed' }, links: [{ from: '/', to: '/about', check: 'ok' }] });
+      expect((await issueFor(LINK.key, LINK.checkKey)).status).toBe('resolved');
+    });
+
+    it.each(['unchecked', 'inconclusive'] as const)('stays open when the link is still on the page but its destination was %s this time', async (check) => {
+      await first();
+      const { summary } = await scanSite({ pages: ['/', '/about'], checks: { 'links.internal_broken': 'passed' }, links: [{ from: '/', to: '/old-menu', check }] });
+      expect(summary.issues).toMatchObject({ resolved: 0, leftOpenUntested: 1 });
+      expect((await issueFor(LINK.key, LINK.checkKey)).status).toBe('open');
+    });
+
+    it('addressRecheck treats a destination crawled as a page as re-tested', () => {
+      const target: ScanTarget = { url: site.url, kind: 'public' };
+      const snap = fakeSnapshot(target, { pages: ['/', '/old-menu'], links: [{ from: '/', to: '/old-menu', check: 'unchecked' }] });
+      const ev = [{ kind: 'http' as const, url: new URL('/old-menu/#x', site.url).toString(), method: 'GET', status: 404 }];
+      expect(addressRecheck(snap)(ev)).toBe(true);
+      const snap2 = fakeSnapshot(target, { pages: ['/'], links: [{ from: '/', to: '/old-menu', check: 'unchecked' }] });
+      expect(addressRecheck(snap2)(ev)).toBe(false);
+      expect(addressRecheck(snap2)([{ kind: 'text', label: 'x', value: 'no addresses' }])).toBe(true);
+    });
   });
 
   it('page URL comparison ignores trailing slashes and fragments', async () => {

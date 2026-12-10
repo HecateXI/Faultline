@@ -1,64 +1,102 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/jetbrains-mono";
+/* Self-hosted OFL fonts (npm @fontsource). Width-axis builds: font-stretch is part of the identity. */
+@import "@fontsource-variable/archivo/wdth.css";          /* display: 'Archivo Variable' wdth 62-125, wght 100-900 */
+@import "@fontsource-variable/instrument-sans/wdth.css";  /* text:    'Instrument Sans Variable' wdth 75-100, wght 400-700 */
+@import "@fontsource-variable/martian-mono/wdth.css";     /* mono:    'Martian Mono Variable' wdth 75-112.5, wght 100-800 */
 
-/* Faultline design tokens. See docs/DESIGN_SYSTEM.md. Never hard-code colours in components. */
+/*
+ * Faultline design tokens: "Controlled Fracture". Rules: docs/DESIGN_SYSTEM.md. Living reference: /styleguide.
+ * Never hard-code colours in components; use these variables or the Tailwind utilities generated below.
+ * Light ("Paper") and dark ("Graphite") are designed separately, not inverted.
+ */
 :root {
   color-scheme: light;
-  --bg: #fafaf9;
-  --surface: #ffffff;
-  --surface-2: #f4f4f2;
-  --surface-3: #ececea;
-  --border: #e5e5e1;
-  --border-strong: #d0d0cb;
-  --text: #16171a;
-  --text-2: #55585f;
-  --text-3: #84878e;
-  --inverse: #16171a;
-  --inverse-text: #fafaf9;
-  --accent: #2450e6;
-  --accent-soft: #eaf0ff;
-  --accent-text: #1d3fb8;
-  --critical: #d42a1f;   --critical-soft: #fdeceb;  --critical-text: #a91c13;
-  --high: #d9610b;       --high-soft: #fdf0e3;      --high-text: #a34607;
-  --medium: #b98a00;     --medium-soft: #fbf4d9;    --medium-text: #7c5c00;
-  --low: #6b7280;        --low-soft: #f0f1f3;       --low-text: #4b5160;
-  --pass: #188a4c;       --pass-soft: #e6f5ec;      --pass-text: #116338;
-  --untested: #7b8194;   --untested-soft: #f1f2f5;
-  --shadow-sm: 0 1px 2px rgb(16 17 20 / 0.05);
-  --shadow-md: 0 4px 16px -4px rgb(16 17 20 / 0.10), 0 1px 2px rgb(16 17 20 / 0.05);
-  --shadow-lg: 0 24px 48px -12px rgb(16 17 20 / 0.22), 0 2px 6px rgb(16 17 20 / 0.06);
-  --grid-line: rgb(16 17 20 / 0.055);
+  /* Paper: warm off-white, graphite ink */
+  --bg: #f2efe9;
+  --surface: #faf8f4;
+  --surface-2: #eae6de;
+  --surface-3: #e0dbd1;
+  --border: #dad4c9;
+  --border-strong: #beb7aa;
+  --text: #131416;
+  --text-2: #44464b;
+  --text-3: #5e5e5b;
+  --inverse: #131416;
+  --inverse-text: #f2efe9;
+  /* Beam cyan: inspection, the one primary action, focus, live. Fill carries graphite text. */
+  --accent: #19dcea;
+  --accent-soft: #d2f3f4;
+  --accent-text: #00687a;
+  --accent-on: #04181b;
+  --focus: #00687a;
+  /* Steel: cool metallic neutrals with a faint sheen. Sparingly. */
+  --steel: #8a929c;
+  --steel-2: #b4bbc3;
+  --steel-3: #d6dbe0;
+  --sheen: linear-gradient(118deg, #c9cfd6 0%, #9ba3ad 38%, #e4e8ec 52%, #a7aeb7 70%, #cdd2d8 100%);
+  /* Severity (findings only; never decorative). Glyph colour / soft background / text on soft. */
+  --critical: #c4281c;   --critical-soft: #f7e1dc;  --critical-text: #a01c12;  --critical-on: #ffffff;
+  --high: #c2570c;       --high-soft: #f6e5d3;      --high-text: #8f4108;
+  --medium: #a27700;     --medium-soft: #f2e9c9;    --medium-text: #6c5100;
+  --low: #747c87;        --low-soft: #e7e7e4;       --low-text: #4a515b;
+  --pass: #2c7e43;       --pass-soft: #ddeddb;      --pass-text: #1e6332;
+  --untested: #7b7e86;   --untested-soft: #ebe8e2;
+  /* Diagnostics only (canvas/SVG inside diagnostic animations): beam dispersion and fracture edges */
+  --spectral-1: #ff3d6e; --spectral-2: #ffb23d; --spectral-3: #b6f03c; --spectral-4: #19dcea; --spectral-5: #5b6cff;
+  --spectral: linear-gradient(90deg, var(--spectral-1), var(--spectral-2), var(--spectral-3), var(--spectral-4), var(--spectral-5));
+  --fracture: #131416;          /* crack core on paper: a graphite hairline */
+  --fracture-hot: var(--critical);
+  --beam: var(--accent);
+  --beam-glow: rgb(25 220 234 / 0.28);
+  --field-ink: rgb(19 20 22 / 0.72);  /* particle colour for the Fault Field */
+  --shadow-sm: 0 1px 2px rgb(19 20 22 / 0.06);
+  --shadow-md: 0 6px 18px -6px rgb(19 20 22 / 0.14), 0 1px 2px rgb(19 20 22 / 0.06);
+  --shadow-lg: 0 28px 56px -16px rgb(19 20 22 / 0.24), 0 2px 6px rgb(19 20 22 / 0.06);
+  --grid-line: rgb(19 20 22 / 0.07);
+  /* Motion (mirrors src/lib/motion.ts) */
+  --dur-instant: 80ms; --dur-quick: 140ms; --dur-base: 220ms; --dur-slow: 420ms; --dur-scene: 900ms; --dur-epic: 1600ms;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0a0b0d;
-  --surface: #101215;
-  --surface-2: #15181c;
-  --surface-3: #1c2025;
-  --border: #22262c;
-  --border-strong: #31363e;
-  --text: #ecedee;
-  --text-2: #a3a7ae;
-  --text-3: #6d7179;
-  --inverse: #ecedee;
-  --inverse-text: #0f1114;
-  --accent: #7b98ff;
-  --accent-soft: #161f3d;
-  --accent-text: #a5b8ff;
-  --critical: #f2564b;   --critical-soft: #2c1413;  --critical-text: #ff8f86;
-  --high: #f0883a;       --high-soft: #2b1b0e;      --high-text: #ffb27a;
-  --medium: #d9ad2b;     --medium-soft: #29220c;    --medium-text: #efcc66;
-  --low: #8a909c;        --low-soft: #1a1d22;       --low-text: #b3b8c2;
-  --pass: #3fb774;       --pass-soft: #0f2419;      --pass-text: #74d49d;
-  --untested: #7f8697;   --untested-soft: #171a1f;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-md: 0 6px 20px -6px rgb(0 0 0 / 0.6), 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-lg: 0 28px 56px -12px rgb(0 0 0 / 0.7), 0 2px 6px rgb(0 0 0 / 0.4);
-  --grid-line: rgb(255 255 255 / 0.05);
+  /* Graphite: an instrument at night. Warm paper-white ink, cool graphite surfaces, brighter beam. */
+  --bg: #0e0f11;
+  --surface: #141518;
+  --surface-2: #1b1c20;
+  --surface-3: #232529;
+  --border: #272a2f;
+  --border-strong: #3a3d44;
+  --text: #edeae3;
+  --text-2: #aaa7a0;
+  --text-3: #908e89;
+  --inverse: #edeae3;
+  --inverse-text: #0e0f11;
+  --accent: #2ee6f3;
+  --accent-soft: #0a2a2e;
+  --accent-text: #66eef7;
+  --accent-on: #031417;
+  --focus: #2ee6f3;
+  --steel: #9aa2ac;
+  --steel-2: #5d646d;
+  --steel-3: #2d3238;
+  --sheen: linear-gradient(118deg, #3a4048 0%, #5f6872 38%, #9aa3ad 52%, #4b525b 70%, #353a41 100%);
+  --critical: #ff5d50;   --critical-soft: #2e1411;  --critical-text: #ff978d;  --critical-on: #1a0503;
+  --high: #ff8d45;       --high-soft: #2d1a0c;      --high-text: #ffb680;
+  --medium: #edbe46;     --medium-soft: #29210b;    --medium-text: #f3d27d;
+  --low: #8e96a1;        --low-soft: #1b1d21;       --low-text: #bac0c8;
+  --pass: #4fc776;       --pass-soft: #0f2419;      --pass-text: #82dda2;
+  --untested: #858a95;   --untested-soft: #17191c;
+  --spectral-4: #2ee6f3;
+  --fracture: #edeae3;
+  --beam-glow: rgb(46 230 243 / 0.32);
+  --field-ink: rgb(237 234 227 / 0.7);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.45);
+  --shadow-md: 0 8px 22px -8px rgb(0 0 0 / 0.7), 0 1px 2px rgb(0 0 0 / 0.45);
+  --shadow-lg: 0 30px 60px -14px rgb(0 0 0 / 0.75), 0 2px 6px rgb(0 0 0 / 0.45);
+  --grid-line: rgb(237 234 227 / 0.06);
 }
 
 @theme inline {
+  /* Surfaces, lines, ink (names are a stable contract: other modules use them) */
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
@@ -73,15 +111,28 @@
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-accent-ink: var(--accent-text);
-  --color-critical: var(--critical); --color-critical-soft: var(--critical-soft); --color-critical-ink: var(--critical-text);
+  --color-accent-on: var(--accent-on);
+  --color-focus: var(--focus);
+  --color-steel: var(--steel);
+  --color-steel-2: var(--steel-2);
+  --color-steel-3: var(--steel-3);
+  --color-beam: var(--beam);
+  --color-fracture: var(--fracture);
+  --color-spectral-1: var(--spectral-1); --color-spectral-2: var(--spectral-2); --color-spectral-3: var(--spectral-3);
+  --color-spectral-4: var(--spectral-4); --color-spectral-5: var(--spectral-5);
+  --color-critical: var(--critical); --color-critical-soft: var(--critical-soft); --color-critical-ink: var(--critical-text); --color-critical-on: var(--critical-on);
   --color-high: var(--high);         --color-high-soft: var(--high-soft);         --color-high-ink: var(--high-text);
   --color-medium: var(--medium);     --color-medium-soft: var(--medium-soft);     --color-medium-ink: var(--medium-text);
   --color-low: var(--low);           --color-low-soft: var(--low-soft);           --color-low-ink: var(--low-text);
   --color-pass: var(--pass);         --color-pass-soft: var(--pass-soft);         --color-pass-ink: var(--pass-text);
   --color-untested: var(--untested); --color-untested-soft: var(--untested-soft);
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
-  /* Dense, product-grade type scale (px): 11 12 13 14 16 20 24 32 44 60 */
+
+  /* Type families */
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Archivo Variable", "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Martian Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Dense, fixed product scale (px): 11 12 13 14 16 20 24 32 44 60. Used by the app and report. */
   --text-2xs: 0.6875rem; --text-2xs--line-height: 1rem;
   --text-xs: 0.75rem;    --text-xs--line-height: 1.125rem;
   --text-sm: 0.8125rem;  --text-sm--line-height: 1.25rem;
@@ -92,51 +143,166 @@
   --text-2xl: 2rem;      --text-2xl--line-height: 2.375rem;
   --text-3xl: 2.75rem;   --text-3xl--line-height: 3rem;
   --text-4xl: 3.75rem;   --text-4xl--line-height: 3.875rem;
-  --radius-xs: 3px; --radius-sm: 5px; --radius-md: 7px; --radius-lg: 10px; --radius-xl: 14px;
+  /* Fluid marketing scale (360 px -> 1600 px). Pair display sizes with .display-* classes for stretch/tracking. */
+  --text-display-xl: clamp(3rem, 1.6rem + 6.2vw, 8.25rem);  --text-display-xl--line-height: 0.94;
+  --text-display-l: clamp(2.5rem, 1.55rem + 4.2vw, 5.75rem); --text-display-l--line-height: 0.98;
+  --text-display-m: clamp(2rem, 1.45rem + 2.45vw, 3.75rem);  --text-display-m--line-height: 1.02;
+  --text-display-s: clamp(1.5rem, 1.22rem + 1.25vw, 2.375rem); --text-display-s--line-height: 1.08;
+  --text-lede: clamp(1.125rem, 1.02rem + 0.48vw, 1.5rem);    --text-lede--line-height: 1.42;
+  --text-body-lg: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);    --text-body-lg--line-height: 1.6;
+
+  /* Layout */
+  --container-page: 90rem;     /* 1440: outer marketing frame */
+  --container-content: 75rem;  /* 1200: app pages, reports */
+  --container-prose: 40rem;    /* long-form reading measure */
+  --spacing-gutter: clamp(1.25rem, 0.6rem + 3vw, 4rem);
+  --spacing-section: clamp(5rem, 3rem + 9vw, 11rem);
+
+  /* Shape: crisp, instrument-like. Never rounded-full on rectangles. */
+  --radius-xs: 2px; --radius-sm: 3px; --radius-md: 4px; --radius-lg: 6px; --radius-xl: 10px;
   --shadow-sm: var(--shadow-sm); --shadow-md: var(--shadow-md); --shadow-lg: var(--shadow-lg);
+
+  /* Easing (names mirror src/lib/motion.ts EASE) */
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
-  --animate-fade-in: fade-in 180ms var(--ease-out-quint) both;
-  --animate-rise: rise 260ms var(--ease-out-quint) both;
-  --animate-shimmer: shimmer 1.4s linear infinite;
-  --animate-trace: trace 1.6s var(--ease-out-quint) both;
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-reconstruct: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-fracture: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-settle: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --animate-fade-in: fade-in var(--dur-base) var(--ease-standard) both;
+  --animate-rise: rise var(--dur-base) var(--ease-standard) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-trace: trace 1.6s var(--ease-standard) both;
+  --animate-beam: beam-sweep 2.4s var(--ease-settle) infinite;
+  --animate-live: live 1.8s var(--ease-settle) infinite;
+  --animate-slip: slip var(--dur-slow) var(--ease-standard) both;
 }
 
 @keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
-@keyframes rise { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
-@keyframes shimmer { from { background-position: 200% 0 } to { background-position: -200% 0 } }
+@keyframes rise { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: none } }
+@keyframes shimmer { from { background-position: 150% 0 } to { background-position: -50% 0 } }
 @keyframes trace { from { stroke-dashoffset: var(--trace-length, 1000) } to { stroke-dashoffset: 0 } }
+@keyframes beam-sweep { 0% { transform: translateX(-100%) } 100% { transform: translateX(400%) } }
+@keyframes live { 0%, 100% { opacity: 1 } 50% { opacity: 0.35 } }
+@keyframes slip { 0% { transform: translateY(0) } 35% { transform: translateY(var(--slip, 2px)) } 100% { transform: translateY(0) } }
+@keyframes crack-draw { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
 
 @layer base {
-  html { font-family: var(--font-sans); font-feature-settings: "cv11", "ss01", "calt"; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  html {
+    font-family: var(--font-sans);
+    font-feature-settings: "kern", "calt";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
   body { background: var(--bg); color: var(--text); font-size: 0.875rem; line-height: 1.375rem; }
-  h1, h2, h3, h4 { letter-spacing: -0.014em; font-weight: 600; text-wrap: balance; }
+  h1, h2, h3, h4 { letter-spacing: -0.012em; font-weight: 600; text-wrap: balance; }
   p { text-wrap: pretty; }
-  ::selection { background: color-mix(in oklab, var(--accent) 22%, transparent); }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  ::selection { background: color-mix(in oklab, var(--accent) 38%, transparent); color: var(--text); }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   a { color: inherit; text-decoration: none; }
   button { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
+  code, kbd, samp, pre, .font-mono { font-stretch: 87.5%; font-feature-settings: "zero"; }
   .tabular { font-variant-numeric: tabular-nums; }
   * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
   }
 }
 
 @layer components {
-  /* Display type for marketing and report headlines */
-  .display { letter-spacing: -0.035em; font-weight: 600; line-height: 1.04; }
-  .eyebrow { font-family: var(--font-mono); font-size: 0.6875rem; line-height: 1rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
-  .mono { font-family: var(--font-mono); font-feature-settings: "zero", "ss02"; letter-spacing: -0.01em; }
-  /* Instrument-paper grid used sparingly behind hero / score areas */
-  .paper-grid { background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px); background-size: 24px 24px; }
-  .skeleton { border-radius: var(--radius-sm); background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 37%, var(--surface-2) 63%); background-size: 400% 100%; animation: shimmer 1.4s linear infinite; }
+  /* ---------- Type ---------- */
+  /* Display: Archivo Expanded. Headlines only; never body text, never all-caps. */
+  .display { font-family: var(--font-display); font-stretch: 125%; font-weight: 640; letter-spacing: -0.035em; line-height: 0.98; text-wrap: balance; }
+  .display-xl { font-family: var(--font-display); font-stretch: 125%; font-weight: 660; font-size: var(--text-display-xl); line-height: 0.94; letter-spacing: -0.045em; text-wrap: balance; }
+  .display-l { font-family: var(--font-display); font-stretch: 125%; font-weight: 640; font-size: var(--text-display-l); line-height: 0.98; letter-spacing: -0.04em; text-wrap: balance; }
+  .display-m { font-family: var(--font-display); font-stretch: 118%; font-weight: 620; font-size: var(--text-display-m); line-height: 1.02; letter-spacing: -0.03em; text-wrap: balance; }
+  .display-s { font-family: var(--font-display); font-stretch: 112%; font-weight: 600; font-size: var(--text-display-s); line-height: 1.08; letter-spacing: -0.022em; text-wrap: balance; }
+  /* App page titles and large numerals: display face, narrower stretch */
+  .title { font-family: var(--font-display); font-stretch: 112%; font-weight: 600; letter-spacing: -0.02em; }
+  .numeral { font-family: var(--font-display); font-stretch: 112%; font-weight: 560; letter-spacing: -0.04em; font-variant-numeric: tabular-nums lining-nums; }
+  .lede { font-size: var(--text-lede); line-height: 1.42; color: var(--text-2); letter-spacing: -0.006em; }
+  .body-lg { font-size: var(--text-body-lg); line-height: 1.6; color: var(--text-2); }
+  /* Small text label in the text face. (.eyebrow is kept for old code and now renders the same; do not
+     put a label above every heading.) */
+  .label, .eyebrow { font-family: var(--font-sans); font-size: 0.75rem; line-height: 1.125rem; font-weight: 550; letter-spacing: 0; text-transform: none; color: var(--text-3); }
+  /* Mono: diagnostics only (URLs, selectors, HTTP statuses, timestamps, measurements). */
+  .mono { font-family: var(--font-mono); font-stretch: 87.5%; font-weight: 420; font-feature-settings: "zero"; letter-spacing: -0.02em; }
+  .diag { font-family: var(--font-mono); font-stretch: 87.5%; font-weight: 420; font-size: 0.6875rem; line-height: 1rem; letter-spacing: -0.01em; color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+  /* ---------- Texture (rare, intentional) ---------- */
+  /* Deprecated: the graph-paper background is retired. Kept as a no-op so old markup does not break. */
+  .paper-grid { background-image: none; }
+  /* Strata: fine horizontal lines, the Fault Field's static fallback. Not a page background. */
+  .strata { background-image: repeating-linear-gradient(180deg, var(--grid-line) 0 1px, transparent 1px 7px); }
+  .sheen { background: var(--sheen); }
+
+  /* ---------- Structure ---------- */
   .hairline-b { box-shadow: inset 0 -1px 0 var(--border); }
-  /* Data tables */
+  .rule { border: 0; border-top: 1px solid var(--border); }
+  .rule-strong { border: 0; border-top: 1px solid var(--border-strong); }
+  .skip-link { position: fixed; left: 1rem; top: 0.75rem; z-index: 100; transform: translateY(-200%); background: var(--inverse); color: var(--inverse-text); padding: 0.625rem 0.875rem; font-size: 0.8125rem; font-weight: 600; border-radius: var(--radius-md); transition: transform var(--dur-quick) var(--ease-standard); }
+  .skip-link:focus-visible, .skip-link:focus { transform: none; outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Loading: a beam passes over the placeholder (same idea as the scan). */
+  .skeleton { border-radius: var(--radius-sm); background-color: var(--surface-2); background-image: linear-gradient(100deg, transparent 30%, color-mix(in oklab, var(--surface-3) 80%, var(--accent) 6%) 48%, transparent 66%); background-size: 260% 100%; animation: shimmer 1.6s linear infinite; }
+
+  /* Live indicator: a beam-coloured dot that breathes while a scan runs */
+  .live-dot { display: inline-block; width: 6px; height: 6px; border-radius: 9999px; background: var(--accent); box-shadow: 0 0 0 3px var(--beam-glow); animation: live 1.8s var(--ease-settle) infinite; }
+  /* Indeterminate beam: a short segment sweeping along a 1px track (never a fake percentage) */
+  .beam-track { position: relative; overflow: hidden; height: 1px; background: var(--border); }
+  .beam-track::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 25%; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: beam-sweep 2.4s var(--ease-settle) infinite; }
+
+  /* ---------- Buttons: fault micro-interaction ----------
+     Hover: a beam inspects the lower edge. Press: a hairline fault appears and the face slips 1px. */
+  .btn-fault { position: relative; overflow: hidden; isolation: isolate; }
+  .btn-fault::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; transition: transform var(--dur-slow) var(--ease-reconstruct); pointer-events: none; }
+  .btn-fault::before { content: ""; position: absolute; top: -2px; bottom: -2px; left: 71%; width: 1.5px; background: var(--accent); transform: skewX(-16deg) scaleY(0); transform-origin: 50% 0; transition: transform var(--dur-quick) var(--ease-fracture); pointer-events: none; z-index: 1; }
+  .btn-fault:hover::after { transform: scaleX(1); }
+  .btn-fault:active::before { transform: skewX(-16deg) scaleY(1); transition-duration: var(--dur-instant); }
+  .btn-fault:active { transform: translateY(1px); }
+  .btn-fault[data-tone="accent"]::after, .btn-fault[data-tone="accent"]::before { background: var(--accent-on); }
+
+  /* ---------- Data tables ---------- */
   .tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.8125rem; }
-  .tbl thead th { position: sticky; top: 0; text-align: left; font-weight: 500; font-size: 0.75rem; color: var(--text-3); padding: 0.5rem 0.75rem; background: var(--surface); border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .tbl thead th { position: sticky; top: 0; text-align: left; font-weight: 550; font-size: 0.75rem; color: var(--text-3); padding: 0.5rem 0.75rem; background: var(--surface); border-bottom: 1px solid var(--border-strong); white-space: nowrap; }
   .tbl tbody td { padding: 0.625rem 0.75rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
   .tbl tbody tr:last-child td { border-bottom: 0; }
-  .tbl tbody tr { transition: background-color 120ms; }
+  .tbl tbody tr { transition: background-color var(--dur-quick); }
   .tbl tbody tr:hover { background: var(--surface-2); }
+
+  /* ---------- Long-form text (legal, docs pages) ---------- */
+  .prose-fl { max-width: 40rem; font-size: 1rem; line-height: 1.65; color: var(--text-2); }
+  .prose-fl > * + * { margin-top: 1em; }
+  .prose-fl h2 { font-family: var(--font-display); font-stretch: 112%; font-size: 1.5rem; line-height: 1.15; color: var(--text); margin-top: 2.25em; letter-spacing: -0.02em; }
+  .prose-fl h3 { font-size: 1.0625rem; color: var(--text); margin-top: 1.75em; }
+  .prose-fl a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .prose-fl code { font-family: var(--font-mono); font-size: 0.85em; background: var(--surface-2); padding: 0.1em 0.3em; border-radius: var(--radius-xs); }
+  .prose-fl ul { list-style: none; padding: 0; }
+  .prose-fl li { padding-left: 1.25em; position: relative; }
+  .prose-fl li::before { content: ""; position: absolute; left: 0; top: 0.8em; width: 0.6em; height: 1px; background: var(--border-strong); }
+
+  /* Inline text link with a beam underline on hover */
+  .link { color: var(--accent-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in oklab, var(--accent-text) 45%, transparent); transition: text-decoration-color var(--dur-quick); }
+  .link:hover { text-decoration-color: currentColor; }
+
+  /* Fracture divider: the crack draws in as it scrolls into view where scroll-driven animations exist. */
+  .fracture-divider[data-animate] .fd-crack { stroke-dasharray: 1; stroke-dashoffset: 0; }
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .fracture-divider[data-animate] .fd-crack { animation: crack-draw linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
+    }
+  }
 }
+
+/* TextReveal: hidden only between hydration and the split (needs JS, flagged by the theme script).
+   Fail-safe: visible after 3 s even if the script never runs. */
+.js [data-reveal="pending"] { visibility: hidden; animation: reveal-failsafe 0s linear 3s forwards; }
+@keyframes reveal-failsafe { to { visibility: visible; } }
+@media (prefers-reduced-motion: reduce) { .js [data-reveal="pending"] { visibility: visible; animation: none; } }
+
+/* Tailwind's sr-only exists; this keeps visually hidden text available for components that need it inline */
+@utility visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

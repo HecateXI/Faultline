@@ -55,6 +55,17 @@ describe('createFreeScan', () => {
     expect(await freeScans()).toHaveLength(1);
   });
 
+  it('does not reuse a blocked or canceled scan (the visitor may try again after fixing the problem)', async () => {
+    const first = await createFreeScan({ url: 'blocked-once.example.com', ipHash: ip() });
+    if (!first.ok) throw new Error('expected ok');
+    await db().update(schema.scans).set({ status: 'blocked', finishedAt: new Date() }).where(eq(schema.scans.origin, 'free'));
+    const again = await createFreeScan({ url: 'blocked-once.example.com', ipHash: ip() });
+    expect(again).toMatchObject({ ok: true, reused: false });
+    await db().update(schema.scans).set({ status: 'canceled', finishedAt: new Date() }).where(eq(schema.scans.origin, 'free'));
+    // the per-host daily allowance (2) is now used up, so a third new scan is refused rather than reused
+    expect(await createFreeScan({ url: 'blocked-once.example.com', ipHash: ip() })).toMatchObject({ ok: false, code: 'rate_limited' });
+  });
+
   it('reuses a completed scan from the last 24 hours, but not an older or failed one', async () => {
     const first = await createFreeScan({ url: 'reuse.example.com', ipHash: ip() });
     if (!first.ok) throw new Error('expected ok');

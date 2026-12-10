@@ -2,6 +2,7 @@
  * Shared definitions for the development seeds (scripts/seed.ts, scripts/seed-scans.ts).
  * Demo data is always flagged: the demo organization has is_demo = true and its name says "Demo".
  */
+import { NetworkGuard, guardedRequest } from '@/engine/safety';
 import { BRAND } from '@/lib/brand';
 
 const brandSlug = BRAND.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -19,17 +20,41 @@ export const DEMO_ORG_SLUG = 'demo-fixture-sites';
  * say "fixture"/"demo" so nobody mistakes them for real businesses.
  */
 export const FIXTURE_SITES: ReadonlyArray<{ port: number; name: string; clientName: string }> = [
-  { port: 4101, name: 'Fixture 4101', clientName: 'Demo client 1' },
-  { port: 4102, name: 'Fixture 4102', clientName: 'Demo client 2' },
-  { port: 4103, name: 'Fixture 4103', clientName: 'Demo client 3' },
-  { port: 4104, name: 'Fixture 4104', clientName: 'Demo client 4' },
-  { port: 4105, name: 'Fixture 4105', clientName: 'Demo client 5' },
-  { port: 4106, name: 'Fixture 4106', clientName: 'Demo client 6' },
-  { port: 4108, name: 'Fixture 4108', clientName: 'Demo client 8' },
-  { port: 4109, name: 'Fixture 4109', clientName: 'Demo client 9' },
+  { port: 4101, name: 'Fixture site 4101 (demo)', clientName: 'Demo client 1' },
+  { port: 4102, name: 'Fixture site 4102 (demo)', clientName: 'Demo client 2' },
+  { port: 4103, name: 'Fixture site 4103 (demo)', clientName: 'Demo client 3' },
+  { port: 4104, name: 'Fixture site 4104 (demo)', clientName: 'Demo client 4' },
+  { port: 4105, name: 'Fixture site 4105 (demo)', clientName: 'Demo client 5' },
+  { port: 4106, name: 'Fixture site 4106 (demo)', clientName: 'Demo client 6' },
+  { port: 4108, name: 'Fixture site 4108 (demo)', clientName: 'Demo client 8' },
+  { port: 4109, name: 'Fixture site 4109 (demo)', clientName: 'Demo client 9' },
 ];
 
 export const fixtureUrl = (port: number) => `http://127.0.0.1:${port}/`;
+
+/**
+ * The fixture's own name: the <title> of its home page, fetched through the network guard (fixtures are
+ * reachable only with SCANNER_ALLOW_LOCAL_FIXTURES=true). Text only, control characters removed, short.
+ * Null when the fixture server is not running or the page has no title.
+ */
+export async function fixtureName(url: string): Promise<string | null> {
+  try {
+    const res = await guardedRequest(new NetworkGuard(), url, {
+      method: 'GET', timeoutMs: 3000, maxBodyBytes: 64 * 1024, maxRedirects: 2,
+      headers: { 'user-agent': `${BRAND.botName}/seed`, accept: 'text/html' },
+    });
+    if (res.status === null || res.status >= 400 || !res.body) return null;
+    const m = /<title[^>]*>([\s\S]{1,400}?)<\/title>/i.exec(res.body.toString('utf8'));
+    if (!m) return null;
+    const text = m[1]
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, ' ')
+      .replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+    return text ? text.slice(0, 100) : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Seeds create a staff account with a known e-mail address: never in production unless explicitly forced. */
 export function assertNotProduction(script: string): void {

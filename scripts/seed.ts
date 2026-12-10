@@ -5,7 +5,9 @@
  *   - a staff user (founder@<brand>.local). Password: env SEED_PASSWORD, or generated and printed ONCE when the
  *     user is first created. On later runs the password is left alone unless SEED_PASSWORD is set.
  *   - the demo organization "Demo — fixture sites" (is_demo = true, Agency plan) with the staff user as owner
- *   - one monitored site per fixture site (127.0.0.1:4101-4106, 4108, 4109), named, with client names
+ *   - one monitored site per fixture site (127.0.0.1:4101-4106, 4108, 4109) with a client name. The site is
+ *     named after the fixture itself (its home-page <title>, read through the engine's network guard) when the
+ *     fixture server is running; otherwise "Fixture <port>". Re-run the seed after "pnpm fixtures" to refresh.
  *
  * It never creates scans, findings or scores: run scripts/seed-scans.ts and the worker to get real results.
  * Uses the privileged connection (seeds are allowed to; see docs/CONVENTIONS.md).
@@ -18,10 +20,12 @@ import { normalizeTargetUrl } from '@/engine/safety/url';
 import { audit } from '@/server/audit';
 import { randomToken } from '@/server/crypto';
 import { hostKey } from '@/server/scans/service';
-import { assertNotProduction, DEMO_ORG_NAME, DEMO_ORG_SLUG, FIXTURE_SITES, fixtureUrl, SEED_STAFF_EMAIL, SEED_STAFF_NAME } from './seed-data';
+import { assertNotProduction, DEMO_ORG_NAME, DEMO_ORG_SLUG, FIXTURE_SITES, fixtureName, fixtureUrl, SEED_STAFF_EMAIL, SEED_STAFF_NAME } from './seed-data';
 
 /** Same parameters as src/server/auth.ts (argon2id, OWASP minimum), so the seeded user can sign in normally. */
 const ARGON = { memoryCost: 19456, timeCost: 2, parallelism: 1 };
+/** Names this seed gives a site while its fixture is not running (current and earlier wording). */
+const PLACEHOLDER_NAME = /^Fixture (site )?\d{4}( \(demo\))?$/;
 
 async function main(): Promise<void> {
   assertNotProduction('seed');
@@ -71,17 +75,22 @@ async function main(): Promise<void> {
   /* fixture sites */
   let created = 0, updated = 0;
   const skipped: string[] = [];
+  const unnamed: number[] = [];
   for (const f of FIXTURE_SITES) {
     const n = normalizeTargetUrl(fixtureUrl(f.port));
     if (!n.ok) { skipped.push(`${f.port} (${n.message})`); continue; }
     const host = hostKey(n.url);
-    const [site] = await db.select({ id: schema.sites.id }).from(schema.sites)
+    const name = (await fixtureName(n.url)) ?? f.name;
+    if (name === f.name) unnamed.push(f.port);
+    const [site] = await db.select({ id: schema.sites.id, name: schema.sites.name }).from(schema.sites)
       .where(and(eq(schema.sites.orgId, orgId), eq(schema.sites.hostname, host))).limit(1);
     if (site) {
-      await db.update(schema.sites).set({ name: f.name, clientName: f.clientName, url: n.url }).where(eq(schema.sites.id, site.id));
+      // Keep a real fixture name from an earlier run when the fixture server is down now.
+      const keep = name === f.name && !PLACEHOLDER_NAME.test(site.name);
+      await db.update(schema.sites).set({ ...(keep ? {} : { name }), clientName: f.clientName, url: n.url }).where(eq(schema.sites.id, site.id));
       updated++;
     } else {
-      await db.insert(schema.sites).values({ orgId, name: f.name, clientName: f.clientName, url: n.url, hostname: host, verificationToken: randomToken(16), schedule: 'manual' });
+      await db.insert(schema.sites).values({ orgId, name, clientName: f.clientName, url: n.url, hostname: host, verificationToken: randomToken(16), schedule: 'manual' });
       created++;
     }
   }
@@ -90,6 +99,8 @@ async function main(): Promise<void> {
     console.warn(`skipped: ${skipped.join('; ')}`);
     console.warn('Fixture sites on 127.0.0.1 need SCANNER_ALLOW_LOCAL_FIXTURES=true (development only).');
   }
+
+  if (unnamed.length) console.log(`no fixture answered on port(s) ${unnamed.join(', ')}: those sites keep their placeholder or earlier name (start "pnpm fixtures" and re-run to use the fixtures' own names)`);
 
   const [{ n: siteCount }] = (await db.execute(sql`SELECT count(*)::int AS n FROM sites WHERE org_id = ${orgId}`)) as unknown as Array<{ n: number }>;
   await audit({ orgId, userId, action: 'seed.run', meta: { sitesCreated: created, sitesUpdated: updated } });

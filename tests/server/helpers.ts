@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { afterAll } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { ownerDb, schema } from '@/db/client';
 import type { MemberRole, PlanTier, Scan } from '@/db/schema';
@@ -12,6 +13,8 @@ import { randomToken } from '@/server/crypto';
 // Artifacts written by tests go to a throwaway directory, never the dev storage.
 export const TEST_STORAGE = fs.mkdtempSync(path.join(os.tmpdir(), 'faultline-test-storage-'));
 process.env.STORAGE_DIR = TEST_STORAGE;
+// Removed after the importing test file has run, so test runs do not leave screenshot directories behind.
+afterAll(() => { fs.rmSync(TEST_STORAGE, { recursive: true, force: true }); });
 process.env.SCANNER_ALLOW_LOCAL_FIXTURES = 'true';
 process.env.IP_HASH_SALT ||= 'test-salt';
 

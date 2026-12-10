@@ -252,7 +252,9 @@ export async function processScan(scan: Scan, deps: JobDeps): Promise<JobOutcome
       return { outcome: 'lost' };
     }
     if (reason instanceof ShutdownError) {
-      // Not the job's fault: give the attempt back.
+      // Not the job's fault: give the attempt back. Partial screenshots are removed first (the sink is closed, so
+      // nothing new can arrive), so a released scan that never runs again leaves no orphan files behind.
+      await sink.discardOwn().catch((e) => console.error(`[worker] could not discard artifacts of released scan ${scan.id}`, e));
       await db.update(schema.scans).set({ status: 'queued', lockedBy: null, heartbeatAt: null, attempts: sql`greatest(${schema.scans.attempts} - 1, 0)`, progress: { phase: 'queued', message: 'Waiting to start', percent: 0, events: [] } }).where(mine(scan, workerId));
       log('job.released', { ...base, durationMs: Date.now() - startedAt });
       return { outcome: 'released' };
