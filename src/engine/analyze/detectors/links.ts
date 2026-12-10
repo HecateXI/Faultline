@@ -1,6 +1,6 @@
-import type { CheckResult, ControlPurpose, Detector, Evidence, FindingDraft, InteractiveRef, PageSnapshot, Viewport } from '../../types';
+import type { CheckResult, ControlPurpose, Detector, Evidence, FindingDraft, InteractiveRef, PageSnapshot, ViewSnapshot, Viewport } from '../../types';
 import {
-  WHO, capFindings, clean, clip, cmpStr, compact, controlShot, ctaCandidates, destIdentity, findControl, getCtx, hostOf, isKeyPage, listUrls, mkCheck,
+  WHO, capFindings, clean, clip, cmpStr, compact, controlShot, ctaCandidates, destIdentity, findControl, getCtx, hostOf, isKeyPage, listUrls, mkCheck, navErrorWords,
   every, normUrl, pathOf, placeOf, plural, q, reportedAsBrokenLink, shortUrl, statusFromFindings, uniq, verb, viewsOf, worst, type Ctx, type DestResult,
 } from '../util';
 
@@ -86,15 +86,17 @@ function brokenLinkFinding(ctx: Ctx, key: 'links.internal_broken' | 'links.exter
       : text
         ? `The link ${q(text)} leads to ${d.internal ? what : `${what} on ${hostOf(d.url)}`}`
         : `A link to ${shortUrl(d.url, 50)} leads to ${what}`,
-    explanation: `We requested ${shortUrl(d.url)} and ${r.status !== null ? `the server answered with status ${r.status}` : `got no answer (${clip(r.error ?? 'connection failed', 80)})`}. `
+    explanation: `We requested ${shortUrl(d.url)} and ${r.status !== null ? (missing ? `the server replied that the page does not exist (error ${r.status})` : `the server answered with an error (status ${r.status})`) : `got no answer: ${navErrorWords(r.error)}`}. `
       + (noAnswer ? 'A server that does not answer at all can be a temporary outage, so please try the link yourself. ' : '')
       + (keyTarget && target ? `This is the address of ${placeOf(target)}. ` : '')
       + (pagesFrom.length ? `The link appears on ${plural(pagesFrom.length, 'page')}: ${listUrls(pagesFrom)}.` : 'We found this address while scanning your site, but could not tell which page links to it.')
       + (ctaTexts.length ? ` It is also where the ${ctaTexts.map((t) => q(t, 40)).join(' and ')} button leads, which is reported separately under call-to-action buttons; one fix solves both.` : '')
       + (d.internal ? '' : ' External sites change without notice, so this can break without anything changing on your side.'),
-    impact: d.internal
-      ? `Visitors who click this link reach a dead end instead of the information they wanted${inNav ? ', and because it sits in your menu or footer it is on show throughout the site' : ''}.`
-      : 'Visitors who click this link land on an error at another website, which makes your site look out of date.',
+    impact: noAnswer
+      ? 'If the other site is not just briefly down, visitors who click this link get an error from their browser instead of the page they wanted.'
+      : d.internal
+        ? `Visitors who click this link reach a dead end instead of the information they wanted${inNav ? ', and because it sits in your menu or footer it is on show throughout the site' : ''}.`
+        : 'Visitors who click this link land on an error at another website, which makes your site look out of date.',
     recommendation: d.internal
       ? `Either restore the missing page or change the link to point to the right address${pagesFrom.length > 1 ? ' (a menu or footer link usually only needs changing once)' : ''}. ${WHO.editor}.`
       : `Find the current address of the page you meant to link to and update the link, or remove it. ${WHO.editor}.`,
@@ -124,6 +126,35 @@ function summarizeBroken(key: 'links.internal_broken' | 'links.external_broken',
   };
 }
 
+/* ------------------------------------------------------------------ in-page anchors and menus */
+
+/**
+ * Fragments that are not section names, so "no element with that id" proves nothing: hash-router routes
+ * ("#/shop", "#!/shop"), page-builder actions ("#elementor-action:action=popup:open..."), text fragments
+ * ("#:~:text=") and "#top", which browsers scroll to without any target.
+ */
+export function isNonSectionFragment(fragment: string): boolean {
+  let f = fragment.replace(/^#/, '');
+  try { f = decodeURIComponent(f); } catch { /* keep raw */ }
+  f = f.trim();
+  return f === '' || /^top$/i.test(f) || /^[/!]/.test(f) || /[=:&?/\s]/.test(f) || /^(?:elementor-action|popup|modal|lightbox)\b/i.test(f);
+}
+/** "Skip to content" links: keyboard helpers that are hidden until focused, not something visitors click. */
+export const SKIP_LINK_TEXT = /^(?:skip|jump) (?:to|naar)\b|^skip navigation|^(?:ga|spring) naar (?:de )?(?:inhoud|hoofdinhoud)|^aller au contenu|^(?:zum|direkt zum) (?:haupt)?inhalt/i;
+
+/**
+ * A menu item that only opens a sub-menu: an empty or "#" menu link directly followed in the page by a menu link
+ * that is not visible until the item is hovered or pressed. Classic CSS drop-down menus work this way, without any
+ * click handler we could detect.
+ */
+export function opensSubmenu(p: PageSnapshot, view: ViewSnapshot, c: InteractiveRef): boolean {
+  if (c.tag !== 'a') return false;
+  const i = p.links.findIndex((l) => l.selector === c.selector);
+  const next = i >= 0 ? p.links[i + 1] : undefined;
+  if (!next || !next.inNav || next.kind !== 'http') return false;
+  return !view.interactive.some((x) => x.visible && x.selector === next.selector);
+}
+
 /* ------------------------------------------------------------------ mailto / tel syntax */
 
 export function mailtoProblem(raw: string): string | null {
@@ -136,12 +167,24 @@ export function mailtoProblem(raw: string): string | null {
   }
   return null;
 }
-export function telProblem(raw: string): string | null {
+/** The dialled number of a tel: address: RFC 3966 parameters (;ext=12), pauses and post-dial digits (,12 p12 w12) removed. */
+export function telNumberPart(raw: string): string {
   let body = raw.replace(/^tel:/i, '');
   try { body = decodeURIComponent(body); } catch { /* keep raw */ }
   body = body.split(';')[0]!.trim();
+  return body.replace(/(?<=\d)\s*(?:[,pw]|ext\.?|x)\s*[\d*#,pw]*$/i, '').trim();
+}
+/** "1-800-FLOWERS": a number written with keypad letters, which phone diallers translate. Not reported. */
+const VANITY_NUMBER = /^\+?[\d\s().-]*\d[\d\s().-]*[a-z][a-z\d\s().-]*$/i;
+
+export function telProblem(raw: string): string | null {
+  const body = telNumberPart(raw);
   if (body === '') return 'no phone number after "tel:"';
-  if (/[a-z]/i.test(body)) return `"${clip(body, 40)}" contains letters`;
+  if (/[a-z]/i.test(body)) {
+    const alnum = body.replace(/[^a-z\d]/gi, '');
+    if (VANITY_NUMBER.test(body) && alnum.length >= 7 && alnum.length <= 15 && (alnum.match(/\d/g) ?? []).length >= 3) return null;
+    return `"${clip(body, 40)}" contains letters`;
+  }
   if (!/^\+?[\d\s().\-*#,/]+$/.test(body)) return `"${clip(body, 40)}" contains characters a phone cannot dial`;
   const digits = body.replace(/\D/g, '');
   if (digits.length < 3) return `"${clip(body, 40)}" is too short to be a phone number`;
@@ -228,6 +271,8 @@ export const linksDetector: Detector = {
             seenSelectors.add(c.selector);
             evaluated++;
             if (!c.deadControlHint) continue;
+            // A "#" menu item whose sub-menu opens on hover or tap is working as designed.
+            if (nav && !KEY_PURPOSES.includes(c.purpose) && !c.isPrimaryCta && opensSubmenu(p, view, c)) continue;
             push(`${c.purpose}|${clean(c.text).toLowerCase()}`, { page: p, viewport: vp, control: c, selector: c.selector, text: clean(c.text), purpose: c.purpose, primary: c.isPrimaryCta, nav });
           }
         }
@@ -290,7 +335,13 @@ export const linksDetector: Detector = {
           if (l.kind !== 'anchor') continue;
           const raw = clean(l.rawHref ?? l.href);
           if (raw === '#' || raw === '') continue;
+          // Routes, builder actions and "#top" are not jumps to a named section, so a missing id proves nothing.
+          const fragAt = raw.indexOf('#');
+          if (isNonSectionFragment(fragAt >= 0 ? raw.slice(fragAt) : raw)) continue;
           if (l.anchorTargetExists === undefined) { unknown++; continue; }
+          // A keyboard "Skip to content" link is hidden until focused: a missing target is an accessibility detail,
+          // not a link visitors click that does nothing. Working ones still count as checked.
+          if (l.anchorTargetExists === false && SKIP_LINK_TEXT.test(clean(l.text))) continue;
           evaluated++;
           if (l.anchorTargetExists) continue;
           const hash = raw.indexOf('#');

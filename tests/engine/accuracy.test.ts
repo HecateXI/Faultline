@@ -56,7 +56,7 @@ describe.skipIf(skip)('engine accuracy against the fixture sites', () => {
     keepOut = !!process.env.ACCURACY_OUT;
     outDir = process.env.ACCURACY_OUT ? path.resolve(process.env.ACCURACY_OUT) : fs.mkdtempSync(path.join(os.tmpdir(), 'accuracy-'));
     fixtures = await ensureFixtures(sites);
-    if (fixtures.reused) console.warn('Fixture servers were already running (another "pnpm fixtures"); reusing them and leaving them running.');
+    if (fixtures.reused) fs.writeSync(2, 'Fixture servers were already running (another "pnpm fixtures"); reusing them and leaving them running.\n');
     for (const site of sites) {
       const run = await scanFixtureSite(site, outDir, ACCURACY_LIMITS);
       evals.set(site.name, evaluateRun(run));
@@ -64,10 +64,12 @@ describe.skipIf(skip)('engine accuracy against the fixture sites', () => {
     const list = sites.map((s) => ev(s.name));
     const md = renderReport(list, { engineVersion: ENGINE_VERSION, generatedAt: new Date().toISOString(), limits: ACCURACY_LIMITS });
     // Only a run over every site replaces the committed report; partial runs are written next to the scan output.
-    const reportFile = fullRun ? REPORT_PATH : path.join(outDir, 'accuracy-partial.md');
+    const reportFile = fullRun ? REPORT_PATH : path.join(keepOut ? outDir : os.tmpdir(), 'accuracy-partial.md');
     fs.mkdirSync(path.dirname(reportFile), { recursive: true });
     fs.writeFileSync(reportFile, md);
-    console.log(`${md.split('## Missed expectations')[0]}\nFull report: ${reportFile}${keepOut ? `\nScan output: ${outDir}` : ''}`);
+    // Straight to the process's stdout: the metrics table must be visible even when the reporter hides the console
+    // output of passing tests.
+    fs.writeSync(1, `\n${md.split('## Missed expectations')[0]}\nFull report: ${reportFile}${keepOut ? `\nScan output: ${outDir}` : ''}\n`);
   }, SCAN_BUDGET_MS);
 
   afterAll(async () => {

@@ -2,14 +2,17 @@ import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 /**
- * Form controls. Square-ish (4 px), paper surface, strong hairline; focus = deep-teal border + soft beam
- * ring. Errors: aria-invalid turns the border critical; the message sits below with role="alert".
- * Phones: controls in marketing forms use `inputClassLg` (52 px) or at least 44 px, and 16 px text so iOS
- * does not zoom.
+ * Form controls (server-safe).
+ * - App fields (`inputClass`, `Input`, `Textarea`, `Select`): calm, opaque surfaces with a top inner shadow
+ *   for depth; focus = turquoise rim + a soft ring of light. Errors: aria-invalid turns the rim critical; the
+ *   message sits below with role="alert" (never colour alone).
+ * - Marketing fields (`inputClassLg`): frosted glass, 52 px, 16 px text (no iOS zoom). For the full glass field
+ *   (caret light, lens edge, refraction, valid/invalid marks) use `GlassInput` from `@/components/glass`.
  */
-export const inputClass = 'h-8 w-full rounded-md border border-line-strong bg-surface px-2.5 text-sm text-ink placeholder:text-ink-3 transition-[border-color,box-shadow,background-color] duration-(--dur-quick) hover:border-ink-3 focus:border-focus focus:outline-none focus:ring-3 focus:ring-accent/30 disabled:opacity-60 aria-[invalid=true]:border-critical aria-[invalid=true]:focus:ring-critical/20';
-/** Marketing size: 52 px tall, 16 px text. */
-export const inputClassLg = cn(inputClass, 'h-13 px-4 text-md');
+const fieldBase = 'w-full border text-ink placeholder:text-ink-3 transition-[border-color,box-shadow,background-color] duration-(--dur-quick) ease-standard hover:border-ink-3 focus:border-focus focus:outline-none focus:shadow-[inset_0_1px_2px_rgb(0_0_0/0.08),0_0_0_3px_var(--focus-glow),0_0_22px_-6px_var(--glow-accent)] disabled:opacity-60 aria-[invalid=true]:border-critical aria-[invalid=true]:focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--critical)_22%,transparent)]';
+export const inputClass = cn(fieldBase, 'h-8 rounded-md border-line-strong bg-surface px-2.5 text-sm shadow-[inset_0_1px_2px_rgb(0_0_0/0.08)]');
+/** Marketing size: 52 px tall, 16 px text, frosted glass. */
+export const inputClassLg = cn(fieldBase, 'h-13 rounded-[18px] border-line-strong bg-[color-mix(in_oklab,var(--surface)_72%,transparent)] px-4 text-md shadow-[inset_0_1px_0_var(--lg-rim-hi),inset_0_8px_16px_-12px_var(--lg-inner)] backdrop-blur-[18px] backdrop-saturate-150');
 
 export function Input({ className, ...rest }: ComponentProps<'input'>) {
   return <input {...rest} className={cn(inputClass, className)} />;

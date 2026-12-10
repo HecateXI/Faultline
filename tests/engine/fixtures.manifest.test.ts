@@ -135,18 +135,31 @@ describe('fixture server', () => {
   let running: RunningFixtures;
   let logFile: string;
   let startMs = 0;
+  /**
+   * Another process (a developer's or agent's "pnpm fixtures") already holds the ports. The read-only checks then run
+   * against those servers; the checks that need servers started by this test (start time, its own log file, stopping)
+   * are skipped with that reason rather than failing or taking someone else's servers down.
+   */
+  let busy = false;
+  const needOwnServers = (ctx: { skip: (note?: string) => void }) => { if (busy) ctx.skip('fixture ports are held by another running "pnpm fixtures"'); };
 
   beforeAll(async () => {
     logFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'fixtures-')), 'requests.log');
     const t0 = Date.now();
-    running = await startFixtures({ logFile });
+    try {
+      running = await startFixtures({ logFile });
+    } catch (e) {
+      if (!(e instanceof Error) || e.name !== 'FixturePortInUse') throw e;
+      busy = true;
+    }
     startMs = Date.now() - t0;
   });
   afterAll(async () => {
     await running?.stop();
   });
 
-  it('starts every site quickly on 127.0.0.1, plus the helper servers', () => {
+  it('starts every site quickly on 127.0.0.1, plus the helper servers', (ctx) => {
+    needOwnServers(ctx);
     expect(startMs).toBeLessThan(2000);
     expect(running.sites.map((s) => s.port)).toEqual(EXPECTED_SITES.map(([, p]) => p));
     for (const s of [...running.sites, ...running.helpers]) expect(s.baseUrl).toMatch(/^http:\/\/127\.0\.0\.1:41\d\d$/);
@@ -186,7 +199,8 @@ describe('fixture server', () => {
     expect(statuses).toEqual([999, 403, 200]);
   });
 
-  it('logs every non-GET request, exposes it at /__fixture/requests and clears it on /__fixture/reset', async () => {
+  it('logs every non-GET request, exposes it at /__fixture/requests and clears it on /__fixture/reset', async (ctx) => {
+    needOwnServers(ctx);
     const base = manifest.sites.find((s) => s.name === 'clean-bakery')!.baseUrl;
     await fetch(`${base}/__fixture/reset`);
     const before = await (await fetch(`${base}/__fixture/requests`)).json() as { requests: unknown[] };
@@ -216,7 +230,8 @@ describe('fixture server', () => {
     await r.body?.cancel();
   });
 
-  it('stops cleanly and frees every port', async () => {
+  it('stops cleanly and frees every port', async (ctx) => {
+    needOwnServers(ctx);
     await running.stop();
     for (const s of [...running.sites, ...running.helpers]) {
       await expect(fetch(`${s.baseUrl}/`, { signal: AbortSignal.timeout(2000) })).rejects.toThrow();

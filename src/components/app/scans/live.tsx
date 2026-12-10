@@ -15,6 +15,7 @@ import { usePageVisible } from '@/components/ui/motion';
 import { buildStructure, mergeEvents, PHASES, PHASE_HEADLINE, phaseIndex, type LiveEvent } from '@/components/report/live/structure';
 import type { ScanStatusView } from '@/server/scans/service';
 import { cn } from '@/lib/cn';
+import { LiveMap } from './live-map';
 
 export type LiveStatus = Pick<ScanStatusView, 'status' | 'progress' | 'score' | 'error' | 'finishedAt'>;
 const ACTIVE = new Set(['queued', 'running']);
@@ -158,7 +159,9 @@ export function LiveScanPanel({ scanId, host, initial }: { scanId: string; host:
         {nodes.length === 0 ? (
           <p className="mt-2 border-t border-line pt-3 text-sm text-ink-3">{status.status === 'queued' ? 'The scan has not started yet. Pages appear here as the scanner opens them.' : 'No pages opened yet.'}</p>
         ) : (
-          <ul className="mt-2 divide-y divide-line border-y border-line">
+          <>
+          <div className="mt-2 hidden md:block"><LiveMap nodes={nodes} current={current} host={host} /></div>
+          <ul className="mt-2 divide-y divide-line border-y border-line md:sr-only">
             {nodes.map((n) => {
               const bad = n.failed || (n.errorStatus !== null && n.errorStatus >= 400);
               return (
@@ -176,6 +179,7 @@ export function LiveScanPanel({ scanId, host, initial }: { scanId: string; host:
               );
             })}
           </ul>
+          </>
         )}
       </section>
       <section aria-labelledby="log-h" className="lg:border-l lg:border-line lg:pl-6">

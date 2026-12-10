@@ -204,10 +204,36 @@ export function isSoft404(p: PageSnapshot): boolean {
   return text.length < 1200 && SOFT_404_TEXT.test(text);
 }
 
+/** Browser network errors in words a site owner understands (the raw code stays in the evidence). */
+export function navErrorWords(error: string | null): string {
+  const e = String(error ?? '');
+  if (/TOO_MANY_REDIRECTS/i.test(e)) return 'it keeps redirecting in a loop, so the browser gives up';
+  if (/^timeout|TIMED_OUT/i.test(e)) return 'it did not finish loading in time';
+  if (/NAME_NOT_RESOLVED|ENOTFOUND|dns/i.test(e)) return 'the domain name could not be found';
+  if (/CONNECTION_REFUSED|ECONNREFUSED/i.test(e)) return 'the server refused the connection';
+  if (/CONNECTION_(RESET|CLOSED)|EMPTY_RESPONSE|ECONNRESET|socket hang up/i.test(e)) return 'the server closed the connection without sending the page';
+  if (/CERT|SSL|TLS/i.test(e)) return 'the secure connection failed (a certificate problem)';
+  if (/^download/i.test(e)) return 'it starts a file download instead of showing a page';
+  return `it could not be opened (${clip(e || 'connection failed', 90)})`;
+}
+
 /* ------------------------------------------------------------------ link resolution */
 
 export type DestState = 'ok' | 'broken' | 'inconclusive' | 'unknown';
 export interface DestResult { state: DestState; status: number | null; error: string | null; method: string; via: 'page' | 'linkcheck' | 'none' }
+
+/**
+ * "Bad gateway", "temporarily unavailable", "gateway timeout": real when they happen, but temporary by definition
+ * (maintenance mode, an overloaded or restarting server, a firewall answering automated visitors). A single
+ * observation of one of these is reported as suspected, never as a confirmed fault.
+ */
+export function isTemporaryStatus(status: number | null | undefined): boolean {
+  return status === 502 || status === 503 || status === 504;
+}
+
+/** Social networks that answer automated requests with login walls, 404s, 999s or 403s whatever the address. */
+const BOT_WALLED_HOST = /(^|\.)(linkedin\.com|lnkd\.in|facebook\.com|fb\.com|fb\.me|instagram\.com|x\.com|twitter\.com|t\.co|tiktok\.com|threads\.net)$/i;
+export function isBotWalledHost(u: string): boolean { return BOT_WALLED_HOST.test(hostOf(u)); }
 
 /** Statuses that tell us nothing reliable about whether a human visitor could open the URL. */
 const INCONCLUSIVE_STATUS = new Set([401, 402, 403, 405, 406, 407, 408, 409, 418, 421, 423, 425, 426, 429, 451, 501, 999]);
@@ -232,8 +258,11 @@ export function classifyStatus(status: number | null, error: string | null, inte
 export function classifyLinkCheck(lc: LinkCheck): DestState {
   if (lc.inconclusive) return 'inconclusive';
   if (lc.ok) return 'ok';
-  // Firewalls often answer automated HEAD/GET requests with 503; only a browser visit makes 503 meaningful.
-  if (lc.status === 503 && lc.method !== 'BROWSER') return 'inconclusive';
+  // Firewalls and gateways often answer automated HEAD/GET requests with 502/503/504; only a browser visit makes
+  // them meaningful (and even then they are temporary by definition).
+  if (isTemporaryStatus(lc.status) && lc.method !== 'BROWSER') return 'inconclusive';
+  // Social networks answer automated checks with walls and "not found" pages for profiles that exist.
+  if (!lc.internal && lc.method !== 'BROWSER' && isBotWalledHost(lc.url)) return 'inconclusive';
   return classifyStatus(lc.status, lc.error, lc.internal);
 }
 

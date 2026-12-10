@@ -1,272 +1,217 @@
-# Design system: Controlled Fracture
+# Design system: Liquid Aurora
 
-The practical rulebook. The idea, the homepage storyboard, the Fault Field and the scan experience are in
-[CREATIVE_DIRECTION.md](CREATIVE_DIRECTION.md). The living reference is the unlinked, unindexed route
-**`/styleguide`** (both themes, every token, icon, motion primitive and component). When this document and
-the code disagree, fix one of them in the same change.
+The practical rulebook. The concept, palettes, lighting model, materials, scene sequence, scan experience and
+interaction specs are in **[LIQUID_AURORA.md](LIQUID_AURORA.md)** (binding). The earlier "Controlled Fracture"
+direction ([CREATIVE_DIRECTION.md](CREATIVE_DIRECTION.md)) is superseded visually; its honesty, accessibility,
+structure and voice rules still hold and are repeated here. The living reference is the unlinked, unindexed route
+**`/styleguide`** (both themes, palettes, type, symbol, materials, stage, motion, components). When this document
+and the code disagree, fix one of them in the same change.
 
 ## 0. Where things live
 
 | What | Path |
 |---|---|
-| Tokens, theme variables, Tailwind `@theme`, base styles, component classes | `src/app/globals.css` |
-| Fonts (next/font/local over npm @fontsource-variable files), theme script, skip link, metadata | `src/app/layout.tsx` |
+| Tokens, theme variables, Tailwind `@theme`, base styles, materials (`.lg*`), stage CSS | `src/app/globals.css` |
+| Fonts (next/font/local over npm @fontsource-variable), theme script, skip link, the Stage mount, metadata | `src/app/layout.tsx` |
 | Motion values + spring solver (pure, server-safe) | `src/lib/motion.ts` |
+| **The Stage** (one WebGL2 context, layers, input bus, tiers, poster): API in its README | `src/components/stage/**` |
+| Symbol: `LogoMark` (states, tones), `Logo` (lockup), `LuminousMark`, geometry + `sampleSymbol` | `src/components/brand/**` |
 | Motion hooks/components (client): `loadGsap`, `useReducedMotion`, `useCoarsePointer`, `usePageVisible`, `useInView`, `useAnimationGate`, `useMagnetic`, `Magnetic`, `AnimatedNumber`, `TextReveal` | `src/components/ui/motion.tsx` |
-| Primitives: `Button`, `ButtonLink`, `buttonClass`, `Spinner` | `src/components/ui/button.tsx` |
-| `Input`, `Textarea`, `Select`, `Field`, `inputClass`, `inputClassLg` | `src/components/ui/form.tsx` |
-| `Badge`, `SeverityBadge`, `SeverityGlyph`, `ConfidenceBadge`, `CheckStatusBadge` | `src/components/ui/badge.tsx` |
-| `Panel`, `PanelHeader`, `PageHeader`, `EmptyState`, `Skeleton`, `Kbd`, `Callout` | `src/components/ui/panel.tsx` |
-| `ScoreDial`, `ScoreMeter`, `Sparkline`, `scoreTone`, `scoreWord` | `src/components/ui/score.tsx` |
-| `FractureDivider` (zero JS) | `src/components/ui/fracture-divider.tsx` |
-| Icons (48) + `IconSeverity`, `CATEGORY_ICON`, `EVIDENCE_ICON`, `ALL_ICONS` | `src/components/icons/index.tsx` |
-| Logo: `LogoMark` (states), `Logo` (lockup) | `src/components/brand/logo.tsx` |
+| Primitives: `Button`, `ButtonLink`, `Input`, `Field`, `Badge`s, `Panel`, `ScoreDial`… (restyled by tokens until the glass engine ships its components) | `src/components/ui/*` |
+| Icons + `IconSeverity`, `CATEGORY_ICON`, `EVIDENCE_ICON`, `ALL_ICONS` | `src/components/icons/index.tsx` |
 | Theme: `ThemeToggle`, `setTheme`, `themeScript` | `src/components/theme.tsx` |
 | Favicon / app icons | `src/app/icon.svg`, `src/app/favicon.ico`, `src/app/apple-icon.png` |
 
-The product name is Nullora: render it from `BRAND.name` (`src/lib/brand.ts`). Prices and limits come
-only from `src/lib/plans.ts`; planned features only from `PLANNED_FEATURES`, labelled "Planned".
+The product name is Nullora: render it from `BRAND.name` (`src/lib/brand.ts`). Prices and limits come only from
+`src/lib/plans.ts`; planned features only from `PLANNED_FEATURES`, labelled "Planned".
 
 ## 1. Colour
 
-Light is **Paper** (warm off-white, graphite ink). Dark is **Graphite** (an instrument at night: warm
-paper-white ink, cool graphite surfaces, brighter beam). Each is designed, not inverted. `data-theme` on
-`<html>` sets the page theme; **any element** may carry `data-theme="dark"|"light"` to scope a theme (a
-Graphite act inside a Paper page). Scoped elements get the theme's background and text automatically.
+Dark is **Nocturne** (deep obsidian lit by turquoise and spectral emerald, restrained violet, iridescent
+highlights). Light is **Pearl** (pearl white, clear glass, silver reflections, restrained cyan and emerald).
+Each is art-directed, not inverted. `data-theme` on `<html>` sets the page theme; any element may carry
+`data-theme` to scope a theme (scoped blocks are opaque and carry their own static glow, `--scope-glow`).
 
-| Role | Utility | Paper | Graphite | Use |
+| Role | Utility | Pearl | Nocturne | Use |
 |---|---|---|---|---|
-| Page | `bg-bg` | `#f2efe9` | `#0e0f11` | page background |
-| Surface | `bg-surface` | `#faf8f4` | `#141518` | raised paper: tables, evidence frames, inputs |
-| Surface 2 / 3 | `bg-surface-2/-3` | `#eae6de` / `#e0dbd1` | `#1b1c20` / `#232529` | hover, subtle fills, tracks |
-| Line | `border-line` | `#dad4c9` | `#272a2f` | hairlines |
-| Line strong | `border-line-strong` | `#beb7aa` | `#3a3d44` | control borders, rules that matter |
-| Ink | `text-ink` | `#131416` | `#edeae3` | primary text (16:1) |
-| Ink 2 | `text-ink-2` | `#44464b` | `#aaa7a0` | secondary text (8:1) |
-| Ink 3 | `text-ink-3` | `#5e5e5b` | `#908e89` | meta text (>= 4.7:1 on bg, surface, surface-2) |
-| Inverse | `bg-inverse text-inverse-ink` | graphite / paper | paper / graphite | primary button, inverse blocks |
-| **Beam** (accent) | `bg-accent` | `#19dcea` | `#2ee6f3` | fill only: the one scan action, live, beam; **never text on paper** |
-| Beam soft | `bg-accent-soft` | `#d2f3f4` | `#0a2a2e` | selected rows, live badges |
-| Beam ink | `text-accent-ink` | `#00687a` | `#66eef7` | links, selected text (5.6:1 / 13.8:1) |
-| On beam | `text-accent-on` | `#04181b` | `#031417` | text on a Beam fill (10.8:1) |
-| Focus | `outline-focus`, `--focus` | `#00687a` | `#2ee6f3` | focus rings (global) |
-| Steel | `bg-steel`, `-2`, `-3`, `.sheen` | cool greys | cool greys | instrument chrome only, sparingly |
-| Severity | `critical/high/medium/low/pass` + `-soft`, `-ink` | see `/styleguide` | | findings only; `-ink` on `-soft` >= 5.8:1 |
-| On critical | `text-critical-on` | white | near-black | text on a critical fill (danger button) |
+| Page | `bg-bg` | `#f3f6f6` | `#05080b` | page colour under the stage (keep page roots transparent) |
+| Deep | `bg-bg-deep` | `#e6eef0` | `#020305` | horizon, vignette |
+| Surface 1/2/3 | `bg-surface`, `-2`, `-3` | `#fbfdfd` `#e9eff0` `#dde6e8` | `#0a1014` `#10181d` `#172127` | opaque containers (app, report, tables) |
+| Line / strong | `border-line`, `border-line-strong` | `#d3dddf` / `#7c8f95` | `#1c272e` / `#52656f` | hairlines / control boundaries (>= 3:1) |
+| Ink 1/2/3 | `text-ink`, `-2`, `-3` | `#08161a` `#33464c` `#4f6267` | `#eaf2f2` `#b3c0c3` `#9fadb1` | text (all >= 4.5:1 on every surface and on the field) |
+| Inverse | `bg-inverse text-inverse-ink` | ink / pearl | pearl / obsidian | inverse blocks |
+| Turquoise (accent) | `bg-accent` | `#1fd6c6` | `#3ee8d6` | the one scan action, live, focus; fill only, never text on pearl |
+| Accent soft / ink / on | `bg-accent-soft`, `text-accent-ink`, `text-accent-on` | `#d3f5f1` / `#006b63` / `#02201d` | `#0a2826` / `#7af0e3` / `#021c19` | selected rows, links (5.9:1 / 14.7:1), text on accent |
+| Focus | `--focus`, `--focus-glow` | `#006b63` | `#5df0e0` | global focus ring |
+| Aurora | `aurora-a/b/c/d/iris` (`--aurora-*`) | pale tints | turquoise, emerald, violet, ice, iris | **illumination only**: the field, glows, rims, the symbol. Never text, never status |
+| Silver | `bg-steel`, `-2`, `-3`, `.sheen` | cool silver | cool steel | instrument chrome, sparingly |
+| Severity | `critical/high/medium/low/pass` + `-soft`, `-ink` | | | findings only; `-ink` on `-soft` >= 5.8:1 |
 | Untested | `untested`, `untested-soft` | | | dashed outlines; never green, never red |
-| Spectral | `spectral-1..5`, `var(--spectral)` | | | **diagnostic animations only** (beam dispersion, fracture edges) |
-| Fracture / beam | `--fracture`, `--fracture-hot`, `--beam`, `--beam-glow`, `--field-ink` | | | canvas/SVG scenes read these |
+| Spectral | `spectral-1..5`, `--spectral`, `--iridescent` | | | diagnostic animations, dispersion edges |
+| Glass | `--lg-*` | | | material layers (section 4) |
 
 Rules:
-- Colour is meaning. Beam = inspection/action/focus/live. Severity colours = findings. Nothing else is coloured.
-- Never put text in `accent` on paper (1.5:1). Links use `text-accent-ink` (or the `.link` class).
-- Migration: replace `bg-accent text-white` with `bg-accent text-accent-on` (white on Beam fails contrast).
-- No gradients on UI. The only gradients: `.sheen` (steel, tiny areas) and `--spectral` (inside diagnostics).
-- WebGL/canvas read colours from CSS variables at start and on the `fl-theme` window event (`setTheme`).
+- Light is meaning: turquoise = action/focus/live/inspection; severity colours = findings; aurora = atmosphere.
+- Never text in `accent` on pearl; links use `text-accent-ink` or `.link`.
+- **Luminance budget**: the Nocturne field stays <= 0.045 relative luminance behind any text, the Pearl field
+  >= 0.70 (measured; LIQUID_AURORA.md section 4). Brighter light only in thin structures away from running text.
+- Gradients are light, not decoration: allowed in the field, glass sheens/rims, `.ink-aurora`/`.ink-lumen`
+  (one phrase per view), `.rule-light`, `.aurora-glow`, the symbol. No gradient fills on buttons or cards
+  except the glass recipe.
+- WebGL reads colours from CSS variables (the stage reads `--aurora-*` from the active `[data-aurora]` section,
+  `--bg` and the budgets per theme) and re-reads on theme change (`data-theme` mutation / `fl-theme` event).
 
 ## 2. Type
 
-| Family | Token / class | Axes used | Role |
+| Family | Token / class | Axes | Role |
 |---|---|---|---|
-| **Archivo** (OFL) | `font-display`, `.display-*`, `.title`, `.numeral` | wdth 112-125 %, wght 560-660 | headlines, page titles, big numbers |
+| **Mona Sans** (OFL) | `font-display`, `.display-*`, `.title`, `.numeral` | wdth 104-112 %, wght 360-580 | headlines (luminous light weights), page titles, numbers |
 | **Instrument Sans** (OFL) | `font-sans` (default) | wdth 100 %, wght 400-600 | reading and UI |
-| **Martian Mono** (OFL) | `font-mono`, `.mono`, `.diag` | wdth 87.5 %, wght 420 | URLs, selectors, HTTP statuses, timestamps, measurements **only** |
+| **Martian Mono** (OFL) | `font-mono`, `.mono`, `.diag` | wdth 87.5 %, wght 420 | URLs, selectors, statuses, timestamps, measurements **only** |
 
-Loaded with `next/font/local` from `node_modules/@fontsource-variable/*/files/*-latin-wdth-normal.woff2`
-(display and text preloaded; metric-adjusted fallbacks). Latin subset: arrows such as "→" are not in the
-fonts; use `IconArrowRight`.
-
-Marketing scale (fluid, 360 -> 1600 px). Use the class (it sets family, stretch, weight, tracking, leading):
-
-| Class | Size | Stretch / weight / tracking | Use |
+| Class | Size | Stretch / weight (Nocturne; Pearl +20) / tracking | Use |
 |---|---|---|---|
-| `.display-xl` | 48 -> 132 px, lh 0.94 | 125 % / 660 / -0.045em | one per page: the hero statement |
-| `.display-l` | 40 -> 92 px, lh 0.98 | 125 % / 640 / -0.04em | act headlines |
-| `.display-m` | 32 -> 60 px, lh 1.02 | 118 % / 620 / -0.03em | section headlines |
-| `.display-s` | 24 -> 38 px, lh 1.08 | 112 % / 600 / -0.022em | sub-heads, finding titles in evidence views |
-| `.lede` | 18 -> 24 px, lh 1.42 | Instrument 400, ink-2 | the one paragraph under a headline |
-| `.body-lg` | 16 -> 18 px, lh 1.6 | Instrument 400, ink-2 | marketing body |
-| `.prose-fl` | 16 px, lh 1.65 | | legal and long-form pages |
+| `.display-xl` | 48 -> 132 px, lh 0.95 | 112 % / 360 / -0.042em | one per page: the hero statement |
+| `.display-l` | 40 -> 92 px, lh 0.98 | 112 % / 380 / -0.038em | scene headlines |
+| `.display-m` | 32 -> 60 px, lh 1.03 | 110 % / 440 / -0.03em | section headlines |
+| `.display-s` | 24 -> 38 px, lh 1.1 | 106 % / 520 / -0.02em | sub-heads, finding titles |
+| `.lede` / `.body-lg` / `.prose-fl` | 18-24 / 16-18 / 16 px | Instrument 400, ink-2 | reading |
+| `.ink-lumen` / `.ink-aurora` | | | light across one phrase / the field in the letters (marketing, one per view) |
 
-Product scale (fixed, dense; app and report): `text-2xs` 11 · `xs` 12 · `sm` 13 · `base` 14 (body) · `md` 16
-· `lg` 20 · `xl` 24 · `2xl` 32 · `3xl` 44 · `4xl` 60. Page titles: `.title` (`PageHeader` does this).
-Numbers in columns: `.tabular`. Small labels: `.label` (text face, 12 px, ink-3).
-
-Rules: headlines left-aligned and balanced, sentence case, never all caps, max ~14 words. Measure 60-72ch
-for body. **No mono label above headings** (`.eyebrow` now renders as `.label` for old code; do not add new
-ones). Mono never for prose, buttons or headings.
+Product scale (fixed, dense; app and report): `text-2xs` 11 · `xs` 12 · `sm` 13 · `base` 14 · `md` 16 · `lg` 20
+· `xl` 24 · `2xl` 32 · `3xl` 44 · `4xl` 60. Page titles `.title`. Numbers in columns `.tabular`. Labels `.label`.
+Rules: sentence case, left-aligned, balanced, max ~14 words per headline, 60-72ch measure, no mono labels above
+headings, mono never for prose/buttons/headings. Latin subset: use `IconArrowRight`, not "→", in UI text.
 
 ## 3. Layout
 
-- Containers: `max-w-page` (1440, marketing frame), `max-w-content` (1200, app pages and reports),
-  `max-w-prose` (640). Gutters: `px-gutter` (20 -> 64 px fluid). Marketing section rhythm: `py-section`
-  (80 -> 176 px fluid). App: 24 px between blocks, 16 px panel padding.
-- 12-column grid. Marketing compositions are **asymmetric and editorial**: e.g. headline in columns 1-8,
-  copy in 2-6, scene in 6-12 overlapping; vary the composition from act to act. No two consecutive sections
-  with the same structure.
-- Breakpoints: Tailwind defaults (sm 640, md 768, lg 1024, xl 1280). Nothing may overflow horizontally from
-  360 px up. Pinned/3D scenes only from 768 px (`SCROLL.pinMinWidth`).
-- Every horizontal scroll wrapper (`overflow-x-auto` around a table or rail) must also be `relative`.
-  Otherwise `sr-only` captions/labels inside it (position: absolute) take their containing block from an
-  outer element, escape the scroll box and widen the page (seen on the old /pricing table: 861 px at 390).
-- Reserve space for every visual island (explicit height or `aspect-ratio`) so nothing shifts on mount.
+- Containers: `max-w-page` (1440), `max-w-content` (1200, app/report), `max-w-prose` (640). Gutters `px-gutter`
+  (20 -> 64 px). Marketing rhythm `py-section` (72 -> 144 px: scenes flow into each other; no empty voids).
+- Marketing compositions are asymmetric and cinematic; vary structure scene to scene; no repeated
+  left-text/right-image pairs. Pinned scenes only from 768 px (`SCROLL.pinMinWidth`), never longer than 1.2
+  viewports. Nothing overflows horizontally from 360 px. Horizontal scroll wrappers must also be `relative`.
+- Reserve space for every visual island (height or `aspect-ratio`): no layout shift.
+- Page roots are transparent so the stage shows; opaque surfaces only for real containers.
 
-## 4. Shape, lines and depth
+## 4. Shape, depth and materials
 
-Radius: `rounded-xs` 2 (badges), `rounded-sm` 3, `rounded-md` 4 (buttons, inputs), `rounded-lg` 6 (panels),
-`rounded-xl` 10 (dialogs). No pills; `rounded-full` only for dots and avatars. Hairlines over shadows;
-shadows (`shadow-md`, `shadow-lg`) only for overlays (menus, dialogs, toasts). `FractureDivider` replaces a
-plain rule at most once per screen.
+Radius: `rounded-xs` 3 · `sm` 5 · `md` 8 · `lg` 12 · `xl` 16 (app/report) · `2xl` 22 · `3xl` 30 · `capsule`
+(glass controls, nav, chips). Concentric: inner radius = outer radius - padding.
+
+Liquid Glass materials (CSS tier in `globals.css`; the glass engine enhances per component):
+`.lg` + `.lg-clear` (controls over rich backgrounds) · `.lg-frost` (anything with text) · `.lg-smoke` (light
+text in both themes: toasts, console, Pearl primary) · `.lg-iris` (selection; one per view) · `.lg-optical`
+(lenses; never text) · shapes `.lg-capsule`, `.lg-round`. Drive `--lg-x`/`--lg-y` from the pointer for the
+specular, `--lg-angle` for the iridescent edge. Fallbacks for no backdrop-filter, reduced transparency, more
+contrast and forced colours are built in. Glass is for interactive elements and important product experiences;
+not every paragraph is a card. App and report: opaque surfaces, glass only for floating layers (menus, toasts,
+toolbars, dialogs).
+
+Depth: `shadow-sm/md/lg` (Pearl: soft spectral shadows; Nocturne: deep with a faint turquoise ambient),
+`--lg-drop` for glass. Light behind content: `.aurora-glow` (max two per viewport). Texture: `.grain` on opaque
+surfaces above the stage; `.rule-light` for a rule made of light.
 
 ## 5. Components (rules)
 
-- **Button** (`variant`: primary | accent | secondary | ghost | danger; `size`: sm 28 | md 32 | lg 40 | xl 52;
-  `icon`, `iconRight`, `loading`). `primary` (graphite) is the signature: hover = a Beam line inspects the
-  lower edge; press = a hairline fault + 1 px slip (`.btn-fault`). `accent` (Beam fill) = **one per view**: the
-  scan action. Marketing touch targets: `lg`/`xl` (>= 44 px). Buttons never shrink in flex rows.
-  `Magnetic` may wrap at most one primary action per view (desktop pointer only).
-- **Inputs**: `Input`/`Textarea`/`Select` in `Field` (label above, hint or error below, `role="alert"`).
-  Marketing forms use `inputClassLg` (52 px, 16 px text). Scan form: works as a plain `<form>` without JS.
-- **Badges**: `Badge` tones neutral | outline | accent | critical | high | medium | low | pass | untested.
-  `SeverityBadge` = amplitude glyph + colour + word (`quiet` for dense tables). `ConfidenceBadge`:
-  confirmed = solid square mark; suspected = dashed outline. `CheckStatusBadge` for checks; "Not tested" is
-  dashed and neutral, never green or red.
-- **Panel** `variant` box (default) | rule | plain. Box only for real containers. `PanelHeader` 44 px.
-  `PageHeader` title in `.title`; its `eyebrow` renders as a quiet breadcrumb.
-- **ScoreDial**: a 270-degree tick instrument, band thresholds (50/70/85) as long ticks, a graphite needle,
-  numeral in Archivo. Null = sparse dashed scale and "—". `showWord` adds the score word; `numeral` accepts
-  `<AnimatedNumber value from={0} />`. **ScoreMeter**: category track with band ticks; null = dashed
-  "not tested". **Sparkline**: 0-100 absolute scale, gaps for missing scans, square end marker.
-- **EmptyState**: icon on a dashed outline, one sentence, one action. **Skeleton**: matches final layout;
-  beam shimmer. **Callout**: 2 px rule in tone colour (note | accent | critical | pass | medium).
-  **Kbd**: mono, 2 px bottom edge.
-- **Tables**: `.tbl` (sticky header, 13 px, hairline rows, hover = surface-2). Issue row pattern:
-  number · `SeverityBadge quiet` · title (ink, 560) + category icon + mono path · `ConfidenceBadge` · arrow.
-  The whole row is the link.
-- **Evidence frame**: `bg-surface-2` frame, mono caption (kind · viewport · path), highlight drawn in
-  `critical`, 2 px. Scanned text is quoted as text, never HTML.
+The primitives keep their APIs and accessibility; the Liquid Glass engine replaces their surfaces
+(LIQUID_AURORA.md section 11 has the full interaction specs).
+- **Button**: variants primary | accent | secondary | ghost | danger; sizes sm 28 | md 32 | lg 40 | xl 52.
+  Marketing: capsule glass, >= 44 px targets; `accent` = the one scan action per view; press = `press` spring +
+  `ui:ripple`; loading never changes width; success/error states as specified. App: compact, calm.
+- **Inputs**: label above, hint or error below (`role="alert"`); marketing frosted capsules, app opaque fields;
+  focus = turquoise rim + stage glow. Scan form works as a plain `<form>` without JS.
+- **Badges**: severity = glyph + colour + word; certainty = solid (confirmed) / dashed (suspected, not tested).
+  Not tested is never green or red.
+- **Panels, tables, evidence frames, score instruments, sparklines**: unchanged structure; tokens give them the
+  new palette. Scanned text is quoted as text, never HTML.
+- **Nav**: floating glass capsule (desktop), stretching glass sheet (mobile). **Menus/dialogs**: glass that
+  stretches out of its trigger. **Pricing**: the selection lens moves between plans (shared element).
 
 ## 6. Icons
 
-`src/components/icons`: 24 grid, 1.5 stroke (1 px at 16), square caps, mitre joins, straight segments and
-45-degree angles, `currentColor`. Sizes 16 (UI), 20 (lists), 24 (feature rows). Decorative by default;
-pass `title` when the icon alone carries meaning. Category icons: `CATEGORY_ICON[category]`; evidence:
-`EVIDENCE_ICON[kind]`; severity: `IconSeverity` / `SeverityGlyph` (1-4 rising bars). Lucide is allowed only
-for incidental chrome inside the app; never on marketing pages, never for categories, severity or evidence.
-No icons in circles or coloured tiles.
+`src/components/icons`: 24 grid, 1.5 stroke, square caps, mitre joins, `currentColor`; sizes 16/20/24.
+Decorative by default; pass `title` when the icon alone carries meaning. Lucide only for incidental chrome inside
+the app. No icons in circles or coloured tiles (glass capsules for icon buttons are controls, not tiles).
 
 ## 7. Motion
 
-Motion explains the product (inspection, fracture, slip, reconstruction). It is never decoration.
+Light flows (slow, continuous, never bouncy); glass responds (fast springs, a trace of overshoot); data never
+overshoots. Durations: instant 80 · quick 140 · base 220 · slow 420 · **liquid 520** · scene 900 · **wave 1100**
+· epic 1600. Easings: standard, reconstruct, fracture, settle, beam, **liquid** (.32,.72,0,1), **lumen**
+(.45,0,.2,1); CSS `ease-*`, GSAP names in `GSAP_EASE`. Springs: snappy, gentle, heavy, numeric (data), **press**,
+**magnetic**, **liquid**, **drift** (`SPRING` in `src/lib/motion.ts`; ratios in LIQUID_AURORA.md section 10).
 
-| Duration | ms | Use |
-|---|---|---|
-| `instant` | 80 | press feedback, toggles |
-| `quick` | 140 | hover, focus |
-| `base` | 220 | menus, tabs, small state changes (app default) |
-| `slow` | 420 | panels, button beam, line reveals |
-| `scene` | 900 | marketing scene beats (one headline, one group) |
-| `epic` | 1600 | break-apart / reconstruction (marketing only) |
+GSAP via `loadGsap()` (lazy; ScrollTrigger + SplitText + Flip). ScrollTrigger scenes: scrub 0.6, pins <= 1.2
+viewports, desktop only, always a reduced-motion branch that renders the final state; kill on unmount.
+Stagger: chars 18 ms, words 45 ms, lines 80 ms, rows 50 ms (max 8 animated), group total < 900 ms.
 
-| Easing | Bezier | CSS utility | GSAP | Use |
-|---|---|---|---|---|
-| standard | .22,1,.36,1 | `ease-standard` | `power4.out` | anything arriving or responding |
-| reconstruct | .16,1,.3,1 | `ease-reconstruct` | `expo.out` | fragments returning to order |
-| fracture | .7,0,.84,0 | `ease-fracture` | `expo.in` | surfaces giving way, snapping exits |
-| settle | .65,0,.35,1 | `ease-settle` | `power2.inOut` | camera moves, loops |
-| beam | linear | `ease-linear` | `none` | beam sweeps, drawn traces |
+May animate: transform, opacity, clip-path, SVG stroke offsets, CSS variables read by materials/shaders, shader
+uniforms. Never layout properties on scroll, box-shadow loops, filter loops. Every rAF loop runs through
+`useAnimationGate` or the stage (paused offscreen and on hidden tabs).
 
-Springs (`SPRING` in `src/lib/motion.ts`; solver `createSpring`/`stepSpring`/`animateSpring`, semi-implicit
-Euler at 240 Hz): **snappy** k 520 c 38 (zeta 0.83: buttons, magnetic) · **gentle** k 170 c 26 (zeta 1.0:
-cursor following, lenses) · **heavy** k 60 c 18 (zeta 1.16: the Fault Field surface) · **numeric** k 120 c 24
-(zeta 1.1: every number that represents data; over-damped so it never overshoots the real value).
+**Reduced motion**: the stage renders still frames on demand; no scroll-scrubbed motion, parallax, ripples,
+pointer light or loops (except an opacity "live" indicator); scenes render their final states; numbers jump;
+reveals show text immediately; CSS transitions are globally cut to ~0 ms.
 
-GSAP: load with `loadGsap()` (lazy; registers ScrollTrigger + SplitText; defaults 0.42 s `power4.out`).
-ScrollTrigger scenes: `scrub: 0.6`, pin length ~1.6 viewports, desktop only (>= 768 px) via
-`gsap.matchMedia()`, always with a `(prefers-reduced-motion: reduce)` branch that renders the final state.
-Kill timelines and triggers on unmount (`ctx.revert()`).
-
-Stagger: chars 18 ms (lines <= 24 chars), words 45 ms, lines 80 ms, rows 50 ms (max 8 rows animated; the rest
-arrive with the 8th). A group's total stagger stays under 900 ms.
-
-What may animate: `transform`, `opacity`, `clip-path`, `stroke-dashoffset` on small SVGs, and shader uniforms.
-Never layout properties on scroll, never `box-shadow` loops, never `filter: blur` loops.
-
-Primitives: `TextReveal` (SplitText mask; once per act headline; never the LCP headline; never in the
-app/report) · `AnimatedNumber` · `Magnetic`/`useMagnetic` · `useAnimationGate` (in view && tab visible &&
-motion allowed: required for every rAF/WebGL loop) · `FractureDivider animate` (CSS scroll-driven) ·
-`.live-dot`, `.beam-track` (indeterminate), `.skeleton` · `LogoMark state`.
-
-**Reduced motion** (`prefers-reduced-motion: reduce`): no scroll-scrubbed motion, no parallax, no loops other
-than an opacity change for "live"; scenes render their final frame; the Fault Field renders one still frame;
-numbers jump to their value; reveals show text immediately. CSS transitions are globally cut to ~0 ms.
-
-**Banned motion**: fade-up-on-scroll as a default for every block; animating every element of a section;
-parallax for its own sake; looping decorative particles in the app; marquee logos; cursor trails; scroll
-hijacking (native scroll always; pinning is fine); progress animations not tied to real data.
+**Banned**: fade-up-on-scroll as a default; animating every element; scroll hijacking; long forced animations;
+bouncing/childish motion; cursor trails; marquee logos; progress animations not tied to real data.
 
 ## 8. Imagery
 
-Procedural only: the Fault Field (WebGL), SVG diagrams built from product parts (strata, fractures, beams,
-nodes, traces), and real product UI rendered from our components. Real evidence screenshots only from real
-scans (with permission) or clearly labelled fictional examples. **No stock photos, no AI illustrations, no
-3D blobs, no device mockup photos, no fake logos.**
+Procedural and product-made only: the stage (aurora field, particle formations), the symbol, SVG diagrams built
+from product parts, and real product UI rendered from our components. Real evidence screenshots only from real
+scans (with permission) or clearly labelled fictional examples. No stock photos, AI illustrations, purchased
+assets, device-mockup photos or fake logos.
 
 ## 9. Data visualisation
 
-Hand-rolled SVG; no chart library. Series in ink / ink-3; semantic colours carry status only. Score history:
-line with square point markers, gaps for missing scans (never interpolate), y 0-100 with 3 gridlines
-(`--grid-line`), axis labels `.diag`. A change between scans may be marked as a fault slip (critical, with
-a 1.5 px spectral edge only on marketing). Category scores: `ScoreMeter`. Always a text alternative
-(`role="img"` + `aria-label`, or a visually hidden table).
+Hand-rolled SVG; no chart library. Series in ink / ink-3; semantic colours carry status only. Score history: line
+with square point markers, gaps for missing scans (never interpolate), y 0-100 with 3 gridlines, axis labels
+`.diag`. Always a text alternative (`role="img"` + `aria-label`, or a visually hidden table). In marketing scenes
+data may be drawn as light (timeline streams), but values are still real or labelled examples.
 
 ## 10. Accessibility (product requirements)
 
-- Text contrast >= 4.5:1 in both themes (tokens above are measured); non-text UI >= 3:1.
-- Focus: global 2 px `--focus` outline, 2 px offset. Never remove it; custom focus styles must be at least
-  as visible.
-- Keyboard: everything operable; logical order; one skip link (root layout) to `<main id="main"
-  tabIndex={-1}>`, which **every layout must render** (remove per-layout skip links).
+- Text contrast >= 4.5:1 in both themes, including over the field and every glass material (measured; see the
+  luminance budget); non-text UI >= 3:1.
+- Focus: global 2 px `--focus` outline, 2 px offset; never removed; custom focus at least as visible.
+- Keyboard: everything operable; one skip link (root layout) to `<main id="main" tabIndex={-1}>` in every layout.
 - Touch targets >= 44 px on mobile (marketing), >= 32 px in the app. No horizontal overflow from 360 px.
 - Severity never by colour alone; certainty by solid vs dashed.
-- Canvas/WebGL is `aria-hidden`; meaning lives in text. Live scan updates: one `aria-live="polite"` region,
-  throttled.
-- `prefers-reduced-motion` fully honoured (section 7). Theme respects `prefers-color-scheme` until the user
-  chooses.
+- The stage and all canvases are `aria-hidden`; meaning lives in server-rendered text. Live scan updates: one
+  `aria-live="polite"` region, throttled.
+- `prefers-reduced-motion`, `prefers-reduced-transparency`, `prefers-contrast: more` and `forced-colors` are
+  honoured. Theme respects `prefers-color-scheme` until the user chooses.
 
 ## 11. Performance budgets
 
 | Budget | Target |
 |---|---|
-| Home first-load JS (excluding the lazily loaded field and GSAP chunks) | <= 170 KB gzip |
-| three.js + Fault Field chunk | lazy, after first paint and only when the hero is visible; ~160 KB gzip |
-| GSAP core + ScrollTrigger + SplitText | lazy via `loadGsap()`; ~50 KB gzip |
-| Fonts | 3 latin woff2: Archivo 88 KB, Instrument 56 KB (both preloaded), Martian 38 KB (on demand) |
-| LCP (hero headline) | <= 2.0 s on a mid-tier phone, 4G; never behind JS |
+| Home first-load JS (excluding lazily loaded three/GSAP/engine chunks) | <= 170 KB gzip; the eager stage code is 3.7 KB |
+| three.js + stage engine + layers | lazy, on idle after first paint: ~131 + 8.5 + layers (3.9-5.1 each) KB gzip |
+| GSAP core + ScrollTrigger + SplitText + Flip | lazy via `loadGsap()` |
+| Fonts | Mona Sans 98 KB + Instrument Sans 57 KB preloaded; Martian Mono 38 KB on demand |
+| LCP (hero headline) | <= 2.0 s on a mid-tier phone, 4G; never behind JS or WebGL |
 | CLS | <= 0.02 (reserved space for every island) |
-| INP | <= 150 ms; no main-thread work on scroll other than GSAP's |
-| Fault Field particles | XL 60 k · L 32 k · M 14 k · S 6 k · static SVG fallback (see CREATIVE_DIRECTION section 6) |
-| Field frame time | median <= 8 ms at tier L on a desktop; drop a tier above 20 ms |
-| Offscreen | every loop pauses (IntersectionObserver + `visibilitychange`); WebGL disposed on unmount |
+| INP | <= 150 ms; stage JS <= 2 ms per frame |
+| Particles | tier budgets: ultra 96 k · high 56 k · medium 24 k · low 8 k · static 0 (shared by all particle layers) |
+| Frame time | governor drops a tier after 1.6 s above 25 ms; static after 4 s below 20 fps at `low` |
+| Offscreen / hidden | layers anchored and paused offscreen; loop stops on hidden tabs; full disposal on unmount |
 
 ## 12. Do and don't
 
-Do: one idea per viewport on marketing pages; let type carry hierarchy; use rules and alignment instead of
-boxes; show the real product; label examples; say "confirmed / suspected / not tested"; keep the app calm.
+Do: one idea per viewport; light with direction and purpose; glass at the edges; organised particles; real
+product UI; labelled examples; "confirmed / suspected / not tested"; a calm app and a readable report.
 
-**Banned patterns** (reject in review):
-- generic bento grids; endless feature-card grids; eight equal cards for eight categories
-- purple/blue gradient blobs, glows, glassmorphism, noise-gradient hero backgrounds
-- graph-paper or dot-grid page backgrounds (`.paper-grid` is retired and now a no-op)
-- mono eyebrow labels above every heading; "01 — SECTION" rhythms repeated per section
-- repetitive "heading left, paragraph right" two-column sections
-- everything fading up on scroll; decorative motion without product meaning
-- pills, oversized rounded cards, icons in circles, drop shadows on cards
-- fake testimonials, logos, ratings, statistics, "trusted by"; invented money or numbers; simulated scans
-- Beam cyan as text on paper; severity colours as decoration; spectral colours outside diagnostics
-- centred walls of text; exclamation marks; "AI-powered"
+**Banned** (reject in review): flat black backgrounds; backdrop-blur rectangles presented as Liquid Glass;
+ordinary rectangular marketing buttons; generic shadcn components; cyan glow on everything; neon or generic AI
+gradients; coloured blobs; random floating particles; primitive wireframe models; cybersecurity dashboard
+aesthetics; repetitive left-text/right-image layouts; huge empty sections; PowerPoint-like stacks; excessive
+text; basic fade-ups; scroll hijacking; fake testimonials, logos, ratings, statistics, invented numbers or
+simulated scans; severity colours as decoration; turquoise text on pearl; more than one iridescent element per
+view; a second full-page WebGL context; paid assets, services or libraries.
 
 ## 13. Voice
 
-Plain language for owners. Say what a customer experiences, then what to do. Exact about certainty. No
-alarmism, no jargon without explanation, no invented figures. Headlines: short declaratives.
+Plain language for owners. Say what a customer experiences, then what to do. Exact about certainty. No alarmism,
+no jargon without explanation, no invented figures. Headlines: short declaratives.

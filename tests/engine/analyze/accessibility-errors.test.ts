@@ -18,7 +18,7 @@ describe('accessibility (axe-core results)', () => {
     const r = analyze(s);
     expect(check(r, 'a11y.contrast')).toMatchObject({ status: 'failed', details: { elements: 14, rules: ['color-contrast'] } });
     const contrast = only(r, 'a11y.contrast');
-    expect(contrast).toMatchObject({ severity: 'medium', confidence: 'confirmed', category: 'accessibility', title: '14 pieces of text are hard to read because of low contrast' });
+    expect(contrast).toMatchObject({ severity: 'medium', confidence: 'confirmed', category: 'accessibility', title: '14 pieces of text have less contrast than the accessibility minimum' });
     expect(contrast.evidence[0]).toMatchObject({ kind: 'element', selector: '.hero p', html: '<p class="lead">Fresh every day</p>' });
     expect(contrast.evidence[1]).toMatchObject({ kind: 'metric', value: 14 });
     expect(contrast.explanation).toMatch(/Automated checks cover only part of accessibility/);
@@ -106,16 +106,20 @@ describe('errors', () => {
     }
   });
 
-  it('script error on a page where a menu control is dead: confirmed high', () => {
+  it('script error on a page where a menu control has no detectable action: the control is context, not proof (suspected)', () => {
     const s = cleanSite();
     const v = pageAt(s, '/menu').views.desktop!;
     v.pageErrors = ['ReferenceError: jQuery is not defined'];
     v.interactive.push(control({ text: 'Menu', selector: 'button.burger', tag: 'button', purpose: 'menu', deadControlHint: true }));
     const r = analyze(s);
-    expect(check(r, 'errors.console_errors').status).toBe('failed');
+    expect(check(r, 'errors.console_errors').status).toBe('suspected');
     const f = only(r, 'errors.console_errors');
-    expect(f).toMatchObject({ severity: 'high', confidence: 'confirmed' });
+    expect(f).toMatchObject({ severity: 'low', confidence: 'suspected' });
+    expect(f.explanation).toMatch(/did not press it/);
     expect(kinds(f)).toEqual(['console', 'screenshot', 'element']);
+    // The same crash located in the site's own code is confirmed (the error is certain), still medium.
+    v.pageErrors = [`ReferenceError: jQuery is not defined\n    at ${url('/menu')}:12:3`];
+    expect(only(analyze(s), 'errors.console_errors')).toMatchObject({ severity: 'medium', confidence: 'confirmed' });
   });
 
   const req = (o: Partial<FailedRequest>): FailedRequest => ({ url: url('/wp-content/plugins/booking/app.js?ver=3.1'), resourceType: 'script', status: 404, failure: null, sameOrigin: true, ...o });
@@ -123,7 +127,6 @@ describe('errors', () => {
     ['same-origin script 404', req({}), 'high'],
     ['same-origin stylesheet 404', req({ url: url('/css/theme.css'), resourceType: 'stylesheet' }), 'high'],
     ['same-origin fetch 500', req({ url: url('/api/slots'), resourceType: 'fetch', status: 500 }), 'high'],
-    ['same-origin xhr 404', req({ url: url('/api/menu.json'), resourceType: 'xhr' }), 'medium'],
   ] as const)('%s is confirmed (%s)', (_n, r0, severity) => {
     const s = cleanSite();
     pageAt(s, '/').views.desktop!.failedRequests = [r0];
@@ -132,6 +135,13 @@ describe('errors', () => {
     const f = only(r, 'errors.failed_requests');
     expect(f).toMatchObject({ severity, confidence: 'confirmed' });
     expect(f.evidence[0]).toMatchObject({ kind: 'http', url: r0.url, status: r0.status, foundOn: url('/') });
+  });
+  it('same-origin xhr 404 is suspected and low: data that is allowed to be missing is common', () => {
+    const s = cleanSite();
+    pageAt(s, '/').views.desktop!.failedRequests = [req({ url: url('/api/menu.json'), resourceType: 'xhr' })];
+    const r = analyze(s);
+    expect(check(r, 'errors.failed_requests').status).toBe('suspected');
+    expect(only(r, 'errors.failed_requests')).toMatchObject({ severity: 'low', confidence: 'suspected' });
   });
   it.each([
     ['third-party analytics', req({ url: 'https://www.google-analytics.com/g/collect', sameOrigin: false })],
@@ -147,10 +157,11 @@ describe('errors', () => {
     expect(r.findings).toHaveLength(0);
   });
 
-  it('mixed content on https pages: form posting over http (medium) and http images (low)', () => {
+  it('mixed content on https pages: form posting over http (medium) and http images that do not display (low)', () => {
     const s = cleanSite();
     pageAt(s, '/contact').forms = [form({ action: 'http://clean-bakery.test/send.php' })];
-    pageAt(s, '/about').images.push(image('http://cdn.clean-bakery.test/team.jpg'));
+    // An http picture that displays was upgraded by the browser (see false-positives.test.ts); this one did not.
+    pageAt(s, '/about').images.push(image('http://cdn.clean-bakery.test/team.jpg', { loaded: false }));
     const r = analyze(s);
     expect(check(r, 'errors.mixed_content').status).toBe('failed');
     expect(findingsOf(r, 'errors.mixed_content').map((f) => [f.fingerprintParts[1], f.severity, f.confidence])).toEqual([['active', 'medium', 'confirmed'], ['passive', 'low', 'confirmed']]);

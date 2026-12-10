@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { requestTime } from '@/components/app/format';
 import { IssueFilters } from '@/components/app/issues/filters';
 import { IssueList } from '@/components/app/issues/issue-list';
 import { PageTitle } from '@/components/app/section';
@@ -31,7 +32,7 @@ export default async function IssuesPage({ searchParams }: { searchParams: Promi
     }),
     listSites(ctx),
   ]);
-  const now = Date.now();
+  const now = requestTime();
   const qs = (patch: Record<string, string>) => {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries({ ...values, ...patch })) if (v && !(k === 'status' && v === 'open')) p.set(k, v);

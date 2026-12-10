@@ -29,9 +29,9 @@ describe('obstruction: one banner over many controls', () => {
     const r = analyze(bannerSite());
     const fs = findingsOf(r, 'mobile.cta_obstructed');
     expect(fs).toHaveLength(2);
-    expect(fs[0]).toMatchObject({ severity: 'high', confidence: 'confirmed', title: "'Book now' is covered by the cookie banner on phones", rank: 0 });
+    expect(fs[0]).toMatchObject({ severity: 'high', confidence: 'confirmed', title: "'Book now' is covered by the cookie banner on phones until the visitor closes it", rank: 0 });
     expect(fs[1]).toMatchObject({ severity: 'medium', confidence: 'confirmed', affectedCount: 2 });
-    expect(fs[1]!.title).toBe("'09 123 45 67' and 'hello@clean-bakery.test' are covered by the cookie banner on phones");
+    expect(fs[1]!.title).toBe("'09 123 45 67' and 'hello@clean-bakery.test' are covered by the cookie banner on phones until the visitor closes it");
     expect(fs[1]!.fingerprintParts).toEqual(['mobile.cta_obstructed', 'covered_controls', 'the cookie banner']);
     // Element screenshot of a covered control, the covering element, then each covered control.
     expect(kinds(fs[1]!)).toEqual(['screenshot', 'element', 'element', 'element']);
@@ -155,7 +155,8 @@ describe('performance: LCP not reported', () => {
     for (const v of Object.values(pageAt(s, '/').views)) Object.assign(v!.timings, { lcpMs: 0, loadMs: 7000 });
     const r = analyze(s);
     const f = only(r, 'performance.page_load');
-    expect(f).toMatchObject({ severity: 'high', confidence: 'confirmed', viewport: 'both' });
+    // The load event alone never confirms "slow to show the main content": slow add-ons can hold it up.
+    expect(f).toMatchObject({ severity: 'high', confidence: 'suspected', viewport: 'both', title: 'Your home page took 7.0 s to finish loading in our test' });
     expect(f.evidence[0]).toMatchObject({ kind: 'metric', value: 7000, label: expect.stringMatching(/finished loading/) });
     expect(f.explanation).toMatch(/single run/);
   });
@@ -179,11 +180,18 @@ describe('availability: missing key pages and broken call-to-action targets', ()
     expect(only(r, 'journeys.primary_cta_works')).toMatchObject({ severity: 'critical', confidence: 'confirmed' });
     expect(r.score.score).toBeLessThanOrEqual(59);
   });
-  it('a 503 on an ordinary page is a server error (high)', () => {
+  it('a 500 on an ordinary page is a server error (high)', () => {
+    const s = cleanSite();
+    s.pages.push(page('/gallery', { status: 500, views: {} }));
+    const f = only(analyze(s), 'availability.pages_load');
+    expect(f).toMatchObject({ severity: 'high', confidence: 'confirmed', title: 'The page clean-bakery.test/gallery shows a server error (500)' });
+    expect(f.recommendation).toMatch(/server error log/);
+  });
+  it('a 503 on an ordinary page is "temporarily unavailable": suspected (medium)', () => {
     const s = cleanSite();
     s.pages.push(page('/gallery', { status: 503, views: {} }));
     const f = only(analyze(s), 'availability.pages_load');
-    expect(f).toMatchObject({ severity: 'high', title: 'The page clean-bakery.test/gallery shows a server error (503)' });
+    expect(f).toMatchObject({ severity: 'medium', confidence: 'suspected', title: 'The page clean-bakery.test/gallery answered "temporarily unavailable" (error 503) when we tried' });
     expect(f.recommendation).toMatch(/server error log/);
   });
 });
@@ -207,7 +215,8 @@ describe('nothing loaded', () => {
       expect(check(r, k).status, k).toBe('untested');
     }
     expect(r.checks.filter((c) => c.status === 'not_applicable').map((c) => c.key)).toEqual([]);
-    expect(only(r, 'availability.site_reachable')).toMatchObject({ severity: 'critical', confidence: 'confirmed' });
+    // 502 is temporary by definition: a critical signal, not a confirmed outage.
+    expect(only(r, 'availability.site_reachable')).toMatchObject({ severity: 'critical', confidence: 'suspected' });
     expect(r.score.score).toBeNull();
   });
   it('results stay deterministic for every case above', () => {

@@ -5,7 +5,7 @@
  */
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { signOutAction } from '@/app/(auth)/actions';
 import { switchOrgAction } from '@/app/app/actions';
 import { IconCheck, IconChevronDown, IconFracture, IconGlobe, IconMonitor, IconMoon, IconPlus, IconScan, IconSearch, IconSettings, IconSun } from '@/components/icons';
@@ -31,6 +31,7 @@ const NAV = [
 ] as const;
 
 const isActive = (path: string, href: string, exact?: boolean) => (exact ? path === href : path === href || path.startsWith(`${href}/`));
+const noSubscribe = () => () => {};
 export const openPalette = (mode: 'search' | 'help' = 'search') => window.dispatchEvent(new CustomEvent('fl-palette', { detail: mode }));
 
 export function SideNav({ data }: { data: ShellData }) {
@@ -146,8 +147,8 @@ export function UserMenu({ data, side = 'top', align = 'start', compact = false 
 }
 
 export function SearchButton({ compact = false }: { compact?: boolean }) {
-  const [mac, setMac] = useState(false);
-  useEffect(() => { setMac(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)); }, []);
+  // Apple keyboards show the Command key; read once on the client (the server renders "Ctrl").
+  const mac = useSyncExternalStore(noSubscribe, () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent), () => false);
   if (compact) {
     return (
       <button type="button" onClick={() => openPalette()} aria-label="Search and commands" className="inline-flex size-11 items-center justify-center rounded-md text-ink-2 hover:bg-surface-2 hover:text-ink">

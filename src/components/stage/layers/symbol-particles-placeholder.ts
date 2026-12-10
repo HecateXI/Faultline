@@ -81,7 +81,7 @@ void main() {
   vec3 col = mix(ring, ribbon, part);
   col = mix(col, vec3(1.0, 0.42, 0.32), (1.0 - part) * fpulse * 0.8);
   float tw = 0.6 + 0.4 * sin(t * (1.0 + bright * 2.0) + seed * 40.0);
-  float alpha = (0.35 + 0.65 * tw) * (0.55 + 0.45 * a) * (1.0 - infl * 0.4);
+  float alpha = (0.55 + 0.45 * tw) * (0.45 + 0.55 * a) * (1.0 - infl * 0.35) * (1.0 + big * 0.6);
   if (uLight > 0.5) { col = col * 0.42; alpha *= 0.85; }
   // Glow pass: only the bright few bloom
   if (uGlowPass > 0.5) { alpha *= big * 1.6 + 0.12 * part; }
@@ -116,7 +116,7 @@ export function createSymbolParticles(anchor: Element): StageLayer {
 
   const build = (tier: TierSettings) => {
     geometry?.dispose();
-    const count = Math.max(1200, Math.min(12000, Math.round(tier.particles * 0.12)));
+    const count = Math.max(3200, Math.min(14000, Math.round(tier.particles * 0.14)));
     const s = sampleSymbol(count, { seed: 20261210, edgeBias: 0.3 });
     const info = new Float32Array(s.count * 4);
     for (let i = 0; i < s.count; i++) {
@@ -138,7 +138,7 @@ export function createSymbolParticles(anchor: Element): StageLayer {
     glow: true,
     anchor,
     count: 0,
-    init(c) {
+    async init(c) {
       ctx = c;
       layer.count = build(ctx.tier);
       material = new THREE.ShaderMaterial({
@@ -152,6 +152,7 @@ export function createSymbolParticles(anchor: Element): StageLayer {
       });
       points = new THREE.Points(geometry, material);
       points.frustumCulled = false;
+      await ctx.compile(points);
     },
     setTier(tier) { layer.count = build(tier); },
     update(f: StageFrame) {
@@ -159,7 +160,7 @@ export function createSymbolParticles(anchor: Element): StageLayer {
       const u = material.uniforms;
       (u.uCenter.value as THREE.Vector2).set(r.left + r.width / 2, r.top + r.height / 2);
       u.uRadius.value = Math.min(r.width, r.height) * 0.42;
-      u.uSize.value = Math.max(1.6, Math.min(3.2, u.uRadius.value / 70));
+      u.uSize.value = Math.max(2.2, Math.min(3.6, u.uRadius.value / 55)) * (layer.count < 6000 ? 1.15 : 1);
       if (started < 0) started = f.time;
       assemble = f.reducedMotion ? 1 : Math.min(1, (f.time - started) / 2.4);
       u.uAssemble.value = assemble;

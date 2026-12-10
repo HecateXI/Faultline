@@ -153,6 +153,25 @@ Any failed or suspected check on these sites is a false positive. `mustNotFind` 
 - **Free-plan page limit.** Expectations assume every page in `pages` is reachable within the scan's page limit;
   the free plan's 5 pages cannot cover every site.
 
+## Ground-truth changes
+
+Changes made to `manifest.json` after the first runs of the engine accuracy test (`tests/engine/accuracy.test.ts`).
+Each is a correction of the ground truth itself, never a way to let the engine pass; the planted pages are unchanged.
+
+| Date | Expectation | Change | Why |
+|---|---|---|---|
+| 2026-12-10 | `resto-copyright-2019` | `confidence` confirmed → suspected (status was already `suspected`, severity floor `low`) | The expectation was internally inconsistent (a "suspected" check with a "confirmed" finding). An old copyright year is factual, but it is not a problem a customer runs into: a notice dated with the year of first publication is legally valid, and the check's own catalogue text says it is "only a signal". Founder priority 2: outreach may cite only confirmed findings, so a stale year must not be citable as a confirmed fault. The engine reports it as a low, suspected finding with careful wording. |
+| 2026-12-10 | `gym-classes-slow-page` (new) | Added: `performance.page_load` on `/classes`, `failed`, confidence suspected-or-better, severity ≥ low | Found in review of "unexpected findings". `/classes` waits 4.5 s before the server answers (`gym-classes-slow-ttfb`), so at either screen size nothing can appear for at least 4.5 s, over the 4 s "slow" limit. A real, measurable consequence of the planted delay that the author had not listed. The engine's finding says the server delay causes most of it. |
+| 2026-12-10 | `shop-contact-cta-404` (new) | Added: `journeys.primary_cta_works` on `/`, `failed`, confirmed, severity ≥ high, must mention `/contact-us` | Found in review of "unexpected findings". The home page's prominent "Questions? Contact us" button leads to `/contact-us`, which answers 404: the main contact call-to-action is broken, a separate customer-facing failure from the menu links already listed in `shop-contact-links-404`. |
+
+Reviewed and deliberately **not** added (hostile site, port 4110): the engine also reports the `/loop` redirect loop
+(confirmed), `/hang` and `/hang-silent` not finishing (suspected), the 30 MB `/huge` response (depending on timing
+either "did not finish loading", suspected, or a suspected page-weight finding plus a confirmed missing viewport tag,
+which is true: it is an HTML page without one) and "contact details hard to find" (suspected;
+the home page has no contact link). They are real, but this site
+exists to test safety, not accuracy, and its traps are timing-dependent; listing them would make its safety test
+flaky without measuring anything new.
+
 ## Editing the fixtures
 
 Pages are plain static files: edit them directly. Dynamic behaviour (delays, status codes, redirects, form endpoints,

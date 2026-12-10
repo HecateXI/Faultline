@@ -5,8 +5,8 @@ export default function OverviewLoading() {
   return (
     <Loading label="Loading the overview">
       <TitleSkeleton actions />
-      <div className="grid grid-cols-2 gap-px border-y border-line-strong sm:grid-cols-4" aria-hidden="true">
-        {[0, 1, 2, 3].map((i) => <div key={i} className="px-3 py-3 sm:px-4"><Skeleton className="h-2.5 w-20" /><Skeleton className="mt-2 h-6 w-12" /></div>)}
+      <div className="grid grid-cols-2 gap-px border-y border-line-strong sm:grid-cols-3 lg:grid-cols-5" aria-hidden="true">
+        {[0, 1, 2, 3, 4].map((i) => <div key={i} className="px-3 py-3 sm:px-4"><Skeleton className="h-2.5 w-20" /><Skeleton className="mt-2 h-6 w-12" /></div>)}
       </div>
       <ul className="mt-6 divide-y divide-line" aria-hidden="true">
         {[0, 1, 2].map((i) => (

@@ -2,8 +2,11 @@
  * Motion system: named durations, easings, spring presets, GSAP defaults and a tiny dependency-free spring
  * solver. Pure module (no React, no DOM, no GSAP import) so server and client code can both read the values.
  * React hooks and components built on this live in `src/components/ui/motion.tsx` (client).
- * Rules and bans: docs/DESIGN_SYSTEM.md, section "Motion". CSS mirrors: `--dur-*` variables and the
- * `ease-*` utilities in globals.css.
+ * Rules and bans: docs/LIQUID_AURORA.md (motion language, binding) and docs/DESIGN_SYSTEM.md section "Motion".
+ * CSS mirrors: `--dur-*` variables and the `ease-*` utilities in globals.css.
+ *
+ * Liquid Aurora in one line: light flows (slow, continuous, never bouncy), glass responds (fast springs with a
+ * trace of overshoot, like a physical surface), data never overshoots (over-damped numbers).
  */
 
 /** Durations in milliseconds. Pick by distance and meaning, not by taste. */
@@ -16,8 +19,12 @@ export const DURATION = {
   base: 220,
   /** Larger moves inside a view: panels, the beam on a button, line reveals. */
   slow: 420,
+  /** Glass changing shape: a menu stretching out of its button, a capsule morphing, the selected-plan lens. */
+  liquid: 520,
   /** Marketing scene beats (one headline reveal, a fragment group settling). */
   scene: 900,
+  /** The theme-switch illumination wave crossing the interface. */
+  wave: 1100,
   /** Whole-scene transforms (break-apart, reconstruction). Marketing only. */
   epic: 1600,
 } as const;
@@ -35,6 +42,10 @@ export const EASE = {
   settle: [0.65, 0, 0.35, 1],
   /** Constant velocity: beam sweeps and drawn traces. */
   beam: [0, 0, 1, 1],
+  /** Glass stretching into a new shape: quick departure, very long soft arrival (no overshoot in CSS). */
+  liquid: [0.32, 0.72, 0, 1],
+  /** Light travelling across a surface or a heading: eases in and out, lingers at the end. */
+  lumen: [0.45, 0, 0.2, 1],
 } as const;
 export type EaseName = keyof typeof EASE;
 export const cssEase = (name: EaseName) => `cubic-bezier(${EASE[name].join(', ')})`;
@@ -46,6 +57,8 @@ export const GSAP_EASE: Record<EaseName, string> = {
   fracture: 'expo.in',
   settle: 'power2.inOut',
   beam: 'none',
+  liquid: 'expo.out',
+  lumen: 'power2.inOut',
 };
 
 /** gsap.defaults(GSAP_DEFAULTS) is applied by `loadGsap()` in src/components/ui/motion.tsx. */
@@ -102,6 +115,18 @@ export const SPRING = {
    * passes the real one. Required for any figure that represents data.
    */
   numeric: { stiffness: 120, damping: 24 },
+  /**
+   * Liquid Aurora additions.
+   * press: a glass surface compressing under a finger and releasing (zeta ~0.62: one visible rebound, gone
+   * in ~250 ms). Scale 1 -> 0.965 on press, back on release.
+   */
+  press: { stiffness: 700, damping: 33 },
+  /** Magnetic attraction toward the cursor (zeta ~0.7). Max travel 6 px for buttons, 10 px for the scan button. */
+  magnetic: { stiffness: 260, damping: 22.5 },
+  /** Glass morphs (menu stretching into shape, capsule indicator sliding between tabs) (zeta ~0.78). */
+  liquid: { stiffness: 300, damping: 27 },
+  /** Ambient inertia: light and particles following the cursor or scroll at a distance (zeta ~0.95). */
+  drift: { stiffness: 40, damping: 12 },
 } as const satisfies Record<string, SpringConfig>;
 export type SpringName = keyof typeof SPRING;
 

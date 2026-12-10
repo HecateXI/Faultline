@@ -1,25 +1,22 @@
 import type { CheckResult, Detector, Evidence, FindingDraft, PageSnapshot, SiteSnapshot } from '../../types';
 import {
-  WHO, capFindings, classifyStatus, clean, clip, compact, ctaCandidates, every, getCtx, isKeyPage, isLoaded, isLocalHost, isSoft404, listUrls, mkCheck,
+  WHO, capFindings, classifyStatus, navErrorWords, clean, clip, compact, ctaCandidates, every, getCtx, isKeyPage, isLoaded, isLocalHost, isSoft404, isTemporaryStatus, listUrls, mkCheck,
   normUrl, pageShot, parseUrl, pathOf, placeOf, plural, q, reportedAsBrokenLink, shortUrl, statusFromFindings, uniq, upperFirst, worst,
 } from '../util';
-
-/** Browser network errors in words a site owner understands (the raw code stays in the evidence). */
-export function navErrorWords(error: string | null): string {
-  const e = String(error ?? '');
-  if (/TOO_MANY_REDIRECTS/i.test(e)) return 'it keeps redirecting in a loop, so the browser gives up';
-  if (/^timeout|TIMED_OUT/i.test(e)) return 'it did not finish loading in time';
-  if (/NAME_NOT_RESOLVED|ENOTFOUND|dns/i.test(e)) return 'the domain name could not be found';
-  if (/CONNECTION_REFUSED|ECONNREFUSED/i.test(e)) return 'the server refused the connection';
-  if (/CONNECTION_(RESET|CLOSED)|EMPTY_RESPONSE|ECONNRESET|socket hang up/i.test(e)) return 'the server closed the connection without sending the page';
-  if (/CERT|SSL|TLS/i.test(e)) return 'the secure connection failed (a certificate problem)';
-  if (/^download/i.test(e)) return 'it starts a file download instead of showing a page';
-  return `it could not be opened (${clip(e || 'connection failed', 90)})`;
-}
 
 function failureWords(status: number | null, error: string | null): string {
   if (status !== null && !error) return `answered with error ${status}`;
   return `could not be opened: ${navErrorWords(error)}`;
+}
+
+/**
+ * A start page that did not open in a way that may well be temporary (it timed out, the connection was reset, or the
+ * server said "temporarily unavailable" / "bad gateway"). Real when it happens, but one observation is not proof
+ * that customers cannot reach the site, so it is suspected.
+ */
+export function isTransientFailure(status: number | null, error: string | null): boolean {
+  if (status !== null && !error) return isTemporaryStatus(status);
+  return classifyStatus(status, error, true) === 'inconclusive';
 }
 
 /** Finding for a start page that cannot be opened. Also used for snapshots blocked as 'unreachable'. */
@@ -28,11 +25,23 @@ export function unreachableFinding(snapshot: SiteSnapshot, status: number | null
   const evidence: Evidence[] = [{ kind: 'http', url, method: 'BROWSER', status, error: error ?? null }];
   const shot = page ? pageShot(page, undefined, 'What our browser showed when opening the site') : null;
   if (shot) evidence.push(shot);
+  const transient = isTransientFailure(status, error);
+  // An https address that refuses connections or fails the secure handshake is how a site that only works over
+  // plain http looks, and most browsers then fall back to http by themselves. We cannot tell which it is.
+  const httpsOnlyFailure = !transient && status === null && parseUrl(url)?.protocol === 'https:' && /CONNECTION_REFUSED|ECONNREFUSED|CERT|SSL|TLS/i.test(error ?? '');
+  const uncertain = transient || httpsOnlyFailure;
   return {
     checkKey: 'availability.site_reachable', category: 'availability', fingerprintParts: ['availability.site_reachable'],
-    severity: 'critical', confidence: 'confirmed',
-    title: status !== null && !error ? `Your website answered with error ${status} when we visited` : 'Your website could not be opened when we visited',
-    explanation: `We opened ${shortUrl(url)} in a real browser and it ${failureWords(status, error)}. Nothing else on the site could be checked because of this. This is what we observed from our scanner at the time of the scan; a short outage or a block on automated visitors can look the same.`,
+    severity: 'critical', confidence: uncertain ? 'suspected' : 'confirmed',
+    title: transient
+      ? (status !== null && !error ? `Your website answered "temporarily unavailable" (error ${status}) when we visited` : 'Your website did not finish loading when we visited')
+      : httpsOnlyFailure ? 'Your website\'s secure (https) address could not be opened when we visited'
+        : status !== null && !error ? `Your website answered with error ${status} when we visited` : 'Your website could not be opened when we visited',
+    explanation: httpsOnlyFailure
+      ? `We opened ${shortUrl(url)} over a secure (https) connection in a real browser and it ${failureWords(status, error)}. Nothing else on the site could be checked because of this. A site that only works over plain http looks exactly like this, and many browsers then quietly fall back to http, so visitors may still reach it; anyone who follows an https link gets an error or a security warning. Please open the address yourself.`
+      : transient
+      ? `We opened ${shortUrl(url)} in a real browser and it ${failureWords(status, error)}. Nothing else on the site could be checked because of this. This kind of answer is often temporary (a busy or restarting server, maintenance, or a block on automated visitors), so we cannot say whether customers see the same: please open the site yourself.`
+      : `We opened ${shortUrl(url)} in a real browser and it ${failureWords(status, error)}. Nothing else on the site could be checked because of this. This is what we observed from our scanner at the time of the scan; a short outage or a block on automated visitors can look the same.`,
     impact: 'If customers see the same thing, they cannot view any page, find your contact details or book. Search engines may also lower or drop pages that do not load.',
     recommendation: `Open the address yourself on a phone using mobile data (not your office wifi). If it fails there too, contact your hosting provider straight away and check that the domain and hosting are paid and active. ${WHO.host}.`,
     difficulty: 'moderate', pageUrl: url, viewport: 'both', evidence,
@@ -61,7 +70,7 @@ export const availabilityDetector: Detector = {
     } else {
       const f = unreachableFinding(snapshot, start.status, start.navError, start);
       findings.push(f);
-      checks.push(mkCheck('availability.site_reachable', 'failed', `The start page ${failureWords(start.status, start.navError)}.`, { url: start.url, status: start.status, error: start.navError }));
+      checks.push(mkCheck('availability.site_reachable', statusFromFindings([f]), `The start page ${failureWords(start.status, start.navError)}${f.confidence === 'suspected' ? ' (often temporary, so not confirmed)' : ''}.`, { url: start.url, status: start.status, error: start.navError }));
     }
 
     /* ---- pages_load */
@@ -87,11 +96,34 @@ export const availabilityDetector: Detector = {
           severity: 'medium', confidence: 'suspected',
           title: `${upperFirst(placeOf(p))} did not finish loading when we tried`,
           explanation: `When we opened ${shortUrl(p.url)} ${p.status !== null ? `the server started answering (status ${p.status}) but the page` : 'the page'} had still not finished loading when our time limit ran out.${p.discoveredFrom ? ` The page is linked from ${shortUrl(p.discoveredFrom)}.` : ''} This can be a temporary slowdown, so please open it yourself.`,
-          impact: 'Visitors who open this page wait without seeing it finish, and most will leave before it does.',
+          impact: 'Visitors who open this page wait without seeing it finish, and many will leave before it does.',
           recommendation: `Open the page yourself. If it hangs for you too, ask your web developer or host to look at what the page waits for (a slow database query, a file that never arrives). ${WHO.host}.`,
           difficulty: 'moderate', pageUrl: p.url, viewport: 'both',
           evidence: [{ kind: 'http', url: p.url, method: 'BROWSER', status: p.status, error: p.navError, ...(p.discoveredFrom ? { foundOn: p.discoveredFrom } : {}) }],
           reproSteps: compact([p.discoveredFrom ? `Open ${p.discoveredFrom}.` : null, `Open ${p.url} in a browser.`, 'Wait and check whether the page finishes loading.']),
+          affectedCount: 1,
+        });
+        continue;
+      }
+      // "Bad gateway" / "temporarily unavailable" / "gateway timeout": temporary by definition (maintenance mode, an
+      // overloaded server, a firewall answering automated visitors), so one observation is a signal, not proof.
+      if (!p.navError && isTemporaryStatus(p.status)) {
+        const key = isKeyPage(p);
+        own.push({
+          checkKey: 'availability.pages_load', category: 'availability', fingerprintParts: ['availability.pages_load', 'temporary', pathOf(p.url)],
+          severity: key ? 'high' : 'medium', confidence: 'suspected',
+          title: `${upperFirst(placeOf(p))} answered "temporarily unavailable" (error ${p.status}) when we tried`,
+          explanation: `When we opened ${shortUrl(p.url)} the server answered with error ${p.status} instead of the page.${p.discoveredFrom ? ` The page is linked from ${shortUrl(p.discoveredFrom)}.` : ''} This answer means the server could not deliver the page at that moment; it is often temporary (maintenance, a busy server, or a block on automated visitors), so please open the page yourself.`,
+          impact: key
+            ? 'If visitors get the same answer, they cannot complete what they came for on this page, such as getting in touch, booking or paying.'
+            : 'If visitors get the same answer, they hit an error instead of the page they wanted.',
+          recommendation: `Open the page yourself, ideally a few times. If the error keeps coming back, ask your host or web developer to check the server error log for this address. ${WHO.host}.`,
+          difficulty: 'moderate', pageUrl: p.url, viewport: 'both',
+          evidence: compact<Evidence>([
+            { kind: 'http', url: p.url, method: 'BROWSER', status: p.status, error: null, ...(p.discoveredFrom ? { foundOn: p.discoveredFrom } : {}) },
+            pageShot(p, undefined, 'What our browser showed for this page'),
+          ]),
+          reproSteps: compact([p.discoveredFrom ? `Open ${p.discoveredFrom}.` : null, `Open ${p.url} in a browser.`, 'Check whether the page appears or an error is shown.']),
           affectedCount: 1,
         });
         continue;
@@ -105,14 +137,20 @@ export const availabilityDetector: Detector = {
       const missing = p.status === 404 || p.status === 410;
       const serverError = p.status !== null && p.status >= 500;
       const ctaTexts = uniq([...(ctaByDest.get(normUrl(p.url)) ?? []), ...(ctaByDest.get(normUrl(p.finalUrl || p.url)) ?? [])]);
+      // We open a checkout step with an empty basket (we never add products): the error is real for anyone who opens
+      // it like that, but a customer with a full basket may not get it, so it is not rated as a blocked purchase.
+      const emptyBasket = p.pageType === 'checkout' && serverError;
       own.push({
         checkKey: 'availability.pages_load', category: 'availability', fingerprintParts: ['availability.pages_load', 'error', pathOf(p.url)],
-        severity: key ? 'critical' : 'high', confidence: 'confirmed',
+        severity: key && !emptyBasket ? 'critical' : 'high', confidence: 'confirmed',
         title: `${upperFirst(placeOf(p))} ${p.status === null || p.navError ? 'does not open' : missing ? `is missing ("not found", ${p.status})` : serverError ? `shows a server error (${p.status})` : `shows an error (${p.status})`}`,
         explanation: `When we opened ${shortUrl(p.url)} it ${failureWords(p.status, p.navError)} instead of showing the page.${p.discoveredFrom ? ` The page is linked from ${shortUrl(p.discoveredFrom)}.` : ''}`
           + (ctaTexts.length ? ` It is also where the ${ctaTexts.map((t) => q(t, 40)).join(' and ')} button leads, which is reported separately under call-to-action buttons; one fix solves both.` : '')
-          + ' This is what our browser received during the scan.',
-        impact: key
+          + ' This is what our browser received during the scan.'
+          + (emptyBasket ? ' We never add products during a scan, so we opened it with an empty basket; please also test it with a product in the basket.' : ''),
+        impact: emptyBasket
+          ? 'Anyone who opens the checkout without a full basket sees an error page; if customers with a full basket get it too, they cannot pay.'
+          : key
           ? 'Visitors who try to reach this page cannot complete what they came for, such as getting in touch, booking or paying.'
           : 'Visitors who follow a link to this page hit an error, which makes the site look broken and can send them elsewhere.',
         recommendation: missing
@@ -189,15 +227,19 @@ export const availabilityDetector: Detector = {
       checks.push(mkCheck('availability.https', 'passed', 'The site is served over a secure HTTPS connection.', { finalUrl: start.finalUrl }));
     } else {
       const downgraded = targetUrl.protocol === 'https:';
+      // When we were given an http:// address we only saw that it does not switch to https: we did not try https
+      // ourselves, so we do not claim the site has no secure version (only that visitors are not moved to it).
       findings.push({
         checkKey: 'availability.https', category: 'availability', fingerprintParts: ['availability.https'],
-        severity: 'high', confidence: 'confirmed',
-        title: downgraded ? 'Your secure address sends visitors to an insecure (http) page' : 'Your website is not served over a secure connection (HTTPS)',
+        severity: downgraded ? 'high' : 'medium', confidence: 'confirmed',
+        title: downgraded ? 'Your secure address sends visitors to an insecure (http) page' : 'Your website does not switch visitors to a secure (https) connection',
         explanation: downgraded
           ? `We opened ${shortUrl(start.url)} over HTTPS and were redirected to ${start.finalUrl}, which is plain http. Browsers label such pages "Not secure".`
-          : `The site loaded at ${start.finalUrl} over plain http and did not move us to an https address. Browsers label such pages "Not secure" in the address bar.`,
+          : `We opened ${start.url} and the site stayed on plain http instead of redirecting to an https address. Browsers label such pages "Not secure" in the address bar. We did not test whether a secure version of the site exists; if it does, only the redirect to it is missing.`,
         impact: 'A "Not secure" label can put visitors off, especially before filling in a form. Information typed into forms travels unencrypted, and search engines prefer secure sites.',
-        recommendation: `Ask your hosting provider to enable a (usually free) SSL certificate and to redirect all http addresses to https. ${WHO.host}.`,
+        recommendation: downgraded
+          ? `Ask your hosting provider to remove the redirect from https to http and to redirect all http addresses to https instead. ${WHO.host}.`
+          : `Ask your hosting provider to make sure the site has a (usually free) SSL certificate and to redirect all http addresses to https. ${WHO.host}.`,
         difficulty: 'moderate', pageUrl: start.url, viewport: 'both',
         evidence: compact<Evidence>([
           { kind: 'http', url: start.finalUrl || start.url, method: 'BROWSER', status: start.status },
@@ -206,7 +248,7 @@ export const availabilityDetector: Detector = {
         reproSteps: [`Open ${start.url} in a browser.`, 'Look at the address bar: it shows "Not secure" or an address starting with http://.'],
         affectedCount: 1,
       });
-      checks.push(mkCheck('availability.https', 'failed', downgraded ? 'The https address redirects to an insecure http page.' : 'The site is served over plain http without a secure connection.', { finalUrl: start.finalUrl }));
+      checks.push(mkCheck('availability.https', 'failed', downgraded ? 'The https address redirects to an insecure http page.' : 'The http address stays on plain http and does not redirect to https.', { finalUrl: start.finalUrl }));
     }
 
     return { checks, findings };

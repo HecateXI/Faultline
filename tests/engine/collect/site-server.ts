@@ -125,6 +125,8 @@ export async function startTestSite(opts: { trapPort: number }): Promise<TestSer
   <img id="leak-img" src="/img-leak" alt="Leak" width="20" height="20">
   <div class="wide" id="wide-banner">Wide promotional banner</div>
   <p>Price: <span>undefined</span></p>
+  <p>Our old website once showed "Fatal error" to visitors. A good error page never says:</p>
+  <blockquote><p>Fatal error: Uncaught Exception in /var/www/html/index.php on line 3</p></blockquote>
   <p><a href="/files/menu.pdf">Menu (PDF)</a> <a href="https://www.linkedin.com/company/test-bakery">LinkedIn</a> <a href="#missing-section">Jump</a></p>
   <form method="post" action="/submit" id="contact-form">
     <h3>Send us a message</h3>

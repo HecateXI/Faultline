@@ -24,7 +24,7 @@ export default async function DataPage() {
       {isOwner && (
         <SettingsSection id="delorg-h" title="Delete the organization" tone="danger"
           note="Permanent. Every site, scan, report, screenshot, issue, share link and membership of this organization is deleted. Share links stop working at once. This cannot be undone.">
-          <DangerForm action={deleteOrgAction} phrase={s.org.name} prompt={`Type the organization's name (${s.org.name}) to confirm`} button="Delete organization" />
+          <DangerForm action={deleteOrgAction} phrase={s.org.name} exact prompt={`Type the organization's name (${s.org.name}) to confirm`} button="Delete organization" />
         </SettingsSection>
       )}
 

@@ -10,10 +10,10 @@ import { fieldError, FormMessage, useKeptForm } from '../action-form';
 /** Add a site: address, optional name and client (agencies), and whether to scan straight away. */
 export function AddSiteForm({ action, agency, canScan, compact = false }: { action: FormAction; agency: boolean; canScan: boolean; compact?: boolean }) {
   const [state, formAction, pending] = useActionState<ActionState, FormData>(action, null);
-  const kept = useKeptForm(state);
+  const keep = useKeptForm(state);
   const urlErr = fieldError(state, 'url');
   return (
-    <form ref={kept.ref} onSubmit={kept.onSubmit} action={formAction} className="space-y-5">
+    <form onSubmit={keep} action={formAction} className="space-y-5">
       <Field label="Website address" htmlFor="add-url" hint="The public address, for example yourbusiness.com. We add https:// if it is missing." error={urlErr}>
         <input id="add-url" name="url" required inputMode="url" autoComplete="url" spellCheck={false} placeholder="yourbusiness.com" className={cn(inputClass, 'h-11 text-md sm:h-10')} aria-invalid={!!urlErr || undefined} />
       </Field>

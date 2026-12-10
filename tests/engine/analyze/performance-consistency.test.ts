@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Evidence, SiteSnapshot, ViewSnapshot } from '@/engine/types';
-import { addressesConflict, comparablePrice, isPlaceholderEmail, phoneKey } from '@/engine/analyze/detectors/consistency';
+import { addressesConflict, adjacentSwap, comparablePrice, isPlaceholderEmail, phoneKey } from '@/engine/analyze/detectors/consistency';
 import { cleanSite, hours, link, mention, pageAt, price, url } from './factory';
 import { analyze, check, findingsOf, only } from './helpers';
 
@@ -10,9 +10,11 @@ const timing = (s: SiteSnapshot, path: string, vp: 'desktop' | 'mobile', t: Part
 describe('performance (lab measurements)', () => {
   it.each([
     ['home LCP 5 s on mobile only', [['/', 'mobile', 5000]], 'suspected', 'high', 'suspected'],
-    ['home LCP 7 s (>= 1.5x the limit)', [['/', 'mobile', 7000]], 'failed', 'high', 'confirmed'],
+    // Wide margin on one screen size confirms only when the other screen size was not fast (no contradicting run).
+    ['home LCP 7 s (>= 1.5x the limit)', [['/', 'mobile', 7000], ['/', 'desktop', 3400]], 'failed', 'high', 'confirmed'],
+    ['home LCP 7 s on one screen size, 1.2 s on the other: a one-off', [['/', 'mobile', 7000]], 'suspected', 'high', 'suspected'],
     ['inner page LCP 4.5 s on both viewports', [['/about', 'mobile', 4500], ['/about', 'desktop', 4200]], 'failed', 'medium', 'confirmed'],
-    ['inner page 3 s: slower than recommended', [['/about', 'mobile', 3000]], 'suspected', 'medium', 'suspected'],
+    ['inner page 3 s: slower than recommended (a low signal)', [['/about', 'mobile', 3000]], 'suspected', 'low', 'suspected'],
   ] as const)('%s', (_n, samples, status, severity, confidence) => {
     const s = cleanSite();
     for (const [path, vp, ms] of samples) timing(s, path, vp, { lcpMs: ms });
@@ -152,6 +154,27 @@ describe('consistency: phone and email', () => {
     const f = only(analyze(s), 'consistency.email');
     expect(f.fingerprintParts).toEqual(['consistency.email', 'mailto_mismatch']);
     expect(f.severity).toBe('high');
+  });
+});
+
+describe('consistency: transposed digits between the footer and the contact page (docs/ACCURACY_NOTES.md, Harbour Lane Dental)', () => {
+  it('footer 020 7946 0123 on every page, contact body 020 7946 0132: suspected, "differ by one or two digits"', () => {
+    const s = cleanSite();
+    for (const p of s.pages) { p.facts.phones = [mention('020 7946 0123', '+442079460123', { source: 'link', selector: 'footer a.tel', context: '020 7946 0123' })]; p.jsonLd = []; }
+    pageAt(s, '/contact').facts.phones.push(mention('020 7946 0132', '+442079460132', { context: 'Call us on 020 7946 0132' }));
+    const r = analyze(s);
+    expect(check(r, 'consistency.phone').status).toBe('suspected');
+    const f = only(r, 'consistency.phone');
+    expect(f).toMatchObject({ confidence: 'suspected', title: 'Two phone numbers on your site differ by only one or two digits' });
+    expect(f.explanation).toMatch(/0123.*0132|0132.*0123/);
+  });
+  it('two numbers one digit apart listed side by side (a second line) are not reported', () => {
+    const s = cleanSite();
+    for (const p of s.pages) p.jsonLd = [];
+    pageAt(s, '/contact').facts.phones.push(mention('09 123 45 68', '+3291234568', { context: 'Call us on 09 123 45 68' }));
+    expect(check(analyze(s), 'consistency.phone').status).toBe('passed');
+    expect(adjacentSwap('20790123', '20790132')).toBe(true);
+    expect(adjacentSwap('20790123', '20790124')).toBe(false);
   });
 });
 

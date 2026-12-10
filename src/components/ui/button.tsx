@@ -3,32 +3,39 @@ import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 /**
- * Buttons. Crisp 4 px corners, no pills. Variants:
- * - primary   graphite (ink) fill. The signature button: a beam inspects its lower edge on hover and a
- *             hairline fault appears with a 1 px slip on press (`.btn-fault` in globals.css).
- * - accent    Beam cyan fill with graphite text. The ONE scan action per view (marketing hero, report CTA).
- * - secondary paper surface + strong hairline. Everything else that needs a box.
- * - ghost     text only; toolbar and inline actions.
- * - danger    destructive actions (critical fill).
- * Sizes: sm 28 px, md 32 px (app default), lg 40 px, xl 52 px (marketing hero; full width on phones).
- * On touch screens every button in marketing must reach 44 px: use lg or xl there.
+ * Buttons (server-safe). The Liquid Glass recipe in CSS only (`.lgb` in src/components/glass/glass.css): a body
+ * of glass with a sheen where the light enters, a rim that catches the key light, an inner shadow for
+ * thickness, an edge reflection and a specular highlight; pressing compresses the surface on the `press`
+ * spring. When the glass engine is running on the page (the glass nav or any glass component installs it),
+ * the specular follows the cursor (`data-lg-track`).
+ * For the full physical experience (magnetic pull, ripples, perimeter light, loading/success/error states) use
+ * `GlassButton` from `@/components/glass` in client components.
+ *
+ * Variants:
+ * - primary   pearl glass with obsidian ink (Nocturne) / smoked glass with light ink (Pearl). Was graphite fill.
+ * - accent    turquoise glass. The ONE scan action per view (marketing hero, report CTA).
+ * - secondary regular glass + hairline. Everything else that needs a box.
+ * - ghost     text only; a glass surface appears on hover (toolbars, inline actions).
+ * - danger    destructive actions (critical glass).
+ * Sizes: sm 28 px, md 32 px (app default, compact radius), lg 40 px and xl 52 px (marketing: capsules; touch
+ * screens raise lg to 44 px).
  */
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'accent';
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'xl';
 
-const base = 'relative inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap font-[560] tracking-[-0.005em] select-none transition-[background-color,border-color,color,box-shadow,transform] duration-(--dur-quick) ease-standard disabled:opacity-45 disabled:pointer-events-none aria-busy:cursor-progress';
+const base = 'lgb relative inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap font-[560] tracking-[-0.005em] select-none disabled:opacity-45 disabled:pointer-events-none aria-busy:cursor-progress';
 const variants: Record<ButtonVariant, string> = {
-  primary: 'btn-fault bg-inverse text-inverse-ink hover:bg-[color-mix(in_oklab,var(--inverse)_88%,var(--accent))]',
-  accent: 'btn-fault bg-accent text-accent-on hover:bg-[color-mix(in_oklab,var(--accent)_86%,var(--text))]',
-  secondary: 'bg-surface text-ink border border-line-strong hover:border-ink-3 hover:bg-surface-2 active:translate-y-px',
-  ghost: 'text-ink-2 hover:text-ink hover:bg-surface-2 active:translate-y-px',
-  danger: 'bg-critical text-critical-on hover:brightness-110 active:translate-y-px',
+  primary: 'lgb-primary',
+  accent: 'lgb-accent',
+  secondary: 'lgb-secondary',
+  ghost: 'lgb-ghost',
+  danger: 'lgb-danger',
 };
 const sizes: Record<ButtonSize, string> = {
-  sm: 'h-7 px-2.5 text-xs rounded-sm',
-  md: 'h-8 px-3 text-sm rounded-md',
-  lg: 'h-10 px-4 text-base rounded-md',
-  xl: 'h-13 px-6 text-md rounded-md',
+  sm: 'lgb-sm h-7 px-2.5 text-xs rounded-[7px]',
+  md: 'lgb-md h-8 px-3 text-sm rounded-[9px]',
+  lg: 'lgb-lg h-10 px-[18px] text-base pointer-coarse:min-h-11',
+  xl: 'lgb-xl h-13 px-7 text-md',
 };
 
 export function buttonClass(variant: ButtonVariant = 'primary', size: ButtonSize = 'md', className?: string) {
@@ -42,6 +49,7 @@ export function Button({ variant = 'primary', size = 'md', className, loading, i
     <button
       {...rest} disabled={rest.disabled || loading} aria-busy={loading || undefined}
       data-tone={variant === 'accent' ? 'accent' : undefined}
+      data-lg-track=""
       className={buttonClass(variant, size, className)}
     >
       {loading ? <Spinner /> : icon}
@@ -53,18 +61,18 @@ export function Button({ variant = 'primary', size = 'md', className, loading, i
 
 export function ButtonLink({ variant = 'primary', size = 'md', className, icon, iconRight, children, ...rest }: ComponentProps<typeof Link> & Omit<Extra, 'loading'> & { children: ReactNode }) {
   return (
-    <Link {...rest} data-tone={variant === 'accent' ? 'accent' : undefined} className={buttonClass(variant, size, className)}>
+    <Link {...rest} data-tone={variant === 'accent' ? 'accent' : undefined} data-lg-track="" className={buttonClass(variant, size, className)}>
       {icon}{children}{iconRight}
     </Link>
   );
 }
 
-/** Activity indicator for buttons only (pages use skeletons). A short beam orbiting a hairline ring. */
+/** Activity indicator for buttons only (pages use skeletons). A bead of light orbiting a faint ring. */
 export function Spinner({ className }: { className?: string }) {
   return (
     <svg className={cn('size-3.5 animate-spin [animation-duration:900ms]', className)} viewBox="0 0 16 16" fill="none" aria-hidden="true">
       <circle cx="8" cy="8" r="6.25" stroke="currentColor" strokeOpacity="0.22" strokeWidth="1.5" />
-      <path d="M14.25 8A6.25 6.25 0 0 0 8 1.75" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" />
+      <path d="M14.25 8A6.25 6.25 0 0 0 8 1.75" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   );
 }

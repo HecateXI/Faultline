@@ -102,10 +102,11 @@ float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
  */
 export const AURORA_GLSL = /* glsl */ `
 float auroraCurtainY(float x, float t, float k) {
-  float base = 0.70 - 0.11 * k;
-  float slow = sin(x * (1.15 + 0.2 * k) + t * 0.045 + k * 2.1) * 0.075;
-  float fold = sin(x * (2.7 - 0.3 * k) - t * 0.06 + k * 4.0) * 0.035;
-  float drift = (vnoise(vec3(x * 0.9 + k * 7.0, t * 0.025, k)) - 0.5) * 0.16;
-  return base + slow + fold + drift;
+  float base = 0.72 - 0.13 * k;
+  float slow = sin(x * (1.05 + 0.25 * k) + t * 0.045 + k * 2.1) * 0.07;
+  float fold = sin(x * (3.1 - 0.6 * k) - t * 0.07 + k * 4.0) * 0.028;
+  float ripple = sin(x * 7.3 + t * 0.11 + k * 1.3) * 0.006;
+  float drift = (vnoise(vec3(x * 1.3 + k * 7.0, t * 0.03, k)) - 0.5) * 0.17;
+  return base + slow + fold + ripple + drift;
 }
 `;

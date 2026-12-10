@@ -17,10 +17,14 @@ import type { ShellData } from './nav';
 export interface PaletteSite { id: string; name: string; hostname: string; clientName: string | null; running: boolean }
 export interface PaletteIssue { id: string; title: string; severity: Severity; siteName: string }
 
+/** What choosing an item does. Data only: the palette performs it in an event handler (runItem). */
+type Act = { t: 'go'; href: string } | { t: 'theme' } | { t: 'org'; orgId: string } | { t: 'signout' } | { t: 'scan'; siteId: string; name: string };
 type Item = {
   id: string; group: string; label: string; hint?: string; keywords?: string;
+  /** The hint is an address (rendered in the diagnostic face). */
+  hintMono?: boolean;
   icon?: ComponentType<IconProps> | null; severity?: Severity;
-  run: () => void | Promise<void>;
+  act: Act;
 };
 
 const SHORTCUTS: Array<[string, string]> = [
@@ -83,40 +87,41 @@ export function CommandPalette({ data, sites, issues, canScan, canManage }: { da
 
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [
-      { id: 'nav-o', group: 'Go to', label: 'Overview', icon: IconMonitor, run: () => go('/app') },
-      { id: 'nav-s', group: 'Go to', label: 'Sites', icon: IconGlobe, run: () => go('/app/sites') },
-      { id: 'nav-i', group: 'Go to', label: 'Issues', hint: 'open', icon: IconFracture, run: () => go('/app/issues') },
-      { id: 'nav-c', group: 'Go to', label: 'Scans', icon: IconScan, run: () => go('/app/scans') },
-      { id: 'nav-set', group: 'Go to', label: 'Settings', icon: IconSettings, keywords: 'profile password organization branding', run: () => go('/app/settings') },
-      { id: 'nav-mem', group: 'Go to', label: 'Members', icon: IconSettings, keywords: 'invite team people', run: () => go('/app/settings/members') },
-      { id: 'nav-plan', group: 'Go to', label: 'Plan and usage', icon: IconSettings, keywords: 'billing limits upgrade', run: () => go('/app/settings/plan') },
+      { id: 'nav-o', group: 'Go to', label: 'Overview', icon: IconMonitor, act: { t: 'go', href: '/app' } },
+      { id: 'nav-s', group: 'Go to', label: 'Sites', icon: IconGlobe, act: { t: 'go', href: '/app/sites' } },
+      { id: 'nav-i', group: 'Go to', label: 'Issues', hint: 'open', icon: IconFracture, act: { t: 'go', href: '/app/issues' } },
+      { id: 'nav-c', group: 'Go to', label: 'Scans', icon: IconScan, act: { t: 'go', href: '/app/scans' } },
+      { id: 'nav-set', group: 'Go to', label: 'Settings', icon: IconSettings, keywords: 'profile password organization branding', act: { t: 'go', href: '/app/settings' } },
+      { id: 'nav-mem', group: 'Go to', label: 'Members', icon: IconSettings, keywords: 'invite team people', act: { t: 'go', href: '/app/settings/members' } },
+      { id: 'nav-plan', group: 'Go to', label: 'Plan and usage', icon: IconSettings, keywords: 'billing limits upgrade', act: { t: 'go', href: '/app/settings/plan' } },
     ];
-    if (canManage) out.push({ id: 'add-site', group: 'Actions', label: 'Add a site', icon: IconPlus, keywords: 'new website', run: () => go('/app/sites/new') });
-    out.push({ id: 'theme', group: 'Actions', label: 'Switch theme', hint: 'light / dark', icon: IconMoon, keywords: 'dark light mode', run: () => {
-      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-      setTheme(next); close();
-    } });
+    if (canManage) out.push({ id: 'add-site', group: 'Actions', label: 'Add a site', icon: IconPlus, keywords: 'new website', act: { t: 'go', href: '/app/sites/new' } });
+    out.push({ id: 'theme', group: 'Actions', label: 'Switch theme', hint: 'light / dark', icon: IconMoon, keywords: 'dark light mode', act: { t: 'theme' } });
     for (const o of data.orgs) {
       if (o.id === data.org.id) continue;
-      out.push({ id: `org-${o.id}`, group: 'Actions', label: `Switch to ${o.name}`, hint: o.planName, icon: IconArrowRight, keywords: 'organization workspace', run: () => {
-        const fd = new FormData(); fd.set('orgId', o.id); close(); startTransition(() => { void switchOrgAction(fd); });
-      } });
+      out.push({ id: `org-${o.id}`, group: 'Actions', label: `Switch to ${o.name}`, hint: o.planName, icon: IconArrowRight, keywords: 'organization workspace', act: { t: 'org', orgId: o.id } });
     }
-    out.push({ id: 'signout', group: 'Actions', label: 'Sign out', icon: IconArrowRight, keywords: 'log out', run: () => { close(); startTransition(() => { void signOutAction(); }); } });
+    out.push({ id: 'signout', group: 'Actions', label: 'Sign out', icon: IconArrowRight, keywords: 'log out', act: { t: 'signout' } });
     for (const s of sites) {
-      out.push({ id: `site-${s.id}`, group: 'Sites', label: s.name, hint: s.hostname, keywords: s.clientName ?? '', icon: IconGlobe, run: () => go(`/app/sites/${s.id}`) });
-      if (canScan) {
-        out.push({ id: `scan-${s.id}`, group: 'Sites', label: s.running ? `Scan running: ${s.name}` : `Scan ${s.name}`, hint: s.hostname, keywords: 'start run scan', icon: IconScan, run: async () => {
-          setStatus(`Starting a scan of ${s.name}…`);
-          const res = await startScanFor(s.id);
-          if (res && res.ok && res.data) go(`/app/scans/${res.data.scanId}`);
-          else setStatus(res && !res.ok ? res.error : 'The scan could not be started.');
-        } });
-      }
+      out.push({ id: `site-${s.id}`, group: 'Sites', label: s.name, hint: s.hostname, hintMono: true, keywords: s.clientName ?? '', icon: IconGlobe, act: { t: 'go', href: `/app/sites/${s.id}` } });
+      if (canScan) out.push({ id: `scan-${s.id}`, group: 'Sites', label: s.running ? `Scan running: ${s.name}` : `Scan ${s.name}`, hint: s.hostname, hintMono: true, keywords: 'start run scan', icon: IconScan, act: { t: 'scan', siteId: s.id, name: s.name } });
     }
-    for (const i of issues) out.push({ id: `issue-${i.id}`, group: 'Issues', label: i.title, hint: i.siteName, severity: i.severity, run: () => go(`/app/issues/${i.id}`) });
+    for (const i of issues) out.push({ id: `issue-${i.id}`, group: 'Issues', label: i.title, hint: i.siteName, severity: i.severity, act: { t: 'go', href: `/app/issues/${i.id}` } });
     return out;
-  }, [data, sites, issues, canScan, canManage, go, close]);
+  }, [data, sites, issues, canScan, canManage]);
+
+  const runItem = async (it: Item | undefined) => {
+    if (!it) return;
+    const a = it.act;
+    if (a.t === 'go') { go(a.href); return; }
+    if (a.t === 'theme') { setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); close(); return; }
+    if (a.t === 'org') { const fd = new FormData(); fd.set('orgId', a.orgId); close(); startTransition(() => { void switchOrgAction(fd); }); return; }
+    if (a.t === 'signout') { close(); startTransition(() => { void signOutAction(); }); return; }
+    setStatus(`Starting a scan of ${a.name}…`);
+    const res = await startScanFor(a.siteId);
+    if (res && res.ok && res.data) go(`/app/scans/${res.data.scanId}`);
+    else setStatus(res && !res.ok ? res.error : 'The scan could not be started.');
+  };
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -135,7 +140,6 @@ export function CommandPalette({ data, sites, issues, canScan, canManage }: { da
       .map((x) => x.i);
   }, [items, query]);
 
-  useEffect(() => { setActive(0); }, [query]);
   useEffect(() => {
     listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [active]);
@@ -143,16 +147,15 @@ export function CommandPalette({ data, sites, issues, canScan, canManage }: { da
   const onInputKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(results.length - 1, a + 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
-    else if (e.key === 'Enter') { e.preventDefault(); void results[active]?.run(); }
+    else if (e.key === 'Enter') { e.preventDefault(); void runItem(results[active]); }
   };
 
-  let lastGroup = '';
   return (
     <dialog ref={ref} className="app-dialog app-palette" aria-label="Search and commands" onClick={(e) => { if (e.target === ref.current) close(); }}>
       <div className="flex items-center gap-2.5 border-b border-line px-4">
         <IconSearch size={16} className="text-ink-3" />
         <input
-          ref={input} value={query} onChange={(e) => { setQuery(e.target.value); setMode('search'); }} onKeyDown={onInputKey}
+          ref={input} value={query} onChange={(e) => { setQuery(e.target.value); setMode('search'); setActive(0); }} onKeyDown={onInputKey}
           placeholder="Search sites, issues and commands" aria-label="Search sites, issues and commands"
           role="combobox" aria-expanded="true" aria-controls={`${uid}-list`} aria-autocomplete="list"
           aria-activedescendant={results[active] ? `${uid}-${results[active].id}` : undefined}
@@ -173,20 +176,19 @@ export function CommandPalette({ data, sites, issues, canScan, canManage }: { da
         <div ref={listRef} id={`${uid}-list`} role="listbox" aria-label="Results" className="max-h-[min(60vh,480px)] overflow-auto p-1.5">
           {results.length === 0 && <p className="px-3 py-8 text-center text-sm text-ink-3">Nothing matches “{query}”.</p>}
           {results.map((it, idx) => {
-            const header = it.group !== lastGroup ? it.group : null;
-            lastGroup = it.group;
+            const header = idx === 0 || results[idx - 1].group !== it.group ? it.group : null;
             const Icon = it.icon;
             return (
               <div key={it.id} role="presentation">
                 {header && <div role="presentation" className="px-2.5 pt-2.5 pb-1 text-2xs font-[560] text-ink-3">{header}</div>}
                 <div
                   id={`${uid}-${it.id}`} role="option" aria-selected={idx === active} data-index={idx}
-                  onMouseMove={() => setActive(idx)} onClick={() => void it.run()}
+                  onMouseMove={() => setActive(idx)} onClick={() => void runItem(it)}
                   className={cn('flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2.5 py-1.5 text-sm lg:min-h-9', idx === active ? 'bg-accent-soft text-ink' : 'text-ink-2')}
                 >
                   {it.severity ? <IconSeverity severity={it.severity} size={14} className={cn('shrink-0', SEV_TEXT[it.severity])} /> : Icon ? <Icon size={15} className="shrink-0 text-ink-3" /> : null}
                   <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                  {it.hint && <span className="mono max-w-[40%] shrink-0 truncate text-2xs text-ink-3">{it.hint}</span>}
+                  {it.hint && <span className={cn('max-w-[40%] shrink-0 truncate text-ink-3', it.hintMono ? 'mono text-2xs' : 'text-xs')}>{it.hint}</span>}
                   {it.id === 'theme' && <IconSun size={14} className="hidden text-ink-3 [[data-theme=dark]_&]:block" />}
                 </div>
               </div>

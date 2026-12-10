@@ -63,7 +63,8 @@ describe('journeys: primary call-to-action', () => {
     );
     const r = analyze(s);
     const f = only(r, 'journeys.primary_cta_works');
-    expect(f.title).toBe("'Book online' leads to a page that does not open");
+    // No answer at all (here: the domain did not resolve) can be a passing outage: suspected, worded as observed.
+    expect(f).toMatchObject({ confidence: 'suspected', severity: 'high', title: "'Book online' led to a page that did not open when we tried it" });
     expect(check(r, 'journeys.primary_cta_works').details).toMatchObject({ broken: 1, notVerified: 1, partiallyUntested: true });
   });
 
@@ -118,15 +119,21 @@ describe('journeys: forms', () => {
     pageAt(s, '/contact').forms = [form()];
     expect(check(analyze(s), 'journeys.contact_method_present').status).toBe('passed');
   });
-  it('form posting to an internal URL known to be broken: confirmed high', () => {
+  it('form sending to an internal URL known to be broken: confirmed high for a GET form, suspected for a POST form', () => {
     const s = cleanSite();
     s.linkChecks = s.linkChecks.filter((l) => !l.url.endsWith('/contact/send'));
     s.linkChecks.push(linkCheck('/contact/send', { status: 404, ok: false }));
+    pageAt(s, '/contact').forms = [form({ action: url('/contact/send'), method: 'get' })];
     const r = analyze(s);
     expect(check(r, 'journeys.form_integrity').status).toBe('failed');
     const f = only(r, 'journeys.form_integrity');
     expect(f).toMatchObject({ severity: 'high', confidence: 'confirmed' });
     expect(kinds(f)).toEqual(['http', 'element']);
+    // We only ever open the address; a POST handler may answer a plain visit with 404 and still accept submissions.
+    pageAt(s, '/contact').forms = [form({ action: url('/contact/send'), method: 'post' })];
+    const r2 = analyze(s);
+    expect(check(r2, 'journeys.form_integrity').status).toBe('suspected');
+    expect(only(r2, 'journeys.form_integrity')).toMatchObject({ severity: 'medium', confidence: 'suspected' });
   });
   it('only newsletter/search forms: form_integrity not applicable', () => {
     const s = cleanSite();
@@ -170,7 +177,7 @@ describe('mobile', () => {
     const r = analyze(s);
     expect(check(r, 'mobile.cta_obstructed').status).toBe('failed');
     const f = only(r, 'mobile.cta_obstructed');
-    expect(f).toMatchObject({ severity: 'high', confidence: 'confirmed', viewport: 'mobile', title: "'Book now' is covered by the cookie banner on phones" });
+    expect(f).toMatchObject({ severity: 'high', confidence: 'confirmed', viewport: 'mobile', title: "'Book now' is covered by the cookie banner on phones until the visitor closes it" });
     expect(f.explanation).toContain("a fixed banner containing the text 'We use cookies to improve your experience. Accept all'");
     expect(f.explanation).toContain('until the visitor accepts or closes the cookie banner');
     expect(f.evidence[0]).toMatchObject({ kind: 'screenshot', viewport: 'mobile', artifactId: 'shot-mobile-home', highlight: { x: 20, y: 700, width: 350, height: 52 } });

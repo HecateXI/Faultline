@@ -141,9 +141,10 @@ async function main(): Promise<void> {
   console.log(`\nScore: ${s.score ?? 'none (not enough tested)'}   (${s.testedChecks} checks tested, ${s.untestedChecks} untested)`);
   for (const c of s.categories) console.log(`  ${CATEGORY_LABELS[c.category].padEnd(22)} ${c.score === null ? '  -' : String(c.score).padStart(3)}`);
 
-  const notPassed = analysis.checks.filter((c) => c.status !== 'passed');
-  console.log(`\nChecks that did not pass (${notPassed.length} of ${analysis.checks.length}):`);
-  for (const c of notPassed) console.log(`  ${c.status.padEnd(14)} ${c.key.padEnd(34)} ${c.summary}`);
+  const notPassed = analysis.checks.filter((c) => c.status === 'failed' || c.status === 'suspected' || c.status === 'untested');
+  const na = analysis.checks.filter((c) => c.status === 'not_applicable').length;
+  console.log(`\nChecks that failed, are suspected or could not be tested (${notPassed.length} of ${analysis.checks.length}; ${na} not applicable to this site):`);
+  for (const c of notPassed) console.log(`  ${c.status.padEnd(10)} ${c.key.padEnd(34)} ${c.summary}`);
 
   console.log(`\nFindings (${analysis.findings.length}):`);
   for (const f of analysis.findings) {

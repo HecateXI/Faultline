@@ -7,7 +7,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, ty
 import { cn } from '@/lib/cn';
 
 export function Menu({ trigger, triggerLabel, children, align = 'start', side = 'bottom', className, buttonClassName, panelClassName }: {
-  trigger: ReactNode; triggerLabel: string; children: ReactNode | ((close: () => void) => ReactNode);
+  trigger: ReactNode; triggerLabel: string; children: ReactNode;
   align?: 'start' | 'end'; side?: 'bottom' | 'top'; className?: string; buttonClassName?: string; panelClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -57,7 +57,7 @@ export function Menu({ trigger, triggerLabel, children, align = 'start', side = 
           style={{ ['--pop-origin' as string]: `${side === 'bottom' ? 'top' : 'bottom'} ${align === 'end' ? 'right' : 'left'}` }}
           onClick={(e) => { if ((e.target as HTMLElement).closest('[data-menu-item][data-close]')) setOpen(false); }}
         >
-          {typeof children === 'function' ? children(() => close()) : children}
+          {children}
         </div>
       )}
     </div>

@@ -2,6 +2,7 @@ import type { LinkCheck } from '../types';
 import type { NetworkGuard } from '../safety/guard';
 import { guardedRequest, type GuardedResponse } from '../safety/http';
 import type { HostLimiter } from './limiter';
+import { registrableDomain } from './urls';
 
 export interface LinkTarget {
   url: string;
@@ -15,6 +16,26 @@ const BOT_PROTECTED_HOST = /(^|\.)(linkedin\.com|lnkd\.in|facebook\.com|fb\.com|
 
 export function isBotProtectedHost(url: string): boolean {
   try { return BOT_PROTECTED_HOST.test(new URL(url).hostname.replace(/\.$/, '')); } catch { return false; }
+}
+
+/**
+ * At most this many links to one external site (registrable domain, or the IP for IP hosts; subdomains and
+ * ports count together) are checked per scan. A hostile page listing thousands of links to a third party must
+ * not turn the scanner into a request generator aimed at it; the rest are reported as not checked.
+ */
+export const MAX_CHECKS_PER_EXTERNAL_SITE = 10;
+
+export function capPerExternalSite<T extends { url: string }>(targets: T[], max = MAX_CHECKS_PER_EXTERNAL_SITE): { kept: T[]; dropped: T[] } {
+  const counts = new Map<string, number>();
+  const kept: T[] = []; const dropped: T[] = [];
+  for (const t of targets) {
+    const key = registrableDomain(t.url) ?? t.url;
+    const n = counts.get(key) ?? 0;
+    if (n >= max) { dropped.push(t); continue; }
+    counts.set(key, n + 1);
+    kept.push(t);
+  }
+  return { kept, dropped };
 }
 
 const INCONCLUSIVE_STATUS = new Set([401, 402, 403, 407, 408, 429, 451, 999]);
@@ -95,12 +116,16 @@ export async function checkLinks(targets: LinkTarget[], opts: CheckLinksOptions)
     } catch { notChecked.push(t); return; }
     try {
       if (Date.now() > opts.deadline || opts.signal?.aborted) { notChecked.push(t); return; }
+      // A request never outlives the scan: its timeout shrinks as the deadline approaches (a timeout is inconclusive).
+      const budget = () => Math.max(1000, Math.min(timeoutMs, opts.deadline + 1000 - Date.now()));
       let method: 'HEAD' | 'GET' = 'HEAD';
-      let res = await guardedRequest(opts.guard, t.url, { method: 'HEAD', headers, timeoutMs, maxRedirects: 5, signal: opts.signal });
+      let res = await guardedRequest(opts.guard, t.url, { method: 'HEAD', headers, timeoutMs: budget(), maxRedirects: 5, signal: opts.signal });
       if (needsGetFallback(res) && Date.now() < opts.deadline && !opts.signal?.aborted) {
         method = 'GET';
-        res = await guardedRequest(opts.guard, t.url, { method: 'GET', headers, timeoutMs, maxRedirects: 5, maxBodyBytes: 0, signal: opts.signal });
+        res = await guardedRequest(opts.guard, t.url, { method: 'GET', headers, timeoutMs: budget(), maxRedirects: 5, maxBodyBytes: 0, signal: opts.signal });
       }
+      // Cut short by an abort or the scan's hard stop: not judged at all (an interrupted request says nothing).
+      if (opts.signal?.aborted) { notChecked.push(t); return; }
       opts.onResponse?.(t.url, res);
       const dnsWorks = res.errorCode && DNS_ERR.test(res.errorCode) ? await opts.guard.dnsResolverWorks() : true;
       const verdict = judgeLinkResponse(res, { dnsWorks });

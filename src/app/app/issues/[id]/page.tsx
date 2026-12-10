@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { requestTime } from '@/components/app/format';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { IssueStatusActions } from '@/components/app/issues/status-actions';
@@ -23,7 +24,7 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
   const s = await requireOrg('viewer');
   const d = await getIssueDetail({ orgId: s.org.id, userId: s.user.id }, id);
   if (!d) notFound();
-  const now = Date.now();
+  const now = requestTime();
   const { issue, site, finding } = d;
   const Icon = CATEGORY_ICON[issue.category as Category];
   const shots = finding ? shotsForFinding({ id: finding.id, evidence: finding.evidence, pageUrl: finding.pageUrl }, d.pages, d.artifacts) : [];

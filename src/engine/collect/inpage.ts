@@ -283,6 +283,10 @@ export function collectDom(arg: { pageLevel: boolean; maxText: number; maxLinks:
   const rawText = body ? (body.innerText || '') : '';
   const text = rawText.length > arg.maxText ? rawText.slice(0, arg.maxText) : rawText;
   const NAV = 'nav, header, footer, [role="navigation"], [role="banner"], [role="contentinfo"]';
+  // Everything returned crosses into the scanner process: a hostile page can build absurd attributes with a few
+  // lines of script, so URLs longer than this are skipped (never truncated into a different URL) and free text is cut.
+  const MAX_URL = 2048;
+  const cut = (v: string | null, n: number): string | null => (v === null ? null : v.length > n ? v.slice(0, n) : v);
 
   /* ---------- view-level: overflow */
   const se = document.scrollingElement || document.documentElement;
@@ -367,9 +371,11 @@ export function collectDom(arg: { pageLevel: boolean; maxText: number; maxLinks:
     const tag = el.tagName.toLowerCase();
     const role = el.getAttribute('role');
     const rawHref = tag === 'a' ? el.getAttribute('href') : null;
+    if (rawHref !== null && rawHref.length > MAX_URL) continue;
     const hrefTrim = rawHref === null ? null : rawHref.trim();
     let href: string | null = null;
     if (hrefTrim !== null) href = hrefTrim === '' || hrefTrim.startsWith('#') || /^javascript:/i.test(hrefTrim) ? hrefTrim : (el as HTMLAnchorElement).href;
+    if (href !== null && href.length > MAX_URL) continue;
     const cs = getComputedStyle(el);
     const bg = cs.backgroundColor;
     const hasBg = !!bg && bg !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(bg);
@@ -400,7 +406,7 @@ export function collectDom(arg: { pageLevel: boolean; maxText: number; maxLinks:
     lib.controls.push(el);
     controls.push({
       idx: lib.controls.length - 1, tag, role, text: lib.label(el, 120), href,
-      ariaLabel: el.getAttribute('aria-label'), title: el.getAttribute('title'),
+      ariaLabel: cut(el.getAttribute('aria-label'), 300), title: cut(el.getAttribute('title'), 300),
       rect: { x: Math.round(r.left + sx), y: Math.round(r.top + sy), width: Math.round(r.width), height: Math.round(r.height) },
       visible: vis, disabled, buttonLike, inNav: !!el.closest(NAV), inline, deadHint,
       offscreenX: r.right > vw + 1 || r.left < -1, fontSize: parseFloat(cs.fontSize) || 0,
@@ -422,7 +428,9 @@ export function collectDom(arg: { pageLevel: boolean; maxText: number; maxLinks:
   const here = location.href.split('#')[0];
   for (const a of Array.from(document.querySelectorAll('a')).slice(0, arg.maxLinks)) {
     const rawHref = a.getAttribute('href');
+    if (rawHref !== null && rawHref.length > MAX_URL) continue;
     const resolved = rawHref !== null ? a.href : '';
+    if (resolved.length > MAX_URL) continue;
     let sameDocument = false; let anchorTargetExists: boolean | undefined;
     if (rawHref !== null && rawHref.trim() !== '#' && a.hash && resolved.split('#')[0] === here) {
       sameDocument = true;
@@ -443,7 +451,7 @@ export function collectDom(arg: { pageLevel: boolean; maxText: number; maxLinks:
     if (images.length >= arg.maxImages) break;
     const attr = img.getAttribute('src');
     const src = img.currentSrc || (attr ? img.src : '');
-    if (!src || /^(data|blob|about):/i.test(src)) continue;
+    if (!src || /^(data|blob|about):/i.test(src) || src.length > MAX_URL) continue;
     const wAttr = Number(img.getAttribute('width')); const hAttr = Number(img.getAttribute('height'));
     if ((wAttr > 0 && wAttr <= 1) || (hAttr > 0 && hAttr <= 1)) continue;
     if (img.complete && img.naturalWidth > 0 && img.naturalWidth <= 1 && img.naturalHeight <= 1) continue;
@@ -479,7 +487,7 @@ export function collectDom(arg: { pageLevel: boolean; maxText: number; maxLinks:
     .filter((f) => !skipType.test((f as HTMLInputElement).type || '') && lib.visible(f))
     .slice(0, 40)
     .map((f) => ({
-      name: f.getAttribute('name'), type: f.tagName === 'INPUT' ? ((f as HTMLInputElement).type || 'text').toLowerCase() : f.tagName.toLowerCase(),
+      name: cut(f.getAttribute('name'), 200), type: f.tagName === 'INPUT' ? ((f as HTMLInputElement).type || 'text').toLowerCase().slice(0, 40) : f.tagName.toLowerCase(),
       label: fieldLabel(f), placeholder: f.getAttribute('placeholder') ? collapse(f.getAttribute('placeholder') || '').slice(0, 80) : null,
       required: (f as HTMLInputElement).required === true || f.getAttribute('aria-required') === 'true',
     }));
@@ -497,8 +505,8 @@ export function collectDom(arg: { pageLevel: boolean; maxText: number; maxLinks:
     }
     const submit = submits.find((s) => lib.visible(s)) || submits[0] || null;
     forms.push({
-      selector: lib.selector(form), action: form.getAttribute('action') !== null ? form.action : null,
-      method: (form.getAttribute('method') || 'get').toLowerCase(), role: form.getAttribute('role'),
+      selector: lib.selector(form), action: form.getAttribute('action') !== null ? cut(form.action, MAX_URL) : null,
+      method: (form.getAttribute('method') || 'get').toLowerCase().slice(0, 20), role: cut(form.getAttribute('role'), 40),
       idClass: collapse(`${form.id} ${typeof form.className === 'string' ? form.className : ''} ${form.getAttribute('name') || ''} ${form.getAttribute('aria-label') || ''}`).slice(0, 200),
       heading: headingBefore(form), fields, hasSubmitControl: !!submit, submitText: submit ? lib.label(submit, 80) || null : null,
     });
@@ -521,15 +529,15 @@ export function collectDom(arg: { pageLevel: boolean; maxText: number; maxLinks:
     if (!fields.length || (fields.length < 2 && !fields.some((f) => f.type === 'textarea'))) continue;
     const button = Array.from(container.querySelectorAll('button, [role="button"], input[type="submit" i], input[type="button" i]')).find((b) => lib.visible(b)) || null;
     forms.push({
-      selector: lib.selector(container), action: null, method: 'script', role: container.getAttribute('role'),
+      selector: lib.selector(container), action: null, method: 'script', role: cut(container.getAttribute('role'), 40),
       idClass: collapse(`${container.id} ${typeof container.className === 'string' ? container.className : ''}`).slice(0, 200),
       heading: headingBefore(container), fields, hasSubmitControl: !!button, submitText: button ? lib.label(button, 80) || null : null,
     });
   }
 
   const iframes = Array.from(document.querySelectorAll('iframe')).slice(0, 40).map((f) => ({
-    src: f.src || f.getAttribute('data-src') || '', selector: lib.selector(f), title: f.getAttribute('title'), visible: lib.visible(f),
-  })).filter((f) => /^https?:/i.test(f.src));
+    src: f.src || f.getAttribute('data-src') || '', selector: lib.selector(f), title: cut(f.getAttribute('title'), 300), visible: lib.visible(f),
+  })).filter((f) => /^https?:/i.test(f.src) && f.src.length <= MAX_URL);
 
   const jsonLd = Array.from(document.querySelectorAll('script[type="application/ld+json" i]')).slice(0, 30).map((s) => (s.textContent || '').slice(0, 200_000));
 
@@ -669,17 +677,31 @@ export async function testObstruction(arg: { idx: number }): Promise<RawObstruct
   };
 }
 
-/** Locate visible elements whose text contains each snippet (deepest match; <pre>/<code>/<textarea> excluded). */
+/**
+ * Locate visible elements whose text contains each snippet (deepest match). Text inside code samples and quotations
+ * (<pre>, <code>, <samp>, <kbd>, <textarea>, <blockquote>, <q>) is excluded: an article that quotes an error message
+ * ("Error 404. The requested URL was not found on this server.") is documentation, not a malfunction.
+ */
 export function locateTexts(arg: { snippets: string[] }): Array<{ snippet: string; selector: string | null }> {
   const lib = (window as unknown as { __flLib: InpageLib }).__flLib;
   const collapse = (s: string) => s.replace(/\s+/g, ' ').trim();
   const out: Array<{ snippet: string; selector: string | null }> = [];
   const body = document.body;
-  // Collapsed textContent per element, computed at most once (ancestors are shared between text nodes).
+  const EXCLUDED = 'script, style, noscript, template, pre, code, textarea, kbd, samp, blockquote, q';
+  // Collapsed text per element without excluded parts, computed at most once (ancestors are shared between text nodes).
   const textCache = new Map<Element, string>();
   const contentOf = (el: Element) => {
     let t = textCache.get(el);
-    if (t === undefined) { t = collapse(el.textContent || ''); textCache.set(el, t); }
+    if (t === undefined) {
+      if (!el.querySelector(EXCLUDED)) t = collapse(el.textContent || '');
+      else {
+        const parts: string[] = [];
+        const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = w.nextNode(), i = 0; n && i < 20000; n = w.nextNode(), i++) if (!n.parentElement?.closest(EXCLUDED)) parts.push(n.nodeValue || '');
+        t = collapse(parts.join(''));
+      }
+      textCache.set(el, t);
+    }
     return t;
   };
   for (const snippet of arg.snippets.slice(0, 20)) {
@@ -695,7 +717,7 @@ export function locateTexts(arg: { snippets: string[] }): Array<{ snippet: strin
       for (let n = walker.nextNode(), i = 0; n && i < 30000 && !found; n = walker.nextNode(), i++) {
         if (!collapse(n.nodeValue || '').includes(head)) continue;
         const start = n.parentElement;
-        if (!start || start.closest('script, style, noscript, template, pre, code, textarea, kbd, samp')) continue;
+        if (!start || start.closest(EXCLUDED)) continue;
         for (let el: Element | null = start, d = 0; el && d < 6; el = el.parentElement, d++) {
           const content = contentOf(el);
           if (exact ? content !== needle : !content.includes(needle)) {

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { requestTime } from '@/components/app/format';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { IssueList } from '@/components/app/issues/issue-list';
@@ -39,7 +40,7 @@ export default async function SitePage({ params, searchParams }: { params: Promi
   const d = await getSiteDetail({ orgId: s.org.id, userId: s.user.id }, id);
   if (!d) notFound();
   const tab: Tab = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : 'overview';
-  const now = Date.now();
+  const now = requestTime();
   const { site } = d;
   const plan = PLANS[s.org.plan];
   const canScan = hasRole(s.org.role, 'member');
@@ -97,7 +98,7 @@ export default async function SitePage({ params, searchParams }: { params: Promi
                   {d.changes && (
                     <div><dt className="text-2xs text-ink-3">Changes</dt><dd className="text-ink-2">{d.changes.newSinceLast} new · {d.changes.resolvedSinceLast} resolved</dd></div>
                   )}
-                  <div><dt className="text-2xs text-ink-3">Last scan</dt><dd className="text-ink-2"><Link href={`/app/scans/${d.latest.id}`} className="link">{timeAgo(d.latest.finishedAt, now)}</Link></dd></div>
+                  <div><dt className="text-2xs text-ink-3">Last scan</dt><dd className="text-ink-2"><Link href={`/app/scans/${d.latest.id}`} className="link inline-flex min-h-11 items-center lg:min-h-0">{timeAgo(d.latest.finishedAt, now)}</Link></dd></div>
                 </dl>
               </div>
               <div className="min-w-0">

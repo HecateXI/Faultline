@@ -135,7 +135,7 @@ export function UsageBlock({ usage, canManagePlan }: { usage: Usage; canManagePl
       <UsageMeter label="Monitored sites" used={usage.activeSites} limit={usage.maxSites} hint={usage.archivedSites ? `${plural(usage.archivedSites, 'archived site')} not counted.` : undefined} />
       <p className="mt-1 text-2xs text-ink-3">
         {usage.planName} plan.{' '}
-        <Link href="/app/settings/plan" className="link">{canManagePlan ? 'Plan and limits' : 'See the limits'}</Link>
+        <Link href="/app/settings/plan" className="link inline-flex min-h-11 items-center lg:min-h-0">{canManagePlan ? 'Plan and limits' : 'See the limits'}</Link>
       </p>
     </div>
   );

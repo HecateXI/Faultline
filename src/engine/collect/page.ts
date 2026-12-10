@@ -67,6 +67,15 @@ export interface ViewCapture {
 
 const clampMs = (n: number, min: number, max: number) => Math.max(min, Math.min(max, Math.round(n)));
 
+/** Settle with `p`, or reject after `ms`: a page that hangs its main thread must never hang the scan. */
+export function within<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  return Promise.race([
+    p,
+    new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`${what} timed out after ${ms} ms`)), ms); }),
+  ]).finally(() => clearTimeout(timer));
+}
+
 /** Short, stable navigation error text ("net::ERR_NAME_NOT_RESOLVED", "timeout: ..."). */
 export function describeNavError(e: unknown): string {
   const msg = String((e as Error)?.message ?? e).split('\n')[0];
@@ -315,7 +324,7 @@ export async function captureView(sb: ScanBrowser, guard: NetworkGuard, opts: Ca
         obstruction, offscreenX: c.offscreenX, deadControlHint: c.deadHint, ...(elementScreenshot ? { elementScreenshot } : {}),
       });
     }
-    await page.evaluate('window.scrollTo(0, 0)').catch(() => undefined);
+    await within(page.evaluate('window.scrollTo(0, 0)'), 2000, 'scroll to top').catch(() => undefined);
 
     /* ---- visible error text */
     const hits = findErrorTexts(toLines(dom.view.text), 12);
@@ -341,7 +350,7 @@ export async function captureView(sb: ScanBrowser, guard: NetworkGuard, opts: Ca
     let a11y: A11yViolation[] | null = null;
     if (opts.runA11y && remaining() > 4000) {
       try {
-        await page.evaluate(`${loadAxe()}\n;0`);
+        await within(page.evaluate(`${loadAxe()}\n;0`), clampMs(remaining() - 2000, 1000, 8000), 'accessibility library');
         const res = await runInPage(page, runAxe, { rules: AXE_RULES }, clampMs(remaining() - 1500, 2000, 15_000));
         if (res) {
           a11y = res

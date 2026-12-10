@@ -3,16 +3,47 @@
  * Tokens only (globals.css); no hard-coded colours. Motion is feedback only and honours reduced motion.
  */
 
-/* ---------- sign-in visual: one beam crosses the strata once ---------- */
-.auth-beam { opacity: 0; }
-@media (prefers-reduced-motion: no-preference) {
-  .auth-beam { animation: auth-beam 2.6s var(--ease-settle) 0.35s 1 both; filter: drop-shadow(0 0 4px var(--beam-glow)); }
+/* ---------- sign-in pages: a frosted pane over the aurora stage, and a floating card with the promise ----------
+   Phones: the pane is transparent and the form itself is the glass card. Desktop: the whole left column is the
+   pane (the card inside it is plain), lit along its right edge where it meets the open light. */
+.auth-pane { position: relative; }
+.auth-card { border-radius: var(--radius-2xl, 16px); padding: 1.5rem 1.25rem;
+  background: linear-gradient(180deg, var(--lg-sheen, transparent), transparent 40%), color-mix(in oklab, var(--surface) 84%, transparent);
+  border: 1px solid var(--lg-hairline, var(--border));
+  box-shadow: inset 0 1px 0 var(--lg-rim-hi, transparent), inset 0 -1px 0 var(--lg-rim-lo, transparent), var(--lg-drop, var(--shadow-md)); }
+.auth-promise {
+  background: linear-gradient(180deg, var(--lg-sheen, transparent), transparent 46%), color-mix(in oklab, var(--surface) 72%, transparent);
+  border: 1px solid var(--lg-hairline, var(--border));
+  box-shadow: inset 0 1px 0 var(--lg-rim-hi, transparent), inset 0 -1px 0 var(--lg-rim-lo, transparent), inset 0 -14px 24px -18px var(--lg-inner, transparent), var(--lg-drop, var(--shadow-lg));
 }
-@keyframes auth-beam {
-  0% { opacity: 0; transform: translateY(0); }
-  8% { opacity: 1; }
-  88% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(1004px); }
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .auth-card, .auth-promise { -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); }
+}
+/* Onboarding: each step on one frosted card over the calm stage. */
+.onb-card {
+  background: linear-gradient(180deg, var(--lg-sheen, transparent), transparent 40%), color-mix(in oklab, var(--surface) 86%, transparent);
+  border: 1px solid var(--lg-hairline, var(--border));
+  box-shadow: inset 0 1px 0 var(--lg-rim-hi, transparent), inset 0 -1px 0 var(--lg-rim-lo, transparent), inset 0 -14px 24px -18px var(--lg-inner, transparent), var(--lg-drop, var(--shadow-md));
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .onb-card { -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .onb-card { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (min-width: 1024px) {
+  .auth-pane {
+    background: linear-gradient(180deg, var(--lg-sheen, transparent), transparent 30%), color-mix(in oklab, var(--bg) 84%, transparent);
+    box-shadow: inset -1px 0 0 var(--lg-hairline, var(--border)), 24px 0 60px -40px color-mix(in oklab, var(--aurora-a, var(--accent)) 30%, transparent);
+  }
+  .auth-pane::after { content: ""; position: absolute; top: 0; bottom: 0; right: -1px; width: 1px; pointer-events: none;
+    background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--aurora-a, var(--accent)) 55%, transparent) 30%, color-mix(in oklab, var(--aurora-c, var(--accent)) 35%, transparent) 70%, transparent); }
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .auth-pane { background: linear-gradient(180deg, var(--lg-sheen, transparent), transparent 30%), color-mix(in oklab, var(--bg) 70%, transparent);
+      -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4); }
+  }
+  .auth-card { padding: 0; background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .auth-card, .auth-promise, .auth-pane { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 /* ---------- app navigation ---------- */
@@ -53,6 +84,19 @@
 }
 @keyframes live-row-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 .live-rule-fill { transition: width var(--dur-slow) var(--ease-standard); }
+/* live page map: a node arrives with a short reveal; the page being opened carries the beam */
+/* The pulse lives on a pseudo-element, so the node's own arrival animation never restarts when the beam moves on. */
+.live-node-now::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 18%, transparent), 0 0 18px -4px var(--beam-glow); }
+@media (prefers-reduced-motion: no-preference) {
+  .live-node-in { animation: live-node-in var(--dur-slow) var(--ease-liquid, var(--ease-reconstruct)) both; }
+  .live-edge-in { stroke-dasharray: 400; animation: live-edge-in var(--dur-slow) var(--ease-standard) both; }
+  .live-edge-in[data-broken] { animation: none; }
+  .live-node-now::after { animation: live-node-now 1.6s var(--ease-settle) infinite alternate; }
+}
+@keyframes live-node-in { from { opacity: 0; transform: translateX(-6px) scale(0.98); clip-path: inset(-16px 100% -16px -16px); } to { opacity: 1; transform: none; clip-path: inset(-16px -16px -16px -16px); } }
+@keyframes live-edge-in { from { stroke-dashoffset: 400; } to { stroke-dashoffset: 0; } }
+@keyframes live-node-now { from { opacity: 0.55; } to { opacity: 1; } }
 
 /* ---------- site map ---------- */
 .map-node:hover .map-node-box, .map-node:focus-visible .map-node-box { border-color: var(--text-3); background: var(--surface-2); }
@@ -116,24 +160,10 @@
   .app-glass, .app-glass-card, .app-menu, .app-bottombar, .app-dialog.app-palette { background: var(--surface); border-color: var(--border-strong); }
 }
 
-/* The field of light behind the workspace: three soft lights from above the top edge (key, secondary, a breath
-   of violet), fixed to the viewport so content scrolls through it. Still: it changes only with the theme. */
+/* The field of light behind the workspace is the shared Liquid Aurora stage (root layout, "calm" mode on /app):
+   the workspace adds no second full-screen layer. The main column stays transparent so the light reaches it;
+   the rail is a translucent pane (no backdrop blur: a full-height blur over a live canvas costs every frame). */
 .app-shell { position: relative; isolation: isolate; }
-.app-shell::before {
-  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background:
-    radial-gradient(58% 44% at 74% -10%, color-mix(in oklab, var(--app-light-a) 11%, transparent), transparent 70%),
-    radial-gradient(42% 36% at 28% -14%, color-mix(in oklab, var(--app-light-b) 7%, transparent), transparent 72%),
-    radial-gradient(36% 46% at 104% 46%, color-mix(in oklab, var(--app-light-c) 5%, transparent), transparent 70%);
-  transition: opacity var(--dur-slow) var(--ease-standard);
-}
-[data-theme="light"] .app-shell::before { opacity: 0.85; }
-.app-shell::after {
-  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background-image: var(--grain-noise, none); background-size: 180px 180px; opacity: 0.045; mix-blend-mode: overlay;
-}
-[data-theme="light"] .app-shell::after { opacity: 0.05; mix-blend-mode: multiply; }
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .app-shell::before, .app-shell::after { display: none; } }
 
 /* A brighter pool of light behind the health instrument. Faded at both ends, so it reads as light, not a box. */
 .app-aurora-field { position: relative; isolation: isolate; }
@@ -151,7 +181,7 @@
 .app-stats > * { box-shadow: 1px 1px 0 var(--border); }
 
 /* ---------- shell ---------- */
-.app-rail { background: color-mix(in oklab, var(--bg) 55%, var(--surface)); }
+.app-rail { background: color-mix(in oklab, color-mix(in oklab, var(--bg) 60%, var(--surface)) 82%, transparent); }
 .app-rail::after { content: ""; position: absolute; top: 0; right: -1px; bottom: 0; width: 1px; pointer-events: none;
   background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--app-light-a) 40%, var(--border)) 18%, var(--border) 50%, transparent); }
 .app-topbar { background: var(--app-glass-strong); box-shadow: inset 0 -1px 0 var(--app-glass-edge); }
@@ -203,8 +233,15 @@
 .app-seg:hover { color: var(--text); background: var(--surface-2); }
 .app-seg.is-on { color: var(--text); background: var(--app-glass-strong); border-color: var(--app-glass-edge); box-shadow: inset 0 1px 0 var(--app-glass-spec), 0 1px 2px color-mix(in oklab, var(--text) 8%, transparent); }
 @media (max-width: 1023px) { .app-seg { height: 2.75rem; } }
-.app-tab-btn { transition: background-color var(--dur-quick), color var(--dur-quick), box-shadow var(--dur-quick); }
-.app-tab-btn.is-on { background: var(--surface); box-shadow: 0 1px 2px color-mix(in oklab, var(--text) 12%, transparent), inset 0 0 0 1px var(--border); }
+.app-tab-btn { transition: color var(--dur-quick); }
+/* Segmented tabs: one glass pill slides to the selected tab (a shared element, not a border swap). Equal-width tabs. */
+.app-tabs-pill { position: absolute; top: 2px; bottom: 2px; left: 2px; width: 6rem; border-radius: var(--radius-sm);
+  background: linear-gradient(180deg, var(--app-glass-sheen), transparent 60%), var(--surface);
+  box-shadow: inset 0 1px 0 var(--app-glass-spec), 0 1px 2px color-mix(in oklab, var(--text) 14%, transparent), inset 0 0 0 1px var(--app-glass-edge);
+  transform: translateX(calc(var(--tab-i, 0) * 6rem)); }
+@media (prefers-reduced-motion: no-preference) {
+  .app-tabs-pill { transition: transform var(--dur-slow) var(--ease-liquid, var(--ease-reconstruct)); }
+}
 .app-choice { transition: background-color var(--dur-quick); }
 .app-choice[data-checked] { background: linear-gradient(90deg, color-mix(in oklab, var(--accent-soft) 70%, transparent), transparent 70%); box-shadow: inset 2px 0 0 var(--accent-text); }
 .app-choice { padding-left: 0.75rem; }

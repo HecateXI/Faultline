@@ -43,6 +43,8 @@ class StageController {
     if (this.container === container) return;
     this.container = container;
     this.detachInput = attachStageInput();
+    // Development handle for QA scripts (window.__stage.status()).
+    if (process.env.NODE_ENV !== 'production') (window as Window & { __stage?: StageController }).__stage = this;
     for (const l of DEFAULT_LAYERS) this.register(l.load);
     container.dataset.mode = this.mode;
     const params = new URLSearchParams(location.search);

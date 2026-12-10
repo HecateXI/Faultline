@@ -59,8 +59,11 @@ function blockedResult(snapshot: SiteSnapshot): AnalysisResult {
   if (blocked.reason === 'unreachable') {
     const ctx = getCtx(snapshot);
     const page = ctx.start;
-    findings.push(unreachableFinding(snapshot, page?.status ?? null, page?.navError ?? (clip(blocked.detail, 200) || 'no response'), page));
-    check = mkCheck('availability.site_reachable', 'failed', BLOCKED_SUMMARY.unreachable, details);
+    const f = unreachableFinding(snapshot, page?.status ?? null, page?.navError ?? (clip(blocked.detail, 200) || 'no response'), page);
+    findings.push(f);
+    // A start page that timed out or was reset may be a temporary hiccup: suspected, not a confirmed outage.
+    check = mkCheck('availability.site_reachable', f.confidence === 'confirmed' ? 'failed' : 'suspected',
+      f.confidence === 'confirmed' ? BLOCKED_SUMMARY.unreachable : `The start page could not be opened when we visited (${clip(f.title, 120)}), so nothing else could be checked. This may be temporary or limited to the address we used, so it is not confirmed.`, details);
   } else {
     check = mkCheck('availability.site_reachable', 'untested', BLOCKED_SUMMARY[blocked.reason], details);
   }

@@ -20,7 +20,7 @@ export function PageTitle({ crumbs, title, sub, actions, badges, className, comp
               {crumbs.map((c, i) => (
                 <li key={i} className="flex min-w-0 items-center gap-x-1.5">
                   {i > 0 && <span aria-hidden="true" className="text-line-strong">/</span>}
-                  {c.href ? <Link href={c.href} className="inline-flex min-h-8 items-center truncate hover:text-ink lg:min-h-0">{c.label}</Link> : <span className="truncate">{c.label}</span>}
+                  {c.href ? <Link href={c.href} className="inline-flex min-h-11 items-center truncate hover:text-ink lg:min-h-0">{c.label}</Link> : <span className="truncate">{c.label}</span>}
                 </li>
               ))}
             </ol>
@@ -40,7 +40,7 @@ export function SectionTitle({ id, title, aside, children, className }: { id: st
     <div className={cn('mb-3', className)}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id={id} className="title text-lg text-ink">{title}</h2>
-        {aside}
+        {aside && <span className="[&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center lg:[&_a]:min-h-0">{aside}</span>}
       </div>
       {children && <p className="mt-0.5 max-w-[70ch] text-xs text-ink-3">{children}</p>}
     </div>

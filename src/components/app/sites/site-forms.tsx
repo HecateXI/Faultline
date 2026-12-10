@@ -87,6 +87,7 @@ export function SiteDetailsForm({ action, siteId, name, clientName, agency, disa
 }
 
 type Method = 'meta' | 'file' | 'dns';
+const METHODS: Method[] = ['meta', 'file', 'dns'];
 interface Attempt { method: Method; ok: boolean; detail: string }
 
 export function VerifyPanel({ action, siteId, hostname, origin, metaName, filePath, txtRecord, token, verifiedAt, method, canManage }: {
@@ -118,10 +119,20 @@ export function VerifyPanel({ action, siteId, hostname, origin, metaName, filePa
   return (
     <div>
       <p className="max-w-[62ch] text-sm text-ink-2">Not needed for public scans. Verifying proves you control the site; it will be required for authorised journey tests, which are planned. Use any one method.</p>
-      <div role="tablist" aria-label="Verification method" className="mt-4 inline-flex rounded-md border border-line-strong p-0.5">
-        {(['meta', 'file', 'dns'] as Method[]).map((m) => (
-          <button key={m} type="button" role="tab" aria-selected={tab === m} aria-controls={`verify-${m}`} id={`verify-tab-${m}`} onClick={() => setTab(m)}
-            className={cn('app-tab-btn h-8 rounded-sm px-3 text-xs font-[560] max-lg:h-10', tab === m ? 'is-on text-ink' : 'text-ink-2 hover:text-ink')}>
+      <div role="tablist" aria-label="Verification method" className="app-tabs relative mt-4 inline-flex rounded-md border border-line-strong p-0.5"
+        style={{ ['--tab-i' as string]: METHODS.indexOf(tab) }}
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
+          e.preventDefault();
+          const i = METHODS.indexOf(tab);
+          const next = METHODS[e.key === 'Home' ? 0 : e.key === 'End' ? METHODS.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + METHODS.length) % METHODS.length];
+          setTab(next);
+          document.getElementById(`verify-tab-${next}`)?.focus();
+        }}>
+        <span className="app-tabs-pill" aria-hidden="true" />
+        {METHODS.map((m) => (
+          <button key={m} type="button" role="tab" aria-selected={tab === m} aria-controls={`verify-${m}`} id={`verify-tab-${m}`} tabIndex={tab === m ? 0 : -1} onClick={() => setTab(m)}
+            className={cn('app-tab-btn relative z-[1] h-8 w-24 rounded-sm px-3 text-xs font-[560] max-lg:h-10', tab === m ? 'text-ink' : 'text-ink-2 hover:text-ink')}>
             {snippets[m].label}
           </button>
         ))}

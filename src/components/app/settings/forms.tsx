@@ -3,7 +3,7 @@
  * Settings forms. Each posts to a Server Action (they work without JavaScript), shows the server's message, and
  * keeps irreversible steps behind a typed confirmation.
  */
-import { useActionState, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useActionState, useEffect, useState, type ReactNode } from 'react';
 import { IconCheck, IconPlus } from '@/components/icons';
 import { Button } from '@/components/ui/button';
 import { Field, inputClass, Select } from '@/components/ui/form';
@@ -150,11 +150,11 @@ export function LogoForm({ action, hasLogo, version }: { action: FormAction; has
 
 export function InviteForm({ action, disabled, seatsNote }: { action: FormAction<{ link: string; expiresAt: string }>; disabled: boolean; seatsNote: string }) {
   const [state, formAction, pending] = useActionState<ActionState<{ link: string; expiresAt: string }>, FormData>(action, null);
-  const kept = useKeptForm(state, { resetOnSuccess: true });
+  const keep = useKeptForm(state, { resetOnSuccess: true });
   const link = state?.ok ? state.data : null;
   return (
     <div>
-      <form ref={kept.ref} onSubmit={kept.onSubmit} action={formAction} className="flex flex-wrap items-end gap-3">
+      <form onSubmit={keep} action={formAction} className="flex flex-wrap items-end gap-3">
         <Field label="Role" htmlFor="inv-role">
           <Select id="inv-role" name="role" defaultValue="member" disabled={disabled} className="w-40 max-lg:h-11 max-lg:text-md">
             <option value="admin">Admin</option><option value="member">Member</option><option value="viewer">Viewer</option>
@@ -222,9 +222,13 @@ export function RevokeInviteButton({ action, invitationId }: { action: FormActio
 }
 
 /** Typed confirmation for irreversible deletions. */
-export function DangerForm({ action, phrase, prompt, button, password = false, children }: { action: FormAction; phrase: string; prompt: string; button: string; password?: boolean; children?: ReactNode }) {
+export function DangerForm({ action, phrase, prompt, button, password = false, exact = false, children }: {
+  action: FormAction; phrase: string; prompt: string; button: string; password?: boolean;
+  /** Require the exact spelling (organization names); otherwise letter case does not matter. Same rule as the server. */
+  exact?: boolean; children?: ReactNode;
+}) {
   const [typed, setTyped] = useState('');
-  const match = typed.trim().toLowerCase() === phrase.trim().toLowerCase();
+  const match = exact ? typed.trim() === phrase.trim() : typed.trim().toLowerCase() === phrase.trim().toLowerCase();
   return (
     <ActionForm action={action} className="max-w-md space-y-4" inline={['confirm', 'password']}>
       {({ state }) => (

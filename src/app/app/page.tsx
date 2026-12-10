@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { requestTime } from '@/components/app/format';
 import { HealthStrata } from '@/components/app/health/strata';
 import { ChangesList, FixFirstList, HealthSummary, UsageBlock } from '@/components/app/overview/parts';
 import { LiveScanRow } from '@/components/app/scans/live';
@@ -18,7 +19,7 @@ export const metadata: Metadata = { title: 'Overview' };
 export default async function OverviewPage() {
   const s = await requireOrg('viewer');
   const data = await getOverview({ orgId: s.org.id, userId: s.user.id }, s.org.plan);
-  const now = Date.now();
+  const now = requestTime();
   const canManage = hasRole(s.org.role, 'admin');
 
   if (data.sites.length === 0) {

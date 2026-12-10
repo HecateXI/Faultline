@@ -14,7 +14,7 @@ import { NetworkGuard } from '../safety/guard';
 import { normalizeTargetUrl } from '../safety/url';
 import { launchScanBrowser, type ScanBrowser } from './browser';
 import { HostLimiter, abortError, sleep } from './limiter';
-import { checkLinks, type LinkTarget } from './linkcheck';
+import { capPerExternalSite, checkLinks, type LinkTarget } from './linkcheck';
 import { inferCallingCode } from './extract';
 import { buildPageSnapshot, captureView, type ViewCapture } from './page';
 import { ProgressReporter } from './progress';
@@ -29,6 +29,16 @@ const MIN_VIEW_MS = 6_000;
 const MAX_ARTIFACTS = 400;
 const MAX_SKIPPED = 200;
 const MAX_SOURCES_PER_LINK = 10;
+/** Longest URL the crawler queues or the link checker considers (longer ones are skipped, never truncated). */
+const MAX_URL_LENGTH = 2048;
+/** Distinct link/image URLs remembered for checking per scan (thousands of links per page add up). */
+const MAX_LINK_TARGETS = 5000;
+/**
+ * Hard stop: this long after limits.maxDurationMs the browser is closed and in-flight requests are aborted, whatever
+ * a page is doing (an endless script, an alert loop, a renderer that stopped answering), and the snapshot collected so
+ * far is returned with limitsHit 'maxDurationMs'. Every step also has its own timeout; this is the backstop.
+ */
+export const HARD_STOP_GRACE_MS = 2000;
 const VIEW_PHRASE: Record<Viewport, string> = { desktop: 'a desktop screen', mobile: 'a phone-sized screen' };
 
 interface QueueItem { url: string; key: string; depth: number; discoveredFrom: string | null; priority: number; order: number }
@@ -84,6 +94,16 @@ export async function collectSite(target: ScanTarget, limits: ScanLimits, hooks:
   let sb: ScanBrowser | null = null;
   const onAbort = () => { void sb?.close(); };
   signal?.addEventListener('abort', onAbort, { once: true });
+  const hardStop = new AbortController();
+  const watchdog = setTimeout(() => {
+    limitHit('maxDurationMs');
+    hardStop.abort(new Error('maxDurationMs'));
+    void sb?.close();
+  }, Math.max(0, deadline + HARD_STOP_GRACE_MS - Date.now()));
+  watchdog.unref?.();
+  // Network work (robots.txt, polite waits, link checks) stops on the caller's abort AND on the hard stop.
+  const netSignal = signal ? AbortSignal.any([signal, hardStop.signal]) : hardStop.signal;
+  const stopped = () => hardStop.signal.aborted;
   try {
     checkAbort();
     progress.update({ phase: 'preflight', message: 'Checking the address', percent: 1 });
@@ -113,10 +133,11 @@ export async function collectSite(target: ScanTarget, limits: ScanLimits, hooks:
     progress.update({ message: 'Starting a browser', percent: 2 });
     sb = await launchScanBrowser(guard, lim.viewports);
     checkAbort();
+    if (stopped()) return finish('Scan stopped at its time limit');
     const userAgent = sb.userAgents.desktop;
 
     /* ------------------------------------------------------------ robots.txt */
-    const robots = new RobotsCache(guard, { userAgent, token: BRAND.botName, signal });
+    const robots = new RobotsCache(guard, { userAgent, token: BRAND.botName, signal: netSignal });
     const enforceRobots = target.kind === 'public' || lim.respectRobots;
     const startRobots = await robots.get(startUrl);
     snap.robots = { fetched: startRobots.fetched, startAllowed: startRobots.isAllowed(startUrl), disallowedSkipped: 0, crawlDelayMs: startRobots.crawlDelayMs };
@@ -153,12 +174,14 @@ export async function collectSite(target: ScanTarget, limits: ScanLimits, hooks:
       let host = '';
       try { host = new URL(url).host; } catch { return; }
       const wait = (lastNav.get(host) ?? 0) + delayFor(new URL(url).hostname) - Date.now();
-      if (wait > 0) await sleep(wait, signal);
+      if (wait > 0) await sleep(wait, netSignal);
       lastNav.set(host, Date.now());
     };
 
-    while (queue.length) {
+    let crawlStopped = false;
+    while (queue.length && !crawlStopped) {
       checkAbort();
+      if (stopped()) { for (const q of queue) skip(q.url, 'maxDurationMs'); break; }
       if (snap.pages.length >= lim.maxPages) { limitHit('maxPages'); for (const q of queue) skip(q.url, 'maxPages'); break; }
       if (crawlDeadline - Date.now() < MIN_VIEW_MS) { limitHit('maxDurationMs'); for (const q of queue) skip(q.url, 'maxDurationMs'); break; }
       if (sb.crashed()) { limitHit('browserCrashed'); break; }
@@ -185,13 +208,24 @@ export async function collectSite(target: ScanTarget, limits: ScanLimits, hooks:
         const fraction = (snap.pages.length + vi / lim.viewports.length) / planned;
         progress.update({ phase: 'crawling', currentUrl: item.url, pagesVisited: snap.pages.length, pagesPlanned: planned, percent: 5 + 75 * fraction, message: `Opening ${displayPath(item.url)} on ${VIEW_PHRASE[vp]}` });
         await politeWait(item.url);
-        const now = Date.now();
-        const cap = await captureView(sb, guard, {
-          viewport: vp, url: item.url, pageLevel: vi === 0, isStart: item.depth === 0 && vi === 0,
-          runA11y: lim.runAccessibility && vp === 'desktop', deadline: Math.min(now + PER_VIEW_MS, Math.max(crawlDeadline, now + MIN_VIEW_MS)),
-          artifacts: hooks.artifacts, budget,
-        });
         checkAbort();
+        if (stopped()) { crawlStopped = true; break; }
+        const now = Date.now();
+        let cap: ViewCapture;
+        try {
+          cap = await captureView(sb, guard, {
+            viewport: vp, url: item.url, pageLevel: vi === 0, isStart: item.depth === 0 && vi === 0,
+            runA11y: lim.runAccessibility && vp === 'desktop', deadline: Math.min(now + PER_VIEW_MS, Math.max(crawlDeadline, now + MIN_VIEW_MS)),
+            artifacts: hooks.artifacts, budget,
+          });
+        } catch (e) {
+          // The browser was closed under us (hard stop, abort or crash): keep what was collected so far.
+          checkAbort();
+          if (stopped() || sb.crashed()) { if (sb.crashed() && !stopped()) limitHit('browserCrashed'); crawlStopped = true; break; }
+          throw e;
+        }
+        checkAbort();
+        if (stopped()) crawlStopped = true;
         if (vi === 0) first = cap;
         if (cap.view) views[vp] = cap.view;
         if (!cap.navError) progress.event(`Opened ${displayPath(item.url)} on ${VIEW_PHRASE[vp]}${cap.status && cap.status >= 400 ? ` (error ${cap.status})` : ''}`, 'page');
@@ -232,6 +266,7 @@ export async function collectSite(target: ScanTarget, limits: ScanLimits, hooks:
         for (const l of page.links) {
           if (l.kind !== 'http' || !l.internal || l.nofollow) continue;
           const n = normalizeCrawlUrl(l.href);
+          if (n && n.length > MAX_URL_LENGTH) { skip(n, 'url_too_long'); continue; } // never remembered: bounded memory
           const k = n ? crawlKey(n) : null;
           if (!n || !k || seen.has(k)) continue;
           if (item.depth + 1 > lim.maxDepth) { limitHit('maxDepth'); continue; }
@@ -244,17 +279,19 @@ export async function collectSite(target: ScanTarget, limits: ScanLimits, hooks:
     }
 
     /* ------------------------------------------------------------ link checks */
-    if (!snap.blocked) {
+    if (!snap.blocked && !stopped()) {
       checkAbort();
       const targets = new Map<string, LinkTarget>();
       const add = (url: string, kind: LinkCheck['kind'], internal: boolean, source: LinkCheck['sources'][number]) => {
         const clean = stripHash(url);
+        if (clean.length > MAX_URL_LENGTH) { skip(clean, 'url_too_long'); return; }
         const key = normalizeCrawlUrl(clean);
         if (!key) return;
         const ck = crawlKey(key);
         if (ck && visitedKeys.has(ck)) return; // already judged by the browser visit
         const existing = targets.get(key);
         if (existing) { if (existing.sources.length < MAX_SOURCES_PER_LINK) existing.sources.push(source); return; }
+        if (targets.size >= MAX_LINK_TARGETS) { limitHit('maxLinkChecks'); return; }
         targets.set(key, { url: clean, kind, internal, sources: [source] });
       };
       for (const p of snap.pages) {
@@ -282,8 +319,11 @@ export async function collectSite(target: ScanTarget, limits: ScanLimits, hooks:
       const internalChosen = internal.slice(0, lim.maxLinkChecks);
       if (internal.length > internalChosen.length) { limitHit('maxLinkChecks'); for (const t of internal.slice(internalChosen.length)) skip(t.url, 'maxLinkChecks'); }
       const externalBudget = Math.max(0, Math.min(lim.maxExternalLinkChecks, lim.maxLinkChecks - internalChosen.length));
-      const externalChosen = external.slice(0, externalBudget);
-      if (external.length > externalChosen.length) { limitHit(lim.maxLinkChecks - internalChosen.length < lim.maxExternalLinkChecks ? 'maxLinkChecks' : 'maxExternalLinkChecks'); for (const t of external.slice(externalChosen.length)) skip(t.url, 'maxExternalLinkChecks'); }
+      // At most MAX_CHECKS_PER_EXTERNAL_SITE checks per third-party site: a page cannot aim the checker at a victim.
+      const perSite = capPerExternalSite(external);
+      if (perSite.dropped.length) { limitHit('maxExternalLinkChecks'); for (const t of perSite.dropped) skip(t.url, 'maxChecksPerExternalSite'); }
+      const externalChosen = perSite.kept.slice(0, externalBudget);
+      if (perSite.kept.length > externalChosen.length) { limitHit(lim.maxLinkChecks - internalChosen.length < lim.maxExternalLinkChecks ? 'maxLinkChecks' : 'maxExternalLinkChecks'); for (const t of perSite.kept.slice(externalChosen.length)) skip(t.url, 'maxExternalLinkChecks'); }
       const chosen = [...internalChosen, ...externalChosen];
 
       const contentTypes = new Map<string, string>();
@@ -291,7 +331,7 @@ export async function collectSite(target: ScanTarget, limits: ScanLimits, hooks:
         progress.update({ phase: 'checking_links', message: `Checking ${chosen.length} links`, percent: 80, currentUrl: undefined }, { text: `Checking ${chosen.length} links and pictures` });
         const limiter = new HostLimiter(2, 6, delayFor);
         const { checks, notChecked } = await checkLinks(chosen, {
-          guard, limiter, userAgent, deadline: deadline - 1000, signal,
+          guard, limiter, userAgent, deadline: deadline - 1000, signal: netSignal,
           onChecked: (done, total) => progress.update({ percent: 80 + 15 * (done / total), message: `Checked ${done} of ${total} links` }),
           onResponse: (url, res) => { const ct = res.headers['content-type']; if (ct) contentTypes.set(url, ct.slice(0, 120)); },
         });
@@ -318,9 +358,12 @@ export async function collectSite(target: ScanTarget, limits: ScanLimits, hooks:
 
     checkAbort();
     const loaded = snap.pages.filter((p) => !p.navError).length;
+    if (stopped() && !snap.blocked) return finish(`Time limit reached after ${loaded} page${loaded === 1 ? '' : 's'}; analysing what we collected`);
     return finish(snap.blocked ? 'Scan stopped early' : `Collected ${loaded} page${loaded === 1 ? '' : 's'}; analysing`);
   } finally {
+    clearTimeout(watchdog);
     signal?.removeEventListener('abort', onAbort);
+    guard.close();
     if (sb) await sb.close();
     if (!snap.finishedAt) { snap.finishedAt = new Date().toISOString(); progress.close(); }
   }

@@ -23,10 +23,11 @@ export function classifyIp(input: string): IpVerdict {
   try { addr = ipaddr.parse(raw); } catch { return { public: false, reason: 'not_an_ip' }; }
   if (addr.kind() === 'ipv6') {
     const v6 = addr as ipaddr.IPv6;
+    const r6 = v6.range();
+    if (r6 === 'loopback' || r6 === 'unspecified') return { public: false, reason: `ipv6_${r6}` }; // clearer than "IPv4-compatible"
     if (v6.isIPv4MappedAddress()) return { public: false, reason: 'ipv4_mapped_ipv6' };
     if (v6.match(IPV4_COMPATIBLE_V6)) return { public: false, reason: 'ipv4_compatible_ipv6' };
-    const range = v6.range();
-    if (range !== 'unicast') return { public: false, reason: `ipv6_${range}` };
+    if (r6 !== 'unicast') return { public: false, reason: `ipv6_${r6}` };
     if (!v6.match(GLOBAL_UNICAST_V6)) return { public: false, reason: 'ipv6_not_global_unicast' };
     return { public: true, family: 6, address: v6.toNormalizedString() };
   }

@@ -51,7 +51,7 @@ export function isSameSite(a: string, b: string): boolean {
 /** Registrable domain ("example.co.uk"), or the host for IPs. */
 export function registrableDomain(input: string): string | null {
   try {
-    const host = new URL(input).hostname.toLowerCase();
+    const host = new URL(input).hostname.toLowerCase().replace(/\.+$/, '');
     const info = parseDomain(host, { allowPrivateDomains: true });
     return info.domain ?? host;
   } catch { return null; }

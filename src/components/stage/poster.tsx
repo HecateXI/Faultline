@@ -37,13 +37,13 @@ export function StagePoster({ className }: { className?: string }) {
           <filter id={e} x="-5%" y="-50%" width="110%" height="200%"><feGaussianBlur stdDeviation="40" /></filter>
         </defs>
         <g className="sp-curtain" filter={`url(#${r})`}>
-          <path style={{ opacity: 'var(--sp-o1, 0.16)' }} fill={`url(#${g})`} d="M-100 500C180 430 420 610 760 520S1260 380 1700 470L1700 40-100 120Z" />
+          <path style={{ opacity: 'var(--sp-o1, 0.15)' }} fill={`url(#${g})`} d="M-100 500C180 430 420 610 760 520S1260 380 1700 470L1700 40-100 120Z" />
           <path style={{ opacity: 'var(--sp-o2, 0.11)' }} fill={`url(#${g})`} d="M-100 360C260 300 560 440 920 350S1420 290 1700 330L1700-60-100-40Z" />
           <path style={{ opacity: 'var(--sp-o3, 0.08)' }} fill={`url(#${g})`} d="M-100 640C300 570 700 700 1040 610S1500 560 1700 600L1700 380-100 420Z" />
         </g>
         <g className="sp-curtain" filter={`url(#${b})`} fill="none" strokeLinecap="round" style={{ stroke: 'var(--aurora-d)' }}>
-          <path style={{ opacity: 'var(--sp-edge, 0.16)' }} strokeWidth="2" d="M-100 500C180 430 420 610 760 520S1260 380 1700 470" />
-          <path style={{ opacity: 'calc(var(--sp-edge, 0.16) * 0.6)' }} strokeWidth="1.5" d="M-100 360C260 300 560 440 920 350S1420 290 1700 330" />
+          <path style={{ opacity: 'var(--sp-edge, 0.14)' }} strokeWidth="2" d="M-100 500C180 430 420 610 760 520S1260 380 1700 470" />
+          <path style={{ opacity: 'calc(var(--sp-edge, 0.14) * 0.6)' }} strokeWidth="1.5" d="M-100 360C260 300 560 440 920 350S1420 290 1700 330" />
         </g>
         <ellipse className="sp-curtain" cx="800" cy="1060" rx="1100" ry="300" fill={`url(#${h})`} filter={`url(#${e})`} style={{ opacity: 'var(--sp-o4, 0.22)' }} />
       </svg>

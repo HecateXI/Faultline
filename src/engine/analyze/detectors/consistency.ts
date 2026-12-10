@@ -7,6 +7,7 @@ import type { CheckResult, Detector, Evidence, FactMention, FindingDraft, Openin
 import {
   WHO, clean, clip, cmpStr, compact, getCtx, isKeyPage, levenshtein, listPlaces, listUrls, mkCheck, pageShot, placeOf, plural, q, uniq, upperFirst, type Ctx,
 } from '../util';
+import { telNumberPart } from './links';
 
 /* ------------------------------------------------------------------ shared helpers */
 
@@ -73,6 +74,14 @@ function hasDisjointPair(sets: Array<Set<string>>): boolean {
   return false;
 }
 
+/** Same digits except two neighbours swapped ("0123" vs "0132"). */
+export function adjacentSwap(a: string, b: string): boolean {
+  if (a.length !== b.length || a === b) return false;
+  const diff: number[] = [];
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff.push(i);
+  return diff.length === 2 && diff[1] === diff[0]! + 1 && a[diff[0]!] === b[diff[1]!] && a[diff[1]!] === b[diff[0]!];
+}
+
 function hamming(a: string, b: string): number {
   if (a.length !== b.length) return Number.POSITIVE_INFINITY;
   let d = 0;
@@ -120,6 +129,19 @@ function pagesDisagree(byPage: Map<string, Set<string>>, visibleOnPage: Map<stri
   return false;
 }
 
+/**
+ * Branch or location pages: every value is shown on pages that state their own street address, and no two values
+ * share an address. A header that shows the Gent number on the Gent page and the Brugge number on the Brugge page
+ * is doing its job.
+ */
+function separateLocations(groups: Array<{ key: string; facts: Fact[] }>): boolean {
+  const addressesOf = (g: { facts: Fact[] }) => new Set(g.facts.flatMap((f) => f.page.facts.addresses.map((a) => clean(a.normalized || a.raw).toLowerCase())).filter((a) => a.length >= 8));
+  const sets = groups.map(addressesOf);
+  if (sets.some((x) => x.size === 0)) return false;
+  for (let i = 0; i < sets.length; i++) for (let j = i + 1; j < sets.length; j++) if ([...sets[i]!].some((a) => sets[j]!.has(a))) return false;
+  return true;
+}
+
 /** Same place on the page template (header or footer) shows different values on different pages. */
 function regionConflicts(facts: Fact[]): Conflict[] {
   const out: Conflict[] = [];
@@ -134,6 +156,7 @@ function regionConflicts(facts: Fact[]): Conflict[] {
     if (byPage.size < 2) return;
     const groups = groupByKey(inRegion);
     if (groups.length < 2 || !pagesDisagree(byPage, visibleOnPage)) return;
+    if (separateLocations(groups)) return;
     out.push({ kind: `region_${region}`, region: REGION_NAME[region], groups, note: `in ${REGION_WORDS[region]}` });
   };
   for (const region of ['header', 'footer'] as const) run(region, facts.filter((f) => f.region === region && !isStructured(f)));
@@ -146,7 +169,9 @@ function regionConflicts(facts: Fact[]): Conflict[] {
 
 /** Comparison key: the last 8 digits, which ignores +country / leading-0 differences between notations. */
 export function phoneKey(raw: string): string | null {
-  const s = raw.replace(/^tel:/i, '').replace(/\(\s*0\s*\)/g, '');
+  // Extensions and post-dial digits ("ext. 12", ";ext=12", ",12") belong to the same line, not to another number.
+  const number = /^tel:/i.test(raw) ? telNumberPart(raw) : raw.replace(/(?<=\d)\s*(?:ext\.?|extension|x|toestel|poste|durchwahl)\s*\.?\s*\d{1,6}\s*$/i, '');
+  const s = number.replace(/\(\s*0\s*\)/g, '');
   const d = s.replace(/\D/g, '');
   if (d.length < 7 || d.length > 16) return null;
   return d.slice(-8);
@@ -215,7 +240,10 @@ function nearDuplicates(facts: Fact[]): Array<[{ key: string; facts: Fact[] }, {
       const d = hamming(a.key, b.key);
       if (d < 1 || d > 2) continue;
       const pagesA = new Set(a.facts.map((f) => f.page.url));
-      if (b.facts.some((f) => pagesA.has(f.page.url))) continue; // shown side by side: deliberately different lines
+      // Shown side by side usually means deliberately different lines (…45 67 and …45 68), except for two swapped
+      // neighbouring digits (…01 23 vs …01 32), the classic typo: a footer number and a body number on the same
+      // contact page can disagree that way (docs/ACCURACY_NOTES.md, Harbour Lane Dental).
+      if (b.facts.some((f) => pagesA.has(f.page.url)) && !adjacentSwap(a.key, b.key)) continue;
       if (rolesDiffer(a.facts[0]!, b.facts[0]!)) continue;        // labelled as different lines (fax, sales, ...)
       pairs.push([a, b]);
     }
@@ -505,7 +533,7 @@ function emailCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } 
     findings.push({
       ...common, fingerprintParts: ['consistency.email', 'generic_label'], severity: 'low',
       impact: 'If one of the mailboxes is no longer read, customers who use it may wait for an answer that never comes.',
-      title: 'Two different email addresses are each given as "the" email address',
+      title: 'Your site gives two different email addresses, each simply labelled "Email"',
       explanation: `${q(a, 40)} (on ${where(a)}) and ${q(b, 40)} (on ${where(b)}) are both presented simply as "Email", and never appear together on one page. A visitor cannot tell whether they are two mailboxes or one old address. If both are read, there is nothing to fix; if one is old or unmonitored, messages sent to it may be missed. Please check.`,
       recommendation: `If both addresses are in use, label them (for example "Reservations" and "General questions"); if one is old, replace it everywhere with the current one. ${WHO.editor}.`,
       pageUrl: firstPage(b), viewport: 'both',
@@ -598,6 +626,19 @@ export function normHours(v: string): string {
   return v.toLowerCase().split(',').map((x) => x.replace(/\s+/g, '').replace(/^24:00$/, '00:00')).filter(Boolean).sort().join(', ');
 }
 
+/**
+ * Two statements of one day's hours that do not contradict each other: the same, or a summary and its detail with a
+ * break ("09:00-17:00" in the footer, "09:00-12:00, 13:00-17:00" in the contact table): same opening, same closing.
+ */
+export function compatibleHours(a: string | undefined, b: string | undefined): boolean {
+  if (a === undefined || b === undefined || a === b) return true;
+  const parse = (v: string) => v.split(', ').map((x) => /^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$/.exec(x)).map((m) => m ? [Number(m[1]) * 60 + Number(m[2]), Number(m[3]) * 60 + Number(m[4])] as const : null);
+  const A = parse(a), B = parse(b);
+  if (A.some((x) => !x) || B.some((x) => !x)) return false;
+  const span = (l: typeof A) => [Math.min(...l.map((x) => x![0])), Math.max(...l.map((x) => x![1]))].join('-');
+  return (A.length === 1 || B.length === 1) && span(A) === span(B);
+}
+
 interface HoursSet { page: PageSnapshot; mention: OpeningHoursMention; days: Record<string, string> }
 interface Schedule { sets: HoursSet[]; days: Record<string, string> }
 
@@ -641,7 +682,7 @@ function hoursCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } 
   // contact table that lists it are the same schedule).
   const schedules: Schedule[] = [];
   for (const x of sets) {
-    const into = schedules.find((sc) => Object.entries(x.days).every(([d, v]) => sc.days[d] === undefined || sc.days[d] === v));
+    const into = schedules.find((sc) => Object.entries(x.days).every(([d, v]) => compatibleHours(sc.days[d], v)));
     if (into) { into.sets.push(x); for (const [d, v] of Object.entries(x.days)) into.days[d] ??= v; }
     else schedules.push({ sets: [x], days: { ...x.days } });
   }
@@ -660,7 +701,7 @@ function hoursCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } 
     const a = schedules[i]!, b = schedules[j]!;
     if (parallel(a, b)) continue;
     for (const day of DAY_ORDER) {
-      if (a.days[day] === undefined || b.days[day] === undefined || a.days[day] === b.days[day]) continue;
+      if (compatibleHours(a.days[day], b.days[day])) continue;
       const set = involved.get(day) ?? new Set<Schedule>(); set.add(a); set.add(b); involved.set(day, set);
     }
   }
@@ -752,6 +793,21 @@ export function comparablePrice(m: PriceMention): { key: string; unit: string } 
   return { key: `${label}|${m.currency.toUpperCase()}|${unit}`, unit };
 }
 
+const VAT_RATES = [0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.2, 0.21, 0.22, 0.23, 0.24, 0.25, 0.27];
+const TAX_WORDS = /\b(?:vat|btw|tva|mwst|ust|iva|tax|taxes|excl|incl|ex\.|inc\.|ht|ttc|netto|brutto|net|gross)\b/i;
+/**
+ * The same price without and with VAT ("EUR 45 excl. VAT" on one page, "EUR 54.45" on another): the higher amount is
+ * the lower one plus a common VAT rate, to the cent, or within rounding when either side mentions tax.
+ */
+export function netAndGross(amounts: number[], contexts: string[]): boolean {
+  const [lo, hi] = [...amounts].sort((a, b) => a - b) as [number, number];
+  const taxMentioned = contexts.some((c) => TAX_WORDS.test(c));
+  return VAT_RATES.some((r) => {
+    const gross = Math.round(lo * (1 + r) * 100) / 100;
+    return Math.abs(gross - hi) < 0.005 || (taxMentioned && Math.abs(gross - hi) / hi <= 0.01);
+  });
+}
+
 function priceCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } {
   const byKey = new Map<string, Array<{ page: PageSnapshot; m: PriceMention }>>();
   let total = 0, ignored = 0;
@@ -772,6 +828,7 @@ function priceCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } 
     if (perPage.size < 2) continue;
     const distinct = new Set(hits.map((h) => Math.round(h.m.amount * 100) / 100));
     if (distinct.size < 2 || distinct.size > 4) continue; // many amounts under one label is a generic label, not a conflict
+    if (distinct.size === 2 && netAndGross([...distinct], hits.map((h) => clean(h.m.context)))) continue;
     const asStrings = Array.from(perPage.values()).map((e) => new Set([...e.amounts].map(String)));
     if (!hasDisjointPair(asStrings)) continue;
     conflicts.push({ key, label: clean(hits[0]!.m.label), perPage });
@@ -865,6 +922,21 @@ export function hasLoremFiller(text: string): boolean {
   }
   return false;
 }
+const COMING_SOON = /\b(?:coming soon|binnenkort beschikbaar|bient[ôo]t disponible|demn[äa]chst verf[üu]gbar)\b/i;
+const UNDER_CONSTRUCTION = /\b(?:under construction|in opbouw|en construction|im aufbau)\b/i;
+/**
+ * "Coming soon" as a notice that the page or site is unfinished, not a teaser on a finished page ("New spring menu
+ * coming soon!"): the title says it, the page says the site/page/shop is under construction or coming soon, or the
+ * page has hardly any other text.
+ */
+export function comingSoonNotice(p: PageSnapshot): boolean {
+  const text = clean(p.text);
+  if (UNDER_CONSTRUCTION.test(text) || UNDER_CONSTRUCTION.test(p.title) || COMING_SOON.test(p.title)) return true;
+  if (!COMING_SOON.test(text)) return false;
+  if (text.length < 400) return true;
+  return /\b(?:site|website|page|pagina|webshop|online shop|shop|store|section|content|this)\b(?:\s+(?:is|will be|wordt|est|ist))?\s+(?:coming soon|binnenkort beschikbaar|bient[ôo]t disponible|demn[äa]chst verf[üu]gbar)/i.test(text);
+}
+
 const PLACEHOLDER_RULES: PlaceholderRule[] = [
   { id: 'lorem_ipsum', re: /\blorem ipsum\b|\bdolor sit amet\b|\bconsectetur adipiscing elit\b/i, label: '"Lorem ipsum" dummy text' },
   { id: 'coming_soon', re: /\b(coming soon|under construction|binnenkort beschikbaar|in opbouw|bient[ôo]t disponible|en construction|demn[äa]chst verf[üu]gbar|im aufbau)\b/i, label: '"Coming soon" or "under construction" notice', keyPagesOnly: true },
@@ -891,6 +963,7 @@ function placeholderCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraf
   for (const rule of PLACEHOLDER_RULES) {
     const hits = ctx.loaded.map((p) => {
       if (rule.keyPagesOnly && !PLACEHOLDER_KEY_TYPES.includes(p.pageType)) return null;
+      if (rule.id === 'coming_soon' && !comingSoonNotice(p)) return null;
       const s = snippet(`${p.title} — ${p.text}`, rule.re);
       return s ? { p, s } : null;
     }).filter((x): x is { p: PageSnapshot; s: string } => !!x);

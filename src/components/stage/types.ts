@@ -40,7 +40,7 @@ export interface StageUniforms {
   uScroll: IUniform<number>;
   uScrollVel: IUniform<number>;
   uScrollProgress: IUniform<number>;
-  /** 0 = Nocturne (dark) .. 1 = Pearl (light); eases over 300 ms on theme change. */
+  /** 0 = Nocturne (dark), 1 = Pearl (light). Switches in the same frame as the DOM (never cross-fades through grey). */
   uThemeMix: IUniform<number>;
   /** Theme-switch illumination wave: xy = origin (UV), z = progress 0..1 (1 = idle). (vec3) */
   uWave: IUniform<{ x: number; y: number; z: number }>;
@@ -112,6 +112,8 @@ export interface StageContext {
   requestRender(): void;
   /** A full-screen triangle with your material and its own camera. Render with ctx.draw(mesh). */
   fullscreen(material: ShaderMaterial): Mesh;
+  /** Compile an object's programs off the main thread where supported (KHR_parallel_shader_compile). Await it in init. */
+  compile(object: import('three').Object3D): Promise<void>;
   /** Draw an object (mesh/points/scene) with the stage's shared orthographic camera (-1..1 clip space). */
   draw(object: import('three').Object3D): void;
   /** A render target that follows the stage size times `scale` (0..1). Disposed with the stage. */

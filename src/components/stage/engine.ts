@@ -90,6 +90,7 @@ export class StageEngine {
   private time = 0;
   private frameCount = 0;
   private jsEma = 0;
+  private intervalEma = 0;
   private lastVersion = -1;
   private readonly cleanups: Array<() => void> = [];
   private readonly ctx: StageContext;
@@ -188,6 +189,11 @@ export class StageEngine {
       requestRender: () => this.requestRender(),
       fullscreen: (material) => { const m = new THREE.Mesh(this.tri, material); m.frustumCulled = false; return m; },
       draw: (object) => { this.renderer.render(object, this.orthoCam); },
+      compile: async (object) => {
+        // Without KHR_parallel_shader_compile three would only warn; programs then compile on first draw.
+        if (!this.renderer.extensions.has('KHR_parallel_shader_compile')) return;
+        try { await this.renderer.compileAsync(object, this.orthoCam); } catch { /* compiled lazily on first draw */ }
+      },
       renderTarget: (scale, o) => {
         const rt = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: !!o?.depth, stencilBuffer: false, type: o?.type === 'half' ? THREE.HalfFloatType : THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
         const entry = { rt, scale };
@@ -255,7 +261,7 @@ export class StageEngine {
       tier: this.tier.name, reason: this.reason, gpu: this.gpu, dpr: this.size.dpr,
       bufferWidth: this.size.bufferWidth, bufferHeight: this.size.bufferHeight,
       layers: this.entries.filter((e) => e.status === 'ready' && e.layer).map((e) => `${e.layer!.id}${e.visible ? '' : ' (offscreen)'}`),
-      frameMs: Math.round((this.governor?.average ?? 0) * 10) / 10, jsMs: Math.round(this.jsEma * 100) / 100,
+      frameMs: Math.round(this.intervalEma * 10) / 10, jsMs: Math.round(this.jsEma * 100) / 100,
       frames: this.frameCount, mode: this.mode, reducedMotion: stageInput.reducedMotion, glow: !!this.glow,
     };
   }
@@ -475,7 +481,7 @@ export class StageEngine {
       this.waveStart = this.time;
       emitStageEvent('theme:wave', { x: ox * this.size.width, y: (1 - oy) * this.size.height, theme });
     }
-    this.readPalette(initial ? 0 : 0.3);
+    this.readPalette(0);
   }
 
   private configureGlow(force = false) {
@@ -556,6 +562,7 @@ export class StageEngine {
     this.frame(dt);
     const work = performance.now() - t0;
     this.jsEma = this.jsEma === 0 ? work : this.jsEma * 0.95 + work * 0.05;
+    if (continuous && interval < 250) this.intervalEma = this.intervalEma === 0 ? interval : this.intervalEma * 0.95 + interval * 0.05;
     this.frameCount++;
     if (!this.readyFired && this.frameCount >= 2) {
       this.readyFired = true;
@@ -580,9 +587,9 @@ export class StageEngine {
 
     // theme
     if (inp.theme !== this.theme) this.readTheme(false);
-    const themeTarget = this.theme === 'light' ? 1 : 0;
-    this.themeMix = reduced ? themeTarget : this.themeMix + (themeTarget - this.themeMix) * (1 - Math.exp(-dt / 0.09));
-    if (Math.abs(this.themeMix - themeTarget) < 0.002) this.themeMix = themeTarget;
+    // The field switches with the DOM in the same frame (a cross-fade through mid-grey would drop text contrast
+    // for its duration); the visible transition is the illumination wave (uWave) travelling outward.
+    this.themeMix = this.theme === 'light' ? 1 : 0;
     u.uThemeMix.value = this.themeMix;
     const wave = u.uWave.value as V3;
     if (this.waveStart >= 0) {

@@ -22,6 +22,30 @@ export function a11yKeyFor(ruleId: string): A11yKey {
   return 'a11y.other';
 }
 
+/** Who is affected, in one plain sentence (no claim beyond what the rule tests). */
+const WHO_AFFECTED: Record<A11yKey, string> = {
+  'a11y.images_alt': 'This affects people who use a screen reader, which reads the page aloud.',
+  'a11y.contrast': 'This affects people with less sharp eyesight, and anyone reading on a phone in bright light.',
+  'a11y.form_labels': 'This affects people who use a screen reader or voice control to fill in forms.',
+  'a11y.document': 'This affects people who use a screen reader, and anyone looking for the page among open tabs or in search results.',
+  'a11y.other': 'This affects people who rely on assistive technology such as screen readers.',
+};
+/** Rule-specific impact and fix where one check covers rules with different consequences. */
+const RULE_TEXT: Record<string, { impact: string; fix: string }> = {
+  'html-has-lang': {
+    impact: 'Screen readers have to guess the language of the page and may read it aloud with the wrong pronunciation.',
+    fix: 'Set the page language (the lang attribute on the page, for example lang="en"), usually a single setting in the theme or site settings.',
+  },
+  'html-lang-valid': {
+    impact: 'Screen readers may read the page aloud with the wrong pronunciation.',
+    fix: 'Correct the page language code (the lang attribute, for example "en", "nl" or "fr-BE") in the theme or site settings.',
+  },
+  'document-title': {
+    impact: 'A page without a title shows no name in the browser tab or in search results, and screen reader users hear no page name when it opens.',
+    fix: 'Give the page a short descriptive title, usually in the page settings or the SEO settings of your site editor.',
+  },
+};
+
 const PLAIN: Record<A11yKey, { what: string; impact: string; fix: string }> = {
   'a11y.images_alt': {
     what: 'images without a text description',
@@ -52,18 +76,22 @@ const PLAIN: Record<A11yKey, { what: string; impact: string; fix: string }> = {
 
 interface Hit { page: PageSnapshot; viewport: Viewport; v: A11yViolation }
 
-const are = (n: number) => (n === 1 ? 'is' : 'are');
 const have = (n: number) => (n === 1 ? 'has' : 'have');
 /** Titles say what a visitor experiences, with the element count from the automated rule. */
 function titleFor(key: A11yKey, ruleId: string, nodes: number, help: string, pages: number): string {
   const onPages = pages > 1 ? ` on ${pages} pages` : '';
   switch (key) {
     case 'a11y.images_alt': return `${plural(nodes, 'image')}${onPages} ${have(nodes)} no text description for screen readers`;
-    case 'a11y.contrast': return `${plural(nodes, 'piece')} of text${onPages} ${are(nodes)} hard to read because of low contrast`;
-    case 'a11y.form_labels': return `${plural(nodes, 'form field')}${onPages} ${have(nodes)} no label for screen readers`;
+    // The rule measures a contrast ratio below the WCAG minimum; how hard that is to read depends on the reader.
+    case 'a11y.contrast': return `${plural(nodes, 'piece')} of text${onPages} ${have(nodes)} less contrast than the accessibility minimum`;
+    case 'a11y.form_labels': return ruleId === 'select-name'
+      ? `${nodes === 1 ? 'A drop-down list' : `${nodes} drop-down lists`}${onPages} in a form ${have(nodes)} no label for screen readers`
+      : `${plural(nodes, 'form field')}${onPages} ${have(nodes)} no label for screen readers`;
     case 'a11y.document': return ruleId === 'document-title'
       ? `${pages > 1 ? `${pages} pages have` : 'A page has'} no title`
-      : pages > 1 ? `${pages} pages do not declare their language correctly` : 'A page does not declare its language correctly';
+      : ruleId === 'html-has-lang'
+        ? (pages > 1 ? `${pages} pages do not say which language they are written in` : 'A page does not say which language it is written in')
+        : (pages > 1 ? `${pages} pages declare their language incorrectly` : 'A page declares its language incorrectly');
     default: return `Automated checks flagged ${plural(nodes, 'element')}${onPages}: ${clip(help, 80).replace(/\.$/, '')}`;
   }
 }
@@ -113,9 +141,9 @@ export const accessibilityDetector: Detector = {
           checkKey: key, category: 'accessibility', fingerprintParts: [key, ruleId],
           severity, confidence: 'confirmed',
           title: titleFor(key, ruleId, nodes, first.v.help, pages.length),
-          explanation: `The automated rule "${clip(first.v.help, 120)}" (${ruleId}) flagged ${plural(nodes, 'element')} on ${listUrls(pages)}. ${PLAIN[key].what.charAt(0).toUpperCase()}${PLAIN[key].what.slice(1)} affect people using screen readers, voice control or zoom. Automated checks cover only part of accessibility; this is not a full audit.`,
-          impact: PLAIN[key].impact,
-          recommendation: `${PLAIN[key].fix} ${key === 'a11y.contrast' || key === 'a11y.other' || key === 'a11y.document' ? WHO.developer : WHO.editor}. Rule explanation: ${first.v.helpUrl}`,
+          explanation: `The automated rule "${clip(first.v.help, 120)}" (${ruleId}) flagged ${plural(nodes, 'element')} on ${listUrls(pages)}. ${WHO_AFFECTED[key]} Automated checks cover only part of accessibility; this is not a full audit.`,
+          impact: RULE_TEXT[ruleId]?.impact ?? PLAIN[key].impact,
+          recommendation: `${RULE_TEXT[ruleId]?.fix ?? PLAIN[key].fix} ${key === 'a11y.contrast' || key === 'a11y.other' || ruleId.startsWith('html-') ? WHO.developer : WHO.editor}. Rule explanation: ${first.v.helpUrl}`,
           difficulty: key === 'a11y.images_alt' || key === 'a11y.form_labels' ? 'easy' : 'moderate',
           pageUrl: first.page.url, viewport: 'both',
           evidence: compact<Evidence>([

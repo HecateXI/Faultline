@@ -21,11 +21,13 @@ export function defaultPort(protocol: string): number {
 }
 
 /**
- * Loopback fixture sites are scannable only in development: SCANNER_ALLOW_LOCAL_FIXTURES=true and
- * 127.0.0.1/localhost on ports 4100-4199. MUST be unset in production.
+ * Loopback fixture sites are scannable only in development: SCANNER_ALLOW_LOCAL_FIXTURES=true (exactly) and
+ * 127.0.0.1/localhost on ports 4100-4199. MUST be unset in production; as a second line of defence the
+ * allowance is ignored whenever NODE_ENV=production, so a leaked development .env cannot open loopback.
  */
 export function isFixtureAllowed(hostname: string, port: number | string | null | undefined): boolean {
   if (process.env.SCANNER_ALLOW_LOCAL_FIXTURES !== 'true') return false;
+  if (process.env.NODE_ENV === 'production') return false;
   const host = cleanHostname(hostname);
   if (host !== '127.0.0.1' && host !== 'localhost') return false;
   const p = typeof port === 'string' ? Number(port) : port;
@@ -87,6 +89,12 @@ export function normalizeTargetUrl(input: string): NormalizeResult {
 
 export type HostVerdict = { ok: true; addresses: string[] } | { ok: false; reason: string };
 
+/** Resolves a host name to every address a socket could connect to (A and AAAA). */
+export type HostLookup = (host: string) => Promise<Array<{ address: string; family: number }>>;
+
+/** getaddrinfo via the libuv thread pool (what a socket would really use, /etc/hosts included). */
+export const systemLookup: HostLookup = (host) => lookup(host, { all: true, verbatim: true });
+
 /**
  * Resolve ALL A/AAAA records (getaddrinfo, i.e. what a socket would really connect to, incl. /etc/hosts)
  * and reject when ANY of them is not a public unicast address. A hostname that mixes one public and one
@@ -95,8 +103,11 @@ export type HostVerdict = { ok: true; addresses: string[] } | { ok: false; reaso
  * DNS rebinding: a name can re-resolve to a different address after this check. Callers in this codebase
  * therefore connect to the returned addresses (pinned lookup in ./http and ./proxy) instead of resolving
  * again. Production must still run the scanner in an isolated container behind an egress-filtering proxy.
+ *
+ * `resolveHost` lets NetworkGuard bound lookups (timeout, concurrency, distinct names per scan); a lookup
+ * that throws becomes `dns_failure:<code>` (never "public").
  */
-export async function assertPublicHost(hostname: string, port?: number): Promise<HostVerdict> {
+export async function assertPublicHost(hostname: string, port?: number, resolveHost: HostLookup = systemLookup): Promise<HostVerdict> {
   const host = cleanHostname(hostname);
   if (!host) return { ok: false, reason: 'empty host' };
   if (isFixtureAllowed(host, port)) return { ok: true, addresses: ['127.0.0.1'] };
@@ -108,7 +119,7 @@ export async function assertPublicHost(hostname: string, port?: number): Promise
   }
   let records: Array<{ address: string; family: number }>;
   try {
-    records = await lookup(host, { all: true, verbatim: true });
+    records = await resolveHost(host);
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code ?? 'DNS_ERROR';
     return { ok: false, reason: `dns_failure:${code}` };

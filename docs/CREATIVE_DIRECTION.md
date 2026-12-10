@@ -1,5 +1,19 @@
 # Creative direction: Controlled Fracture
 
+> **SUPERSEDED VISUALLY (2026-12-10) by [LIQUID_AURORA.md](LIQUID_AURORA.md).** The new identity "Liquid Aurora"
+> replaces this document's look: palette (Paper/Graphite/Beam cyan -> Nocturne/Pearl/turquoise and the aurora),
+> display face (Archivo Expanded -> Mona Sans), the mark (three slipped strata -> the glass ring and aurora
+> ribbon), the hero visual (the wireframe Fault Field -> the particle sculpture on the shared Stage), the "no
+> gradients / no glass / no pills" rules (-> light as gradients, Liquid Glass materials, capsule controls) and
+> the motion vocabulary (fracture/slip -> flowing light, responsive glass).
+>
+> **Still binding from this document**: section 1 (the audit's lessons), the honesty rules (no invented facts,
+> examples labelled, real progress only), the five-act *narrative* of section 5 as content (now told through the
+> eight-scene sequence in LIQUID_AURORA.md section 8), the scan storyboard's honesty constraints (section 7),
+> the calm app/report principle (section 8) and the voice (section 9). Faults still appear as fractures, but as
+> disturbances in the aurora field, not as a cracked paper surface. Sections marked **[superseded]** below are
+> kept for history only.
+
 Date: 2026-12-10. Owner: creative direction / design system. Binding for the marketing site, the scan
 experience, the report and the app. The practical rulebook (tokens, sizes, timings, components) is
 [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). The living reference is the unlinked route `/styleguide`.
@@ -33,7 +47,7 @@ What survives: the copy discipline (plain words, "confirmed / suspected / not te
 numbers), the data in `src/components/marketing/*-data.ts` and `capabilities.ts`, and the fictional
 example business. The visual design is discarded.
 
-## 2. What we took from the references (principles, not layouts)
+## 2. What we took from the references (principles, not layouts) **[superseded: see LIQUID_AURORA.md section 1]**
 
 Studied in headless Chromium (swiftshader) at 1440 x 900, over time and at scroll positions, with the
 cursor moved programmatically across Antigravity's field. Linear's stylesheets were blocked by this
@@ -48,7 +62,7 @@ colours or copy.
 | linear.app | Precision: the hero is the real product UI (an issue with status, priority, members), not an illustration; dense, quiet UI; tight display type; keyboard-first details. | Show the real report as the hero object of Act 4. App UI calm and dense; no illustrations of the product. |
 | stripe.com | Engineering visuals that are animated product demos (a live form, a dashboard table, a particle globe, a radial burst of lines). A live ticking number turns a statistic into instrumentation. Light-weight large type (300) with -0.02 em tracking; two-tone headlines. | Visuals built from the product's own parts (evidence frame, ranked rows, page nodes). Numbers that *move only when real data moves* (we have no real global statistics to tick, so we never fake one). |
 
-## 3. The idea
+## 3. The idea **[superseded visually: faults are now disturbances in the aurora field]**
 
 **Nullora reveals invisible faults.** A website looks whole. Inspected by a diagnostic beam, the surface
 shows hairline fractures; under pressure the fractures displace, the surface breaks into fragments, and
@@ -69,7 +83,7 @@ Rule of meaning: **a fracture is never decoration.** In the app and report it ap
 fault (severity, change, a broken path). On marketing pages it appears in the hero field and in scenes
 that explain what the scanner does.
 
-## 4. Identity in one paragraph
+## 4. Identity in one paragraph **[superseded: palette, type and mark are in LIQUID_AURORA.md sections 3, 6, 7]**
 
 Warm off-white **Paper** and deep **Graphite** carry 95 % of every screen. Cool **Steel** neutrals with a
 faint sheen appear sparingly (instrument chrome, the logo tile, rules). One electric accent, **Beam cyan**,
@@ -86,7 +100,7 @@ It reads as light (phosphor, laser, scanner), which is exactly its job: the beam
 bright cyan cannot carry text on paper, light mode pairs it with a deep teal ink (`accent-ink` #00687A,
 5.5:1 on paper) for links and focus rings, and fills always carry graphite text.
 
-## 5. Homepage narrative: five acts
+## 5. Homepage narrative: five acts **[narrative still valid; visuals superseded by LIQUID_AURORA.md section 8]**
 
 Structure: five acts, each one viewport-sized statement in display type, each with one scene. Scroll drives
 scenes (GSAP ScrollTrigger, `scrub`), but **every act is complete as static, server-rendered HTML**: the
@@ -147,7 +161,7 @@ Global rules for all acts:
 | Mobile | Trace as static SVG, already drawn. |
 | Honesty | Schedules and alert wording must match what exists: email alerts are **Planned** (see `PLANNED_FEATURES`); scheduled scans exist per plan. |
 
-## 6. The Fault Field (hero visual)
+## 6. The Fault Field (hero visual) **[superseded: replaced by the particle sculpture on the Stage]**
 
 A WebGL scene in vanilla three.js with custom GLSL (no React Three Fiber). Client island, lazy-loaded after
 first paint (dynamic import when the hero is in view and the main thread is idle). The hero is fully usable
@@ -207,7 +221,7 @@ unmount; handle `webglcontextlost` by swapping to the static still. Fixed-size c
 explicit height) reserved in SSR markup so nothing shifts when the canvas mounts. The canvas is
 `aria-hidden="true"`; the meaning is in the text.
 
-## 7. The scan experience (storyboard)
+## 7. The scan experience (storyboard) **[honesty rules binding; visuals superseded by LIQUID_AURORA.md section 9]**
 
 The scan form posts to `POST /api/scan {url}`; the visitor lands on `/r/[token]`, which polls
 `GET /api/r/[token]/status`. Every visual change below is driven by a real field of that response; when a

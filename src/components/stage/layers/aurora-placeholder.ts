@@ -46,24 +46,30 @@ void main() {
 
   vec3 field = vec3(0.0);
   float strength = 0.0;
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < 2; i++) {
     float k = float(i);
     float yc = auroraCurtainY(p.x, t, k);
     float dy = p.y - yc;
-    float edge = smoothstep(-0.02, 0.035, dy);
-    float fade = exp(-max(dy, 0.0) * (3.0 + k * 0.9));
-    float rays = fbm(vec3(p.x * (6.5 + k * 2.5) + k * 13.0, p.y * 0.55 - t * 0.018, t * 0.035 + k * 4.0), uOctaves);
-    rays = rays * rays * 1.9;
-    float travel = 0.62 + 0.38 * sin(p.x * 2.6 - t * 0.22 + k * 1.7);
-    float w = (i == 0 ? 1.0 : (i == 1 ? 0.7 : 0.45));
-    float c = edge * fade * (0.28 + rays) * travel * w;
-    vec3 edgeCol = i == 1 ? uAuroraB : mix(uAuroraA, uAuroraB, 0.25 * k);
-    vec3 col = mix(edgeCol, uAuroraC, smoothstep(0.02, 0.34, dy));
-    field += col * c;
-    strength += c;
+    float above = max(dy, 0.0);
+    // crisp lower edge, light rising and fading fast, a faint long tail
+    float edge = smoothstep(-0.010, 0.010, dy);
+    float body = exp(-above * (8.5 - k * 2.5)) + 0.16 * exp(-above * 2.0);
+    // striations: fine in x, stretched in y, leaning slightly, slowly sliding
+    float rx = p.x + above * (0.22 - 0.1 * k);
+    float n = fbm(vec3(rx * (26.0 - k * 8.0) + k * 13.0, above * 1.2 - t * 0.02, t * 0.04 + k * 4.0), uOctaves);
+    float rays = smoothstep(0.38, 0.86, n);
+    // light travels along the curtain: bright segments separated by darkness
+    float seg = smoothstep(0.38, 0.80, vnoise(vec3(p.x * 2.1 - t * 0.06 + k * 9.0, k * 3.0, t * 0.02)));
+    seg = mix(0.06, 1.0, seg);
+    float c = edge * body * (0.12 + 1.25 * rays) * seg * (k == 0.0 ? 1.0 : 0.55);
+    float rim = exp(-pow(dy / 0.010, 2.0)) * seg * seg * (k == 0.0 ? 1.0 : 0.45);
+    vec3 low = mix(uAuroraB, uAuroraA, 0.55 + 0.45 * k);
+    vec3 col = mix(low, uAuroraC, smoothstep(0.02, 0.26, above + 0.06 * k));
+    field += col * c + mix(uAuroraA, uAuroraD, 0.4) * rim * 0.9;
+    strength += c + rim * 0.9;
   }
-  // Light returning from the horizon (depth, not a blob)
-  float horizon = exp(-uv.y * 4.0) * (0.10 + 0.05 * sin(p.x * 1.7 + t * 0.03));
+  // Light returning from the horizon: a breath, not a blob
+  float horizon = exp(-uv.y * 7.0) * (0.035 + 0.02 * sin(p.x * 1.7 + t * 0.03));
   field += mix(uAuroraB, uAuroraA, uv.x) * horizon;
   strength += horizon;
   // Pointer: light gathers toward the cursor
@@ -119,10 +125,11 @@ void main() {
 
   // Nocturne: add light to obsidian, keep below the ceiling (soft knee)
   vec3 darkBase = mix(uDarkDeep, uDarkBg, smoothstep(-0.1, 0.9, uv.y));
+  darkBase += uAuroraC * 0.004 * smoothstep(0.4, 1.0, uv.y);
   darkBase *= 1.0 - 0.35 * smoothstep(0.45, 1.25, length((uv - 0.5) * vec2(aspect, 1.0)));
-  vec3 dark = darkBase + field * 0.20 + uAuroraD * waveRing * 0.10;
+  vec3 dark = darkBase + field * 0.085 + uAuroraD * waveRing * 0.08;
   float L = luma(dark);
-  float knee = uDarkCeiling * 0.6;
+  float knee = uDarkCeiling * 0.55;
   if (L > knee) {
     float over = L - knee;
     float Lc = knee + (uDarkCeiling - knee) * (1.0 - exp(-over / max(uDarkCeiling - knee, 1e-4)));
@@ -131,9 +138,9 @@ void main() {
 
   // Pearl: pale spectral tints on pearl white, never darker than the floor
   vec3 lightBase = mix(uLightDeep, uLightBg, smoothstep(-0.2, 0.7, uv.y));
-  float amt = clamp(strength * 0.32, 0.0, 0.30);
-  vec3 tint = normalize(field + 1e-4) * 1.2;
-  tint = mix(vec3(1.0), clamp(tint, 0.0, 1.0), 0.55);
+  float amt = clamp(strength * 0.5, 0.0, 0.42);
+  vec3 tint = normalize(field + 1e-4) * 1.25;
+  tint = mix(vec3(1.0), clamp(tint, 0.0, 1.0), 0.7);
   vec3 light = lightBase * mix(vec3(1.0), tint, amt);
   light += vec3(0.75, 0.95, 1.0) * waveRing * 0.06;
   float Ll = luma(light);
@@ -180,7 +187,7 @@ export function createAuroraPlaceholder(): StageLayer {
     id: 'aurora',
     order: 0,
     modes: ['full', 'calm'],
-    init(c) {
+    async init(c) {
       ctx = c;
       const { ceiling, floor } = readColors();
       material = new THREE.ShaderMaterial({
@@ -197,6 +204,7 @@ export function createAuroraPlaceholder(): StageLayer {
       });
       mesh = ctx.fullscreen(material);
       rt = ctx.renderTarget(ctx.tier.renderScale);
+      await ctx.compile(mesh);
     },
     setTier(tier: TierSettings) {
       material.uniforms.uOctaves.value = tier.octaves;

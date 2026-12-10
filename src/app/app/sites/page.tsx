@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { requestTime } from '@/components/app/format';
 import { PageTitle } from '@/components/app/section';
 import { SitesTable } from '@/components/app/sites/sites-list';
 import { IconGlobe, IconPlus } from '@/components/icons';
@@ -21,7 +22,7 @@ export default async function SitesPage({ searchParams }: { searchParams: Promis
   const plan = PLANS[s.org.plan];
   const active = archived ? other.length : sites.length;
   const canManage = hasRole(s.org.role, 'admin');
-  const now = Date.now();
+  const now = requestTime();
   const archivedCount = archived ? sites.length : other.length;
 
   return (

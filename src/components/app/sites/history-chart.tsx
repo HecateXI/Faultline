@@ -17,7 +17,11 @@ const DAY = 864e5;
 export function ScoreHistoryChart({ history, now, className }: { history: HistoryPoint[]; now: number; className?: string }) {
   const times = history.map((h) => Date.parse(h.at));
   const first = times.length ? Math.min(...times) : now - 7 * DAY;
-  const span = Math.max(7 * DAY, (now - first) * 1.06);
+  // A site first scanned today gets a one-day axis in hours, not a week of empty baseline.
+  const span = now - first < 0.8 * DAY ? DAY : Math.max(7 * DAY, (now - first) * 1.06);
+  const hours = span === DAY;
+  const tick = (t: number) => (hours ? new Date(t).toISOString().slice(11, 16) : shortDate(new Date(t).toISOString()));
+  const scored = history.filter((h) => h.score !== null).length;
   const start = now - span;
   const x = (t: number) => ((t - start) / span) * 100;
   const y = (score: number) => 100 - score; // 0..100 in % of the plot height
@@ -76,15 +80,16 @@ export function ScoreHistoryChart({ history, now, className }: { history: Histor
         </div>
       </div>
       <div className="relative mt-2 ml-10 h-4" aria-hidden="true">
-        {ticks.map((t, i) => <span key={i} className={cn('diag absolute text-ink-3', i > 0 && '-translate-x-1/2')} style={{ left: `${((t - start) / span) * 100}%` }}>{shortDate(new Date(t).toISOString())}</span>)}
+        {ticks.map((t, i) => <span key={i} className={cn('diag absolute text-ink-3', i > 0 && '-translate-x-1/2')} style={{ left: `${((t - start) / span) * 100}%` }}>{tick(t)}</span>)}
         <span className="diag absolute right-0 text-ink-3">now</span>
       </div>
       <figcaption className="mt-3 ml-10 flex flex-wrap gap-x-5 gap-y-1 text-2xs text-ink-3">
         <span className="flex items-center gap-1.5"><span className="size-[7px] bg-ink" />completed scan</span>
         <span className="flex items-center gap-1.5"><span className="inline-block h-[2px] w-4 bg-critical" />dropped 5 points or more</span>
         <span className="flex items-center gap-1.5"><span className="size-2 border border-dashed border-untested" />scan without a score (gap)</span>
-        <span>Bands: 85 healthy, 70 needs attention, 50 at risk</span>
+        <span>Bands: 85 healthy, 70 needs attention, 50 at risk{hours ? '. Times in UTC' : ''}</span>
       </figcaption>
+      {scored === 1 && <p className="mt-2 ml-10 text-xs text-ink-2">One reading so far. The line starts with the next scan; a weekly or daily schedule keeps it going.</p>}
       <table className="sr-only">
         <caption>Health score per scan, oldest first</caption>
         <thead><tr><th scope="col">Date</th><th scope="col">Score</th></tr></thead>

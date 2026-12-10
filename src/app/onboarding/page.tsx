@@ -34,7 +34,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   const plan = s.org ? PLANS[s.org.plan] : PLANS.free;
 
   return (
-    <div className="mx-auto grid max-w-content gap-x-16 gap-y-10 px-5 pt-10 pb-20 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:pt-20">
+    <div className="mx-auto grid max-w-content gap-x-16 gap-y-8 px-4 pt-8 pb-20 sm:px-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:pt-16">
       {/* step rail */}
       <div>
         <ol className="flex gap-2 lg:flex-col lg:gap-0" aria-label="Setup steps">
@@ -59,13 +59,14 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
         <p className="mt-8 hidden max-w-xs text-sm text-ink-3 lg:block">Three short steps. Nothing is scanned until you press the button in the last one.</p>
       </div>
 
-      <div className="max-w-xl">
+      <div className="onb-card max-w-2xl rounded-2xl px-5 py-7 sm:px-9 sm:py-9">
         {step === 'org' && (
           <>
             <h1 className="display-s text-ink">{wantsNewOrg && s.org ? 'Create another workspace' : 'Set up your workspace'}</h1>
             <p className="mt-3 mb-9 text-base text-ink-2">A workspace holds your websites, their scans and issues, and the people who can see them.</p>
             <OrgForm action={createOrgAction} defaultName="" />
             {wantsNewOrg && s.org && <p className="mt-6 text-sm text-ink-3"><Link href="/app" className="link">Back to {s.org.name}</Link></p>}
+            {!s.org && <p className="mt-8 text-xs text-ink-3">Changed your mind? <Link href="/onboarding/account" className="link">Delete your account</Link>.</p>}
           </>
         )}
 

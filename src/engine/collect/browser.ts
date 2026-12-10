@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs';
 import { chromium, type Browser, type BrowserContext, type Page, type Request, type Response } from 'playwright';
 import { BRAND } from '@/lib/brand';
 import { ENGINE_VERSION, VIEWPORTS, type ConsoleEntry, type FailedRequest, type Viewport } from '../types';
@@ -8,6 +9,65 @@ import { pageInitScript } from './inpage';
 const MAX_CONSOLE = 40;
 const MAX_FAILED = 100;
 const MAX_PAGE_ERRORS = 30;
+
+/**
+ * Request budgets per view (one URL in one viewport, its frames included). Real pages stay far below them (a heavy
+ * WordPress home page makes roughly 150-250 requests, a handful of iframes and analytics beacons); they exist so a
+ * hostile page cannot use the scanner as a request generator against a third party (thousands of images, iframes
+ * or POSTs aimed at someone else). Requests over budget are refused before they leave and recorded as guard
+ * blocks, which the analyzer never reports as the site's own failures.
+ */
+export const VIEW_BUDGET = { requests: 1500, perHost: 300, nonGet: 20, subframes: 30 } as const;
+
+/**
+ * Chromium keeps only the LAST --disable-features switch, so ours must repeat Playwright's own list (see
+ * playwright-core chromiumSwitches) or it silently re-enables what Playwright turns off (HttpsUpgrades, PaintHolding,
+ * ThirdPartyStoragePartitioning, BlockOriginHeaderModificationOnRedirect ...). tests/engine/security checks that this
+ * list still contains every feature the installed Playwright disables.
+ */
+export const PLAYWRIGHT_DISABLED_FEATURES = [
+  'AvoidUnnecessaryBeforeUnloadCheckSync', 'DestroyProfileOnBrowserClose', 'DialMediaRouteProvider', 'GlobalMediaControls', 'HttpsUpgrades',
+  'LensOverlay', 'MediaRouter', 'PaintHolding', 'ThirdPartyStoragePartitioning', 'BlockOriginHeaderModificationOnRedirect', 'Translate',
+  'AutoDeElevate', 'OptimizationHints', 'msForceBrowserSignIn', 'msEdgeUpdateLaunchServicesPreferredVersion',
+];
+/** Ours on top: no background traffic, no prerendering of pages the scanner did not ask for. */
+export const SCANNER_DISABLED_FEATURES = ['InterestFeedContentSuggestions', 'AutofillServerCommunication', 'Prerender2'];
+
+/**
+ * Runs in every frame (iframes included) before the site's scripts; both overrides are frozen so neither the page
+ * nor another realm of it can restore them.
+ *  - Service workers: Playwright's serviceWorkers:'block' only overwrites navigator.serviceWorker.register on the
+ *    instance, which ServiceWorkerContainer.prototype.register.call(...) bypasses. A registered worker runs outside
+ *    our request routing (no budgets, no bot token in its User-Agent) and outlives the page.
+ *  - window.open returns null, exactly what a real browser's popup blocker does for a window opened without a
+ *    click (headless Chromium has no popup blocker, and the scanner never clicks). Otherwise a page could open
+ *    about:blank and document.write() into it: Chromium sends that window's requests before Playwright can route
+ *    them or apply our User-Agent, i.e. unrouted and anonymous.
+ */
+export const PASSIVE_INIT_SCRIPT = `(() => {
+  try {
+    if (typeof ServiceWorkerContainer !== 'undefined') {
+      const deny = function register() { return Promise.reject(new DOMException('Service workers are disabled during this scan.', 'SecurityError')); };
+      Object.defineProperty(ServiceWorkerContainer.prototype, 'register', { value: deny, writable: false, configurable: false });
+    }
+  } catch (e) { /* already frozen */ }
+  try {
+    const open = function open() { return null; };
+    Object.defineProperty(window, 'open', { value: open, writable: false, configurable: false });
+  } catch (e) { /* already frozen */ }
+})();`;
+
+/** Linux: PIDs of processes whose command line contains `marker` (our per-scan proxy address). */
+export function pidsWithMarker(marker: string): number[] {
+  const out: number[] = [];
+  let entries: string[] = [];
+  try { entries = readdirSync('/proc'); } catch { return out; } // not Linux: nothing to find
+  for (const e of entries) {
+    if (!/^\d+$/.test(e) || Number(e) === process.pid) continue;
+    try { if (readFileSync(`/proc/${e}/cmdline`, 'utf8').includes(marker)) out.push(Number(e)); } catch { /* gone */ }
+  }
+  return out;
+}
 
 function hostAndPort(url: string): { host: string; port: number } | null {
   try {
@@ -55,6 +115,7 @@ export class ViewRecorder {
   private resolveMainBlocked!: () => void;
   private handled = new WeakSet<Request>();
   private seenFailures = new Set<string>();
+  private spent = { requests: 0, nonGet: 0, subframes: 0, perHost: new Map<string, number>() };
   active = true;
 
   constructor(private readonly page: Page, private readonly guard: NetworkGuard) {
@@ -75,6 +136,28 @@ export class ViewRecorder {
     if (this.seenFailures.has(key)) return;
     this.seenFailures.add(key);
     this.failedRequests.push(entry);
+  }
+
+  /**
+   * Count a request against this view's budgets (VIEW_BUDGET); returns why it must be refused, or null.
+   * Only requests that would leave the browser are counted (data:/blob: are not).
+   */
+  spend(req: Request, url: string, method: string): string | null {
+    let host = '';
+    try { host = new URL(url).host; } catch { /* invalid: refused elsewhere */ }
+    let subframe = false;
+    try { subframe = req.isNavigationRequest() && req.frame() !== this.page.mainFrame(); } catch { /* detached */ }
+    const nonGet = method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS';
+    const perHost = (this.spent.perHost.get(host) ?? 0) + 1;
+    if (this.spent.requests >= VIEW_BUDGET.requests) return `more than ${VIEW_BUDGET.requests} requests from one page`;
+    if (perHost > VIEW_BUDGET.perHost) return `more than ${VIEW_BUDGET.perHost} requests from one page to ${host}`;
+    if (nonGet && this.spent.nonGet >= VIEW_BUDGET.nonGet) return `more than ${VIEW_BUDGET.nonGet} ${method} requests from one page`;
+    if (subframe && this.spent.subframes >= VIEW_BUDGET.subframes) return `more than ${VIEW_BUDGET.subframes} frames in one page`;
+    this.spent.requests++;
+    this.spent.perHost.set(host, perHost);
+    if (nonGet) this.spent.nonGet++;
+    if (subframe) this.spent.subframes++;
+    return null;
   }
 
   /** Did our route handler refuse this request (guard or passivity rule)? */
@@ -106,7 +189,9 @@ export class ViewRecorder {
     const rawFailure = req.failure()?.errorText ?? 'failed';
     const failure = explainTunnelFailure(this.guard, req.url(), rawFailure) ?? rawFailure;
     if (/ERR_ABORTED/.test(failure) && req.resourceType() !== 'document') return; // cancelled by the page itself (navigation, lazy image swap)
-    const byGuard = /ERR_TUNNEL_CONNECTION_FAILED|ERR_BLOCKED_BY_CLIENT/.test(failure) && this.guard.wasBlocked(req.url());
+    // The guard refused this host:port during the scan (e.g. a redirect hop answered by our proxy): whatever error
+    // Chromium reports (tunnel failure, ERR_FAILED for CORS fetches, ERR_BLOCKED_BY_CLIENT), it is our block.
+    const byGuard = this.guard.wasBlocked(req.url()) && /ERR_TUNNEL_CONNECTION_FAILED|ERR_BLOCKED_BY_CLIENT|ERR_FAILED|ERR_ACCESS_DENIED|ERR_ABORTED/.test(failure);
     this.pushFailure({ url: req.url().slice(0, 1000), resourceType: req.resourceType(), status: null, failure, sameOrigin: this.sameOrigin(req.url()), ...(byGuard ? { blockedByGuard: true } : {}) });
   }
 
@@ -196,6 +281,7 @@ export async function launchScanBrowser(guard: NetworkGuard, viewports: Viewport
       // Playwright's own handlers would kill every browser, i.e. every running scan, on the first signal.
       // Browsers are still killed when the process really exits (Playwright's 'exit' hook stays installed).
       handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false,
+      timeout: 30_000,
       proxy: { server: proxy.server, username: proxy.username, password: proxy.password },
       args: [
         // Send loopback traffic through the guard proxy too (Chromium bypasses proxies for loopback by default;
@@ -209,12 +295,16 @@ export async function launchScanBrowser(guard: NetworkGuard, viewports: Viewport
         '--disable-background-networking',
         '--disable-component-update',
         '--disable-domain-reliability',
-        '--disable-features=MediaRouter,OptimizationHints,InterestFeedContentSuggestions,AutofillServerCommunication,Translate',
+        `--disable-features=${[...PLAYWRIGHT_DISABLED_FEATURES, ...SCANNER_DISABLED_FEATURES].join(',')}`,
+        // A hostile page that hoards memory hits this V8 heap limit and loses its own renderer (reported as a page
+        // that could not be read) instead of pushing the scan host into swap or the OOM killer.
+        '--js-flags=--max-old-space-size=1024',
         '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
         '--webrtc-ip-handling-policy=disable_non_proxied_udp',
       ],
     });
     const b = browser;
+    let closing: Promise<void> | null = null;
     let crashed = false;
     b.on('disconnected', () => { crashed = true; });
     const version = b.version();
@@ -231,6 +321,7 @@ export async function launchScanBrowser(guard: NetworkGuard, viewports: Viewport
       ctx.setDefaultTimeout(15_000);
       ctx.setDefaultNavigationTimeout(20_000);
       await ctx.addInitScript({ content: `(() => { const __name = (f) => f; (${pageInitScript.toString()})(); })();` });
+      await ctx.addInitScript({ content: PASSIVE_INIT_SCRIPT });
       await ctx.route('**/*', async (route) => {
         const req = route.request();
         const url = req.url();
@@ -253,14 +344,26 @@ export async function launchScanBrowser(guard: NetworkGuard, viewports: Viewport
         if (protocol === 'data:' || protocol === 'blob:') return route.continue().catch(() => undefined); // in-memory, no network
         if (protocol !== 'http:' && protocol !== 'https:') return block(`scheme ${protocol} not allowed`, false);
         const method = req.method().toUpperCase();
+        // Passivity and non-GET requests (decision):
+        //  - A NAVIGATION that is not GET/HEAD is a form submission (by a script or otherwise, in the page, an iframe or
+        //    a new window). It is always refused: a passive scan never submits a form.
+        //  - Non-GET SUBRESOURCE requests the page's own scripts send on load (analytics beacons, consent pings, GraphQL
+        //    reads via POST) are allowed: every visitor's browser sends them, refusing them would change what the page
+        //    renders (and create false findings), cross-origin ones still need the target's CORS consent, and they are
+        //    the site's requests, never ours. They are capped per view (VIEW_BUDGET.nonGet) so a page cannot turn the
+        //    scanner into a POST generator. The scanner itself only ever navigates with GET and checks links with
+        //    HEAD/GET (src/engine/safety/http.ts refuses anything else).
         if (req.isNavigationRequest() && method !== 'GET' && method !== 'HEAD') {
           return block(`${method} navigation (form submission) not allowed in a passive scan`, false);
         }
         // A window the site opened itself (window.open, a script-clicked target=_blank link) is not ours: we never
-        // asked for it, so its navigation is refused before any request leaves; the page is closed below.
-        // Playwright cannot name the frame of a popup's first navigation (req.frame() throws, so page is null),
-        // while our own pages and their iframes always resolve, cross-origin and after redirects included.
-        if (!rec && req.isNavigationRequest()) return block('navigation in a window the site opened', false);
+        // asked for it, so nothing it requests may leave (its first navigation, and anything a script writes into
+        // its about:blank document, which Chromium sends before our User-Agent is applied to the new window). The
+        // window is closed below. Playwright cannot name the frame of a popup's first navigation (req.frame() throws,
+        // so page is null), while our own pages and their iframes and workers always resolve.
+        if (!rec) return block(req.isNavigationRequest() ? 'navigation in a window the site opened' : 'request from a window the site opened', false);
+        const overBudget = rec.spend(req, url, method);
+        if (overBudget) return block(overBudget, false);
         const verdict = await guard.checkUrl(url);
         if (!verdict.ok) {
           if (verdict.dnsFailure) return route.abort('namenotresolved').catch(() => undefined);
@@ -308,9 +411,18 @@ export async function launchScanBrowser(guard: NetworkGuard, viewports: Viewport
         });
         return { page, recorder };
       },
-      async close() {
-        await Promise.race([b.close().catch(() => undefined), new Promise((r) => setTimeout(r, 10_000).unref())]);
-        await proxy.close();
+      close() {
+        // Idempotent (the deadline watchdog and the normal path may both call it). If Chromium does not shut down
+        // in time, its processes are killed: a scan must never leave a browser behind.
+        if (!closing) {
+          closing = (async () => {
+            const marker = `--proxy-server=${proxy.server}`;
+            const closed = await Promise.race([b.close().then(() => true, () => true), new Promise<boolean>((r) => setTimeout(() => r(false), 10_000).unref())]);
+            if (!closed) for (const pid of pidsWithMarker(marker)) { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } }
+            await proxy.close();
+          })();
+        }
+        return closing;
       },
     };
   } catch (e) {

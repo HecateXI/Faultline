@@ -1,9 +1,9 @@
 import type { CheckResult, Detector, Evidence, FindingDraft, FormPurpose, InteractiveRef, PageSnapshot, Viewport } from '../../types';
 import {
-  WHO, clean, clip, cmpStr, compact, controlShot, ctaCandidates, getCtx, isLoaded, isSoft404, listPlaces, mkCheck, normUrl, pageShot, parseUrl, placeOf,
+  WHO, clean, clip, cmpStr, compact, controlShot, ctaCandidates, getCtx, isLoaded, isSoft404, isTemporaryStatus, listPlaces, mkCheck, navErrorWords, normUrl, pageShot, parseUrl, placeOf,
   pathOf, plural, q, shortUrl, statusFromFindings, uniq, verb, viewsOf, type Ctx,
 } from '../util';
-import { mailtoProblem, telProblem } from './links';
+import { isNonSectionFragment, mailtoProblem, telProblem } from './links';
 
 const FORM_PURPOSES: FormPurpose[] = ['contact', 'quote', 'booking', 'checkout'];
 /** Field types for which a browser sends the form when Enter is pressed (HTML "implicit submission"). */
@@ -11,37 +11,45 @@ const IMPLICIT_SUBMIT_TYPES = new Set(['text', 'search', 'url', 'tel', 'email', 
 const CONTACT_WORDS = /\bcontact|get in touch|reach us|enquir|inquir|kontakt/i;
 const PURPOSE_GOAL: Record<string, string> = { booking: 'book', quote: 'ask for a quote', checkout: 'pay', contact: 'get in touch' };
 
-function hasContactMethod(p: PageSnapshot): { phones: number; emails: number; links: number; forms: number } {
+/** Messaging apps a customer can write to directly (WhatsApp, Messenger, Telegram, Signal, SMS). */
+const MESSAGING_LINK = /^(?:sms|whatsapp|viber|signal|tg):|^https?:\/\/(?:www\.)?(?:wa\.me|api\.whatsapp\.com|chat\.whatsapp\.com|m\.me|t\.me|signal\.me)\//i;
+
+interface ContactMethods { phones: number; emails: number; links: number; messaging: number; forms: number }
+function hasContactMethod(p: PageSnapshot): ContactMethods {
   return {
     phones: p.facts.phones.length,
     emails: p.facts.emails.length,
     links: p.links.filter((l) => (l.kind === 'tel' && !telProblem(l.rawHref ?? l.href)) || (l.kind === 'mailto' && !mailtoProblem(l.rawHref ?? l.href))).length,
+    messaging: p.links.filter((l) => MESSAGING_LINK.test(clean(l.rawHref ?? l.href)) || MESSAGING_LINK.test(clean(l.href))).length,
     // A form only counts as a way to get in touch when a visitor can send it (or it is an embedded form tool).
     forms: p.forms.filter((f) => !!f.embeddedProvider || (FORM_PURPOSES.includes(f.purpose) && f.hasSubmitControl)).length,
   };
 }
-const total = (m: { phones: number; emails: number; links: number; forms: number }) => m.phones + m.emails + m.links + m.forms;
+const total = (m: ContactMethods) => m.phones + m.emails + m.links + m.messaging + m.forms;
 
 function contactChecks(ctx: Ctx, checks: CheckResult[], findings: FindingDraft[]) {
   const home = ctx.home;
   const perPage = ctx.loaded.map((p) => ({ p, m: hasContactMethod(p) }));
   const withMethod = perPage.filter((x) => total(x.m) > 0);
+  // A street address is a way to find the business, not to ask it something: it does not pass this check, but it
+  // does mean "no way to contact you at all" would overstate what we found.
+  const withAddress = ctx.loaded.filter((p) => p.facts.addresses.length > 0);
 
   /* ---- contact_method_present */
   if (ctx.loaded.length === 0) {
     checks.push(mkCheck('journeys.contact_method_present', 'untested', 'No page loaded, so we could not look for contact details.'));
   } else if (withMethod.length > 0) {
-    const sum = withMethod.reduce((a, x) => ({ phones: a.phones + x.m.phones, emails: a.emails + x.m.emails, links: a.links + x.m.links, forms: a.forms + x.m.forms }), { phones: 0, emails: 0, links: 0, forms: 0 });
-    const kinds = compact([sum.phones || sum.links ? 'phone' : null, sum.emails ? 'email' : null, sum.forms ? 'form' : null]);
+    const sum = withMethod.reduce((a, x) => ({ phones: a.phones + x.m.phones, emails: a.emails + x.m.emails, links: a.links + x.m.links, messaging: a.messaging + x.m.messaging, forms: a.forms + x.m.forms }), { phones: 0, emails: 0, links: 0, messaging: 0, forms: 0 });
+    const kinds = compact([sum.phones || sum.links ? 'phone' : null, sum.emails ? 'email' : null, sum.messaging ? 'messaging app' : null, sum.forms ? 'form' : null]);
     checks.push(mkCheck('journeys.contact_method_present', 'passed', `We found a way to get in touch (${kinds.join(', ') || 'call or email link'}) on ${plural(withMethod.length, 'page')}.`,
-      { pagesWithContactMethod: withMethod.length, phoneMentions: sum.phones, emailMentions: sum.emails, callOrEmailLinks: sum.links, forms: sum.forms }));
+      { pagesWithContactMethod: withMethod.length, phoneMentions: sum.phones, emailMentions: sum.emails, callOrEmailLinks: sum.links, messagingLinks: sum.messaging, forms: sum.forms }));
   } else {
     const limited = ctx.snapshot.limitsHit.length > 0;
     findings.push({
       checkKey: 'journeys.contact_method_present', category: 'journeys', fingerprintParts: ['journeys.contact_method_present'],
       severity: 'high', confidence: 'suspected',
-      title: 'We could not find any way for a customer to contact you',
-      explanation: `On the ${plural(ctx.loaded.length, 'page')} we visited we found no phone number, no email address, no call or email link and no contact or booking form.${limited ? ' The scan reached its page limit, so contact details may exist on pages we did not visit.' : ''} Details shown only inside a picture cannot be read by our scanner, so please check by eye.`,
+      title: withAddress.length ? 'We could not find a phone number, email address or contact form on your site' : 'We could not find any way for a customer to contact you',
+      explanation: `On the ${plural(ctx.loaded.length, 'page')} we visited we found no phone number, no email address, no call, email or messaging link and no contact or booking form that can be sent${withAddress.length ? ` (we did find a street address, on ${listPlaces(withAddress)}, so visitors can find you, but not ask you anything before they come)` : ''}.${limited ? ' The scan reached its page limit, so contact details may exist on pages we did not visit.' : ''} Details shown only inside a picture, and forms embedded from a service we do not recognise, cannot be read by our scanner, so please check by eye.`,
       impact: 'A visitor who wants to ask a question or buy has no obvious way to reach you and may turn to a competitor.',
       recommendation: `Add your phone number and email address as text (not only as a picture) to the header or footer, and link a contact page from the menu. ${WHO.editor}.`,
       difficulty: 'easy', ...(home ? { pageUrl: home.url } : {}), viewport: 'both',
@@ -88,11 +96,13 @@ function contactChecks(ctx: Ctx, checks: CheckResult[], findings: FindingDraft[]
     const destUrl = brokenPages[0]?.url ?? brokenLinks[0]!.href;
     const r = ctx.resolve(destUrl, true);
     const link = brokenLinks.find((l) => normUrl(l.href) === normUrl(destUrl)) ?? brokenLinks[0];
+    // "Temporarily unavailable" or no answer at all can be a passing outage: suspected, not a confirmed dead end.
+    const uncertain = r.status === null || isTemporaryStatus(r.status);
     findings.push({
       checkKey: 'journeys.contact_reachable', category: 'journeys', fingerprintParts: ['journeys.contact_reachable'],
-      severity: 'critical', confidence: 'confirmed',
-      title: 'Customers cannot reach your contact page: it shows an error',
-      explanation: `The contact page at ${shortUrl(destUrl)} ${r.status !== null ? `answered with error ${r.status}` : `could not be opened (${clip(r.error ?? 'no response', 80)})`}${link ? ` when reached through the link ${q(link.text || 'contact')} on the home page` : ''}. We also found no phone number, email address or form on the home page itself.`,
+      severity: uncertain ? 'high' : 'critical', confidence: uncertain ? 'suspected' : 'confirmed',
+      title: uncertain ? 'Your contact page did not open when we tried it' : 'Customers cannot reach your contact page: it shows an error',
+      explanation: `The contact page at ${shortUrl(destUrl)} ${r.status !== null ? `answered with error ${r.status}` : `could not be opened: ${navErrorWords(r.error)}`}${link ? ` when reached through the link ${q(link.text || 'contact')} on the home page` : ''}. We also found no phone number, email address or form on the home page itself.${uncertain ? ' This kind of failure can be temporary, so please open the contact page yourself.' : ''}`,
       impact: 'A visitor who wants to get in touch follows the contact link and hits a dead end, with no other contact details in sight. Enquiries may be lost without you ever knowing.',
       recommendation: `Restore the contact page or point the menu link at the right address, and consider adding your phone number and email to the footer so they are on every page. ${WHO.editor}.`,
       difficulty: 'easy', pageUrl: home.url, viewport: 'both',
@@ -103,7 +113,7 @@ function contactChecks(ctx: Ctx, checks: CheckResult[], findings: FindingDraft[]
       reproSteps: [`Open ${home.url}.`, link ? `Click ${q(link.text || 'the contact link')}.` : `Open ${destUrl}.`, 'An error appears instead of the contact page.'],
       affectedCount: 1,
     });
-    checks.push(mkCheck('journeys.contact_reachable', 'failed', 'The contact page linked from the home page shows an error, and the home page has no contact details of its own.', details));
+    checks.push(mkCheck('journeys.contact_reachable', uncertain ? 'suspected' : 'failed', `The contact page linked from the home page ${uncertain ? 'did not open when we tried it' : 'shows an error'}, and the home page has no contact details of its own.`, details));
     return;
   }
   if (contactPages.some((p) => !isLoaded(p))) {
@@ -119,7 +129,7 @@ function contactChecks(ctx: Ctx, checks: CheckResult[], findings: FindingDraft[]
   findings.push({
     checkKey: 'journeys.contact_reachable', category: 'journeys', fingerprintParts: ['journeys.contact_reachable'],
     severity: 'medium', confidence: 'suspected',
-    title: 'Your contact details are hard to find from the home page',
+    title: 'We found no path from your home page to your contact details',
     explanation: `The home page shows no phone number, email address or form, and we found no link from it to a contact page. ${deeper}. Menus that only open after a click can hide links from our scanner, so please check by eye.`,
     impact: 'Visitors who cannot see how to reach you within a few seconds often leave rather than search for it.',
     recommendation: `Add a clearly named "Contact" link to the main menu and put your phone number or email in the header or footer. ${WHO.editor}.`,
@@ -141,21 +151,21 @@ function judgeCta(ctx: Ctx, p: PageSnapshot, c: InteractiveRef): Omit<CtaHit, 'p
   const none = { dest: null, status: null, error: null, method: 'GET' };
   const href = clean(c.href);
   if (!href || /^javascript:/i.test(href)) {
-    return c.deadControlHint ? { ...none, state: 'dead', why: 'no destination and no detectable action' } : { ...none, state: 'unverified', why: 'works through a script; we do not click buttons' };
+    return c.deadControlHint ? { ...none, state: 'dead', why: 'has no destination and no action we could detect' } : { ...none, state: 'unverified', why: 'works through a script; we do not click buttons' };
   }
   if (/^tel:/i.test(href)) return { ...none, state: telProblem(href) ? 'unverified' : 'ok', why: 'call link' };
   if (/^mailto:/i.test(href)) return { ...none, state: mailtoProblem(href) ? 'unverified' : 'ok', why: 'email link' };
   const abs = parseUrl(href, p.finalUrl || p.url);
-  if (!abs || !/^https?:$/.test(abs.protocol)) return { ...none, state: c.deadControlHint ? 'dead' : 'unverified', why: 'destination could not be read' };
+  if (!abs || !/^https?:$/.test(abs.protocol)) return { ...none, state: c.deadControlHint ? 'dead' : 'unverified', why: 'has a destination we could not read' };
   const samePage = normUrl(abs.href) === normUrl(p.finalUrl || p.url) || normUrl(abs.href) === normUrl(p.url);
   if (samePage) {
     if (abs.hash && abs.hash !== '#') {
       const anchor = p.links.find((l) => l.kind === 'anchor' && (l.rawHref ?? l.href).endsWith(abs.hash));
-      if (anchor && anchor.anchorTargetExists === false) return { ...none, dest: abs.href, state: 'dead', why: `jumps to "${clip(abs.hash, 40)}", a section that is not on the page` };
+      if (anchor && anchor.anchorTargetExists === false && !isNonSectionFragment(abs.hash)) return { ...none, dest: abs.href, state: 'dead', why: `jumps to "${clip(abs.hash, 40)}", a section that is not on the page, so nothing visible happens` };
       return { ...none, dest: abs.href, state: anchor?.anchorTargetExists ? 'ok' : 'unverified', why: 'jumps to a section of the same page' };
     }
     // A button that points at the page it is on works as long as that page loads (it did: we are on it).
-    return c.deadControlHint ? { ...none, state: 'dead', why: 'only links back to the same page' } : { ...none, dest: abs.href, status: p.status, method: 'BROWSER', state: 'ok', why: 'links to this page, which loads' };
+    return c.deadControlHint ? { ...none, state: 'dead', why: 'only points back to the page it is on (an empty "#" link), so pressing it takes the visitor nowhere' } : { ...none, dest: abs.href, status: p.status, method: 'BROWSER', state: 'ok', why: 'links to this page, which loads' };
   }
   const r = ctx.resolve(abs.href, ctx.isInternal(abs.href));
   const base = { dest: abs.href, status: r.status, error: r.error, method: r.method };
@@ -199,19 +209,37 @@ function ctaCheck(ctx: Ctx, checks: CheckResult[], findings: FindingDraft[]) {
     const viewport: Viewport | 'both' = uniq(hits.map((x) => x.viewport)).length > 1 ? 'both' : h.viewport;
     const shot = controlShot(h.page, h.viewport, h.control, `The ${q(text)} button`);
     if (h.state === 'broken') {
+      // Certain only when the answer is a definite error a customer would get too. A checkout step is opened by us
+      // with an empty basket (we never add products), "temporarily unavailable" is temporary by definition, and a
+      // destination that did not answer at all may have been briefly down: those are suspected.
+      const target = h.dest ? ctx.pageByUrl.get(normUrl(h.dest)) : undefined;
+      const emptyBasket = (h.control.purpose === 'checkout' || target?.pageType === 'checkout') && h.status !== null && h.status >= 500;
+      const temporary = isTemporaryStatus(h.status);
+      const noAnswer = h.status === null;
+      const uncertain = emptyBasket || temporary || noAnswer;
+      const answer = h.status !== null ? `the server answered with error ${h.status}` : `it could not be opened: ${navErrorWords(h.error)}`;
       own.push({
         checkKey: 'journeys.primary_cta_works', category: 'journeys', fingerprintParts: ['journeys.primary_cta_works', h.control.purpose, text],
-        severity: 'critical', confidence: 'confirmed',
-        title: `${q(text)} leads to ${h.status !== null ? `an error page (${h.status})` : 'a page that does not open'}`,
-        explanation: `The ${q(text)} button on ${listPlaces(hits.map((x) => x.page))} points to ${shortUrl(h.dest ?? '')}. When we requested that address ${h.status !== null ? `the server answered with error ${h.status}` : `it could not be opened (${clip(h.error ?? 'no response', 80)})`}. We followed the link only; nothing was submitted.`,
-        impact: `This is the button customers press when they are ready to ${goal}. Each one who presses it reaches an error instead, and most will not try a second time.`,
-        recommendation: `Point the button at the correct, working address, or restore the page it should open. Then press it yourself on a phone and a computer to confirm. ${WHO.editor}.`,
+        severity: uncertain ? 'high' : 'critical', confidence: uncertain ? 'suspected' : 'confirmed',
+        title: uncertain
+          ? `${q(text)} led to ${h.status !== null ? `an error page (${h.status})` : 'a page that did not open'} when we tried it`
+          : `${q(text)} leads to ${h.status !== null ? `an error page (${h.status})` : 'a page that does not open'}`,
+        explanation: `The ${q(text)} button on ${listPlaces(hits.map((x) => x.page))} points to ${shortUrl(h.dest ?? '')}. When we requested that address ${answer}. We followed the link only; nothing was submitted.`
+          + (emptyBasket ? ' We never add anything to a basket during a scan, so we opened this step with an empty basket; a customer with items in the basket may or may not get the same error, so please test a purchase yourself.'
+            : temporary ? ' This answer means the server could not deliver the page at that moment, which is often temporary, so please try the button yourself.'
+              : noAnswer ? ' A destination that does not answer at all can be a temporary outage, so please try the button yourself.' : ''),
+        impact: uncertain
+          ? `This is the button customers press when they are ready to ${goal}. If they get the same error, they cannot continue, and some will not try again.`
+          : `This is the button customers press when they are ready to ${goal}. Each one who presses it reaches an error instead, and some will not try again.`,
+        recommendation: emptyBasket
+          ? `Put a product in the basket and press ${q(text)} yourself, on a phone and a computer. If the error appears, ask your web developer to check the shop's error log; if it only happens with an empty basket, consider sending visitors back to the basket instead of showing an error. ${WHO.developer}.`
+          : `Point the button at the correct, working address, or restore the page it should open. Then press it yourself on a phone and a computer to confirm. ${WHO.editor}.`,
         difficulty: 'easy', pageUrl: h.page.url, viewport,
         evidence: compact<Evidence>([
           { kind: 'http', url: h.dest ?? '', method: h.method, status: h.status, error: h.error, foundOn: h.page.url, linkText: clip(text, 100) },
           shot,
         ]),
-        reproSteps: [`Open ${h.page.url} on ${h.viewport === 'mobile' ? 'a phone (or a 390 px wide browser window)' : 'a desktop browser'}.`, `Press ${q(text)}.`, 'An error page appears instead of the next step.'],
+        reproSteps: [`Open ${h.page.url} on ${h.viewport === 'mobile' ? 'a phone (or a 390 px wide browser window)' : 'a desktop browser'}.`, ...(emptyBasket ? ['Add a product to the basket first.'] : []), `Press ${q(text)}.`, uncertain ? 'Check whether the next step appears or an error page is shown.' : 'An error page appears instead of the next step.'],
         affectedCount: pagesOn.length,
       });
     } else {
@@ -219,13 +247,13 @@ function ctaCheck(ctx: Ctx, checks: CheckResult[], findings: FindingDraft[]) {
         checkKey: 'journeys.primary_cta_works', category: 'journeys', fingerprintParts: ['journeys.primary_cta_works', h.control.purpose, text],
         severity: 'high', confidence: 'suspected',
         title: `${q(text)} does not appear to lead anywhere`,
-        explanation: `The ${q(text)} button on ${listPlaces(hits.map((x) => x.page))} has ${h.why}. We never press buttons that could change something during a public scan, so we cannot be certain: please try it yourself.`,
+        explanation: `The ${q(text)} button on ${listPlaces(hits.map((x) => x.page))} ${h.why}. We never press buttons that could change something during a public scan, and a script we cannot see could still handle the press, so we cannot be certain: please try it yourself.`,
         impact: `This is the button customers press when they are ready to ${goal}. If nothing happens, they are likely to give up.`,
-        recommendation: `Press the button yourself. If nothing happens, set its destination to your ${h.control.purpose === 'contact' ? 'contact' : h.control.purpose} page or tool in the site editor. ${WHO.editor}; if it should open a booking widget or pop-up, ${WHO.developer.charAt(0).toLowerCase()}${WHO.developer.slice(1)}.`,
+        recommendation: `Press the button yourself. If nothing happens, set its destination to your ${h.control.purpose === 'contact' ? 'contact' : h.control.purpose} page or tool. ${WHO.editor}; if it should open a booking widget or pop-up, ${WHO.developer.charAt(0).toLowerCase()}${WHO.developer.slice(1)}.`,
         difficulty: 'easy', pageUrl: h.page.url, viewport,
         evidence: compact<Evidence>([
           shot,
-          { kind: 'element', selector: h.control.selector, pageUrl: h.page.url, note: `Button text: ${clip(text, 80)}; ${h.why}.` },
+          { kind: 'element', selector: h.control.selector, pageUrl: h.page.url, note: `Button text: ${clip(text, 80)}; it ${h.why}.` },
         ]),
         reproSteps: [`Open ${h.page.url} on ${h.viewport === 'mobile' ? 'a phone (or a 390 px wide browser window)' : 'a desktop browser'}.`, `Press ${q(text)}.`, 'Check whether anything happens.'],
         affectedCount: pagesOn.length,
@@ -283,7 +311,7 @@ function formChecks(ctx: Ctx, checks: CheckResult[], findings: FindingDraft[]) {
       own.push({
         checkKey: 'journeys.form_integrity', category: 'journeys', fingerprintParts: ['journeys.form_integrity', 'no_submit', f.purpose, pathOf(p.url)],
         severity: 'high', confidence: certain ? 'confirmed' : 'suspected',
-        title: `The ${name} on ${placeOf(p)} has no send button`,
+        title: certain ? `The ${name} on ${placeOf(p)} has no send button` : `We could not find a send button for the ${name} on ${placeOf(p)}`,
         explanation: certain
           ? `We found a ${name} with ${plural(f.fields.length, 'field')} (${clip(f.fields.map((x) => x.label || x.name || x.type).join(', '), 120)}) but no button or other control to send it, and a form like this cannot be sent with the Enter key either. A visitor who fills it in has no way to send it. We did not submit anything.`
           : `We found a ${name} with ${plural(f.fields.length, 'field')} but could not detect any button to send it. ${enterFields === 1 ? 'A visitor could still send it by pressing Enter in the field, but few people know that. ' : ''}Some forms send in unusual ways our scanner cannot see, so please check it by eye. We did not submit anything.`,
@@ -303,11 +331,17 @@ function formChecks(ctx: Ctx, checks: CheckResult[], findings: FindingDraft[]) {
     if (action && /^https?:$/.test(action.protocol) && ctx.isInternal(action.href) && normUrl(action.href) !== normUrl(p.url)) {
       const r = ctx.resolve(action.href, true);
       if (r.state === 'broken') {
+        // We only ever open the address (GET). A form that sends with GET does exactly that, so the error is what a
+        // visitor gets. A POST form is handled by different server code: many form handlers answer a plain visit with
+        // "not found" or an error and still accept the real submission, so that case stays suspected.
+        const sameRequest = f.method.toLowerCase() === 'get' && !isTemporaryStatus(r.status) && r.status !== null;
         own.push({
           checkKey: 'journeys.form_integrity', category: 'journeys', fingerprintParts: ['journeys.form_integrity', 'action', f.purpose, pathOf(action.href)],
-          severity: 'high', confidence: 'confirmed',
-          title: `The ${name} on ${placeOf(p)} sends to an address that returns an error`,
-          explanation: `The form is set to send its contents to ${shortUrl(action.href)}. When we requested that address (without submitting anything) ${r.status !== null ? `the server answered with error ${r.status}` : 'it could not be opened'}. A real submission is therefore likely to fail, though we did not submit the form to prove it.`,
+          severity: sameRequest ? 'high' : 'medium', confidence: sameRequest ? 'confirmed' : 'suspected',
+          title: sameRequest ? `The ${name} on ${placeOf(p)} sends to an address that returns an error` : `The ${name} on ${placeOf(p)} may send to an address that does not work`,
+          explanation: sameRequest
+            ? `The form is set to send its contents to ${shortUrl(action.href)} in the address itself (a "GET" form). When we opened that address (without submitting anything) the server answered with error ${r.status}, which is what a visitor who sends the form would get. We did not submit the form.`
+            : `The form is set to send its contents to ${shortUrl(action.href)}. When we opened that address (without submitting anything) ${r.status !== null ? `the server answered with error ${r.status}` : 'it could not be opened'}. Many form handlers answer a plain visit like this and still accept a real submission, so this is a signal, not proof: please send a test message.`,
           impact: 'Visitors may fill in the form and see an error, or believe it was sent when nothing arrives. Lost enquiries like this are easy to miss.',
           recommendation: `Send a test message through the form yourself and confirm it arrives. If it does not, correct the form's destination in its settings. ${WHO.developer}.`,
           difficulty: 'moderate', pageUrl: p.url, viewport: 'both',

@@ -5,6 +5,7 @@
  */
 import Link from 'next/link';
 import { cn } from '@/lib/cn';
+import { ScrollActiveIntoView } from './scroll-active';
 
 export function SubNav({ items, label, className }: { items: Array<{ href: string; label: string; count?: number | null; active: boolean }>; label: string; className?: string }) {
   return (
@@ -21,6 +22,7 @@ export function SubNav({ items, label, className }: { items: Array<{ href: strin
           </li>
         ))}
       </ul>
+      <ScrollActiveIntoView active={items.find((i) => i.active)?.href} />
     </nav>
   );
 }

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { requestTime } from '@/components/app/format';
 import { ScanList } from '@/components/app/scans/scan-list';
 import { PageTitle } from '@/components/app/section';
 import { IconScan } from '@/components/icons';
@@ -21,12 +22,12 @@ export default async function ScansPage({ searchParams }: { searchParams: Promis
   const ctx = { orgId: s.org.id, userId: s.user.id };
   const [scans, settings] = await Promise.all([listScans(ctx, { status: filter, limit: 200 }), getOrgSettings(ctx)]);
   const plan = PLANS[s.org.plan];
-  const now = Date.now();
+  const now = requestTime();
   const used = settings?.usage.scansThisMonth ?? 0;
   return (
     <>
       <PageTitle crumbs={[{ label: 'Scans' }]} title="Scans"
-        sub={<>{used} of {plan.scansPerMonth} scans used this month on the {plan.name} plan. Failed and canceled scans do not count. <Link href="/app/settings/plan" className="link">Limits</Link></>} />
+        sub={<>{used} of {plan.scansPerMonth} scans used this month on the {plan.name} plan. Failed and canceled scans do not count. <Link href="/app/settings/plan" className="link inline-flex min-h-11 items-center lg:min-h-0">Limits</Link></>} />
       <nav aria-label="Scan filter" className="mb-4 flex gap-1">
         {FILTERS.map((f) => (
           <Link key={f.v} href={f.v === 'all' ? '/app/scans' : `/app/scans?show=${f.v}`} aria-current={filter === f.v ? 'page' : undefined} className={cn('app-seg', filter === f.v && 'is-on')}>{f.t}</Link>

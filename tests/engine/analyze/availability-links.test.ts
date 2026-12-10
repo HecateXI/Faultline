@@ -8,7 +8,8 @@ describe('availability', () => {
     [{ status: 500, navError: null }, 'failed'],
     [{ status: 404, navError: null }, 'failed'],
     [{ status: null, navError: 'net::ERR_NAME_NOT_RESOLVED' }, 'failed'],
-    [{ status: null, navError: 'net::ERR_CONNECTION_REFUSED' }, 'failed'],
+    // An https address that refuses connections looks exactly like an http-only site (browsers fall back): suspected.
+    [{ status: null, navError: 'net::ERR_CONNECTION_REFUSED' }, 'suspected'],
     [{ status: 403, navError: null }, 'untested'],
     [{ status: 429, navError: null }, 'untested'],
     [{ status: null, navError: 'Navigation timeout of 30000 ms exceeded' }, 'untested'],
@@ -18,9 +19,9 @@ describe('availability', () => {
     const r = analyze(s);
     expect(check(r, 'availability.site_reachable').status).toBe(expected);
     const fs = findingsOf(r, 'availability.site_reachable');
-    if (expected === 'failed') {
+    if (expected === 'failed' || expected === 'suspected') {
       expect(fs).toHaveLength(1);
-      expect(fs[0]).toMatchObject({ severity: 'critical', confidence: 'confirmed' });
+      expect(fs[0]).toMatchObject({ severity: 'critical', confidence: expected === 'failed' ? 'confirmed' : 'suspected' });
       expect(fs[0]!.evidence[0]).toMatchObject({ kind: 'http', url: url('/'), status: o.status });
     } else {
       expect(fs).toHaveLength(0); // inconclusive answers never produce findings
@@ -30,7 +31,7 @@ describe('availability', () => {
   it('a crawled page with a server error is confirmed; critical on a key page, high elsewhere', () => {
     const s = cleanSite();
     pageAt(s, '/about').status = 500;
-    pageAt(s, '/contact').status = 503;
+    pageAt(s, '/contact').status = 500; // (502/503/504 are temporary by definition: suspected, see false-positives.test.ts)
     const r = analyze(s);
     expect(check(r, 'availability.pages_load').status).toBe('failed');
     const fs = findingsOf(r, 'availability.pages_load');
@@ -101,15 +102,16 @@ describe('availability', () => {
   });
 
   it.each([
-    ['http://clean-bakery.test/', 'http://clean-bakery.test/', 'Your website is not served over a secure connection (HTTPS)'],
-    ['https://clean-bakery.test/', 'http://clean-bakery.test/', 'Your secure address sends visitors to an insecure (http) page'],
-  ])('https: %s -> %s is a confirmed high finding', (start, final, title) => {
+    // Given an http address we only observe the missing redirect: we never claim there is no secure version.
+    ['http://clean-bakery.test/', 'http://clean-bakery.test/', 'Your website does not switch visitors to a secure (https) connection', 'medium'],
+    ['https://clean-bakery.test/', 'http://clean-bakery.test/', 'Your secure address sends visitors to an insecure (http) page', 'high'],
+  ])('https: %s -> %s is a confirmed finding', (start, final, title, severity) => {
     const s = cleanSite();
     s.pages[0]!.url = start;
     s.pages[0]!.finalUrl = final;
     const r = analyze(s);
     expect(check(r, 'availability.https').status).toBe('failed');
-    expect(only(r, 'availability.https')).toMatchObject({ severity: 'high', confidence: 'confirmed', title });
+    expect(only(r, 'availability.https')).toMatchObject({ severity, confidence: 'confirmed', title });
   });
 
   it('https is not applicable for local fixture addresses', () => {
@@ -259,11 +261,13 @@ describe('images', () => {
   it('a large broken image on the home page is high and confirmed', () => {
     const s = cleanSite();
     pageAt(s, '/').images.push(image('/img/cakes.jpg', { loaded: false, alt: 'Wedding cakes', width: 800, height: 500 }));
+    // Confirmed needs an error answer for the picture itself (here the browser's own request got a 404).
+    pageAt(s, '/').views.desktop!.failedRequests = [{ url: url('/img/cakes.jpg'), resourceType: 'image', status: 404, failure: null, sameOrigin: true }];
     const r = analyze(s);
     expect(check(r, 'images.broken').status).toBe('failed');
     const f = only(r, 'images.broken');
     expect(f).toMatchObject({ severity: 'high', confidence: 'confirmed', title: "The image 'Wedding cakes' does not display on your home page" });
-    expect(kinds(f)).toEqual(['element', 'screenshot']);
+    expect(kinds(f)).toEqual(['http', 'element', 'screenshot']);
   });
   it('a small broken image on an inner page is low; a 404 check adds http evidence', () => {
     const s = cleanSite();

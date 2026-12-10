@@ -18,7 +18,7 @@ export default async function OnboardingLayout({ children }: { children: ReactNo
         <div className="mx-auto flex h-16 max-w-content items-center justify-between gap-4 px-5 sm:px-8">
           <Link href={s.org ? '/app' : '/'} className="group -mx-1.5 inline-flex min-h-11 items-center rounded-sm px-1.5" aria-label={`${BRAND.name}, home`}><Logo size={22} /></Link>
           <div className="flex min-w-0 items-center gap-1">
-            <span className="hidden truncate text-sm text-ink-3 sm:inline">{s.user.email}</span>
+            <Link href="/onboarding/account" className="hidden min-h-11 items-center truncate rounded-md px-2 text-sm text-ink-3 hover:text-ink sm:inline-flex md:min-h-9" title="Your account">{s.user.email}</Link>
             <form action={signOutAction}>
               <button type="submit" className="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-[560] text-ink-2 hover:bg-surface-2 hover:text-ink md:min-h-9">Sign out</button>
             </form>

@@ -1,7 +1,7 @@
 import type { CheckResult, Detector, Evidence, FailedRequest, FindingDraft, InteractiveRef, PageSnapshot, Severity, Viewport } from '../../types';
 import {
   KEY_PAGE_TYPES, WHO, capFindings, clean, clip, cmpStr, compact, controlShot, getCtx, hostOf, isNoiseHost, isSoft404, listUrls, mkCheck,
-  normUrl, pageLabel, pageShot, parseUrl, pathOf, placeOf, plural, q, shortUrl, uniq, viewsOf, worst, type Ctx,
+  normUrl, pageLabel, pageShot, parseUrl, pathOf, placeOf, plural, q, shortUrl, statusFromFindings, uniq, upperFirst, viewsOf, worst, type Ctx,
 } from '../util';
 
 /** Volatile parts (numbers, hex ids, query strings) removed so the same error groups across pages and scans. */
@@ -13,14 +13,37 @@ export function errorSignature(text: string): string {
 }
 
 const NOT_FOUND_TEXT = /\b404\b|not found|niet gevonden|introuvable|non trouv|nicht gefunden/i;
+/**
+ * Technical error output that ordinary writing never contains: PHP / ASP.NET error headers, file paths with line
+ * numbers, SQL state codes, stack frames. Text like this on a page is a malfunction, whatever the page is about.
+ */
+export const STRONG_ERROR_TEXT = /\bon line\s+\d+|SQLSTATE\[|\bORA-\d{5}\b|\bmysqli?_\w+\(\)|\bpg_query\(\)|error establishing a database connection|Traceback \(most recent call last\)|\bStack trace:|(?:^|\s)#\d+\s+\/[\w/.-]+\.php\(\d+\)|Server Error in '[^']*' Application|^\s*(?:PHP\s+)?(?:Fatal|Parse) error\s*:|\b(?:Fatal error|Parse error|Warning|Notice|Deprecated)\s*:.{0,300}\.php\b|\bat\s+(?:[\w$.<>[\] ]+\s+\()?(?:https?|file|webpack):\/\/\S+:\d+:\d+|\.(?:php|py|rb|java|cs|aspx?)(?::\d+\b|\(\d+\)|", line \d+)/i;
+/** The words that made a line look like an error, to see where they sit in it. */
+const ERROR_PHRASE = /something went wrong|application error|unexpected error|whoops|er is (?:een fout|iets mis)gegaan|une erreur|ein fehler|\b(?:Type|Reference|Syntax|Range)Error\b|\buncaught\b|database (?:error|connection)|could not connect to (?:the )?database|databasefout|erreur de base|datenbankfehler|not found|niet gevonden|introuvable|nicht gefunden|internal server error|bad gateway|service (?:temporarily )?unavailable|gateway time-?out|\bundefined\b|\bNaN\b|\bnull\b|\[object Object\]|\{\{|\{%|<%|\$\{|\b5\d\d\b|\b404\b/i;
+/**
+ * Error-looking wording without technical output ("Something went wrong", "Application error", "{{ price }}") is only
+ * a message when it stands on its own: a short line, or the error words opening a sentence. The same words inside
+ * ordinary prose ("we offer application error monitoring", an FAQ question) are content, not a malfunction.
+ */
+export function looksLikeErrorMessage(text: string): boolean {
+  const t = clean(text);
+  if (/\?\s*$/.test(t)) return false; // a question, e.g. an FAQ entry
+  const words = t.split(/\s+/).filter(Boolean).length;
+  if (words <= 8) return true;
+  if (words > 30) return false;
+  const m = ERROR_PHRASE.exec(t);
+  if (!m) return false;
+  const before = t.slice(0, m.index);
+  return before.trim() === '' || /[.!:]\s*$/.test(before) || /^\W*(?:oops|whoops|sorry|sorry,|error|fout|erreur|fehler)\W*$/i.test(before);
+}
 const BENIGN_PAGE_ERROR = /resizeobserver loop|^script error\.?$|non-error promise rejection captured|^cancel(l)?ed$|aborterror|the user aborted a request|^load failed$|chrome-extension:\/\//i;
 const ERROR_CRITICAL_TYPES = KEY_PAGE_TYPES; // home, contact, booking, checkout
 
 /* ------------------------------------------------------------------ visible error text */
 
 function visibleErrorCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } {
-  const groups = new Map<string, Array<{ page: PageSnapshot; viewport: Viewport; text: string; selector: string }>>();
-  let pagesInspected = 0, skippedNotFound = 0;
+  const groups = new Map<string, Array<{ page: PageSnapshot; viewport: Viewport; text: string; selector: string; strong: boolean }>>();
+  let pagesInspected = 0, skippedNotFound = 0, skippedProse = 0;
   for (const p of ctx.loaded) {
     const views = viewsOf(p);
     if (views.length === 0) continue;
@@ -33,10 +56,12 @@ function visibleErrorCheck(ctx: Ctx): { check: CheckResult; findings: FindingDra
         if (!text) continue;
         // A page that already reads as "page not found" is reported once, under availability.pages_load.
         if (soft404 && NOT_FOUND_TEXT.test(text)) { skippedNotFound++; continue; }
+        const strong = STRONG_ERROR_TEXT.test(text);
+        if (!strong && !looksLikeErrorMessage(text)) { skippedProse++; continue; }
         const sig = errorSignature(text);
         if (seen.has(sig)) continue;
         seen.add(sig);
-        groups.set(sig, [...(groups.get(sig) ?? []), { page: p, viewport: vp, text, selector: e.selector }]);
+        groups.set(sig, [...(groups.get(sig) ?? []), { page: p, viewport: vp, text, selector: e.selector, strong }]);
       }
     }
   }
@@ -45,12 +70,17 @@ function visibleErrorCheck(ctx: Ctx): { check: CheckResult; findings: FindingDra
     const pages = uniq(hits.map((h) => h.page.url));
     const keyHit = hits.find((h) => ERROR_CRITICAL_TYPES.includes(h.page.pageType) || h.page === ctx.home);
     const h = keyHit ?? hits[0]!;
-    const severity: Severity = keyHit ? 'critical' : 'high';
+    // Confirmed only for technical error output (file paths, line numbers, SQL codes, stack traces); a message that
+    // merely reads like an error ("Something went wrong", "{{ price }}") is suspected and one step less severe.
+    const certain = hits.some((x) => x.strong);
+    const severity: Severity = certain ? (keyHit ? 'critical' : 'high') : (keyHit ? 'high' : 'medium');
     own.push({
       checkKey: 'errors.visible_error_text', category: 'errors', fingerprintParts: ['errors.visible_error_text', sig],
-      severity, confidence: 'confirmed',
-      title: `Visitors see an error message on ${placeOf(h.page)}: ${q(h.text, 60)}`,
-      explanation: `The ${pageLabel(h.page)}${pages.length > 1 ? ` and ${plural(pages.length - 1, 'other page')}` : ''} show${pages.length > 1 ? '' : 's'} the text ${q(h.text, 140)} to visitors. This looks like a technical error message from the website software rather than intended content.`,
+      severity, confidence: certain ? 'confirmed' : 'suspected',
+      title: certain ? `Visitors see an error message on ${placeOf(h.page)}: ${q(h.text, 60)}` : `${upperFirst(placeOf(h.page))} shows text that looks like an error message: ${q(h.text, 60)}`,
+      explanation: `The ${pageLabel(h.page)}${pages.length > 1 ? ` and ${plural(pages.length - 1, 'other page')}` : ''} show${pages.length > 1 ? '' : 's'} the text ${q(h.text, 140)} to visitors. ${certain
+        ? 'This is technical error output from the website software (it names program files, line numbers or database codes), not intended content.'
+        : 'This reads like an error message from the website software rather than intended content, but the wording alone cannot prove it, so please look at the page.'}`,
       impact: keyHit
         ? 'An error message on one of your most important pages makes visitors doubt the business and can stop them from getting in touch, booking or buying. Part of the page may also be missing behind the error.'
         : 'Error messages make the site look broken and can hide the content that should be shown in their place.',
@@ -68,7 +98,7 @@ function visibleErrorCheck(ctx: Ctx): { check: CheckResult; findings: FindingDra
   }
   const findings = capFindings(own, (rest) => ({
     checkKey: 'errors.visible_error_text', category: 'errors', fingerprintParts: ['errors.visible_error_text', 'more'],
-    severity: worst(rest.map((f) => f.severity)), confidence: 'confirmed',
+    severity: worst(rest.map((f) => f.severity)), confidence: rest.some((f) => f.confidence === 'confirmed') ? 'confirmed' : 'suspected',
     title: `${plural(rest.length, 'more error message')} are visible on your pages`,
     explanation: `Besides the errors listed separately, ${plural(rest.length, 'further error message')} were visible to visitors. They are listed in the evidence.`,
     impact: 'Each visible error makes the site look broken.',
@@ -78,11 +108,11 @@ function visibleErrorCheck(ctx: Ctx): { check: CheckResult; findings: FindingDra
     reproSteps: ['Open each page listed in the evidence.', 'Look for the error text quoted there.'],
     affectedCount: rest.length,
   }));
-  const details = { pagesInspected, distinctErrors: groups.size, notFoundTextsReportedUnderAvailability: skippedNotFound };
+  const details = { pagesInspected, distinctErrors: groups.size, notFoundTextsReportedUnderAvailability: skippedNotFound, errorWordsInOrdinaryTextIgnored: skippedProse };
   const check = pagesInspected === 0
     ? mkCheck('errors.visible_error_text', 'untested', 'No rendered page view was captured, so visible error messages could not be looked for.', details)
     : own.length
-      ? mkCheck('errors.visible_error_text', 'failed', `${plural(groups.size, 'error message')} visible on ${plural(uniq(Array.from(groups.values()).flat().map((h) => h.page.url)).length, 'page')}.`, details)
+      ? mkCheck('errors.visible_error_text', statusFromFindings(own), `${plural(groups.size, 'error message')} visible on ${plural(uniq(Array.from(groups.values()).flat().map((h) => h.page.url)).length, 'page')}${own.some((f) => f.confidence === 'confirmed') ? '' : ' (wording only, not confirmed)'}.`, details)
       : mkCheck('errors.visible_error_text', 'passed', `No error messages were visible on the ${plural(pagesInspected, 'page')} we rendered.`, details);
   return { check, findings };
 }
@@ -109,7 +139,7 @@ function sourceOf(message: string): string | undefined {
 }
 
 function scriptErrorCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } {
-  const groups = new Map<string, Array<{ page: PageSnapshot; viewport: Viewport; message: string; sourceUrl?: string }>>();
+  const groups = new Map<string, Array<{ page: PageSnapshot; viewport: Viewport; message: string; sourceUrl?: string; afterOurBlock: boolean }>>();
   let pagesInspected = 0, ignored = 0;
   for (const p of ctx.loaded) {
     const views = viewsOf(p);
@@ -117,6 +147,9 @@ function scriptErrorCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraf
     pagesInspected++;
     const seen = new Set<string>();
     for (const [vp, v] of views) {
+      // When our own safety guard refused a script, data request or connection the page asked for, a later crash
+      // ("X is not defined", "Failed to fetch") may be our doing, not the site's.
+      const afterOurBlock = v.failedRequests.some((r) => r.blockedByGuard && ['script', 'xhr', 'fetch', 'websocket', 'other'].includes(r.resourceType));
       for (const raw of v.pageErrors) {
         const message = clean(raw);
         const firstLine = clean(String(raw).split('\n')[0]);
@@ -125,31 +158,37 @@ function scriptErrorCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraf
         const sig = errorSignature(firstLine);
         if (seen.has(sig)) continue;
         seen.add(sig);
-        groups.set(sig, [...(groups.get(sig) ?? []), { page: p, viewport: vp, message: firstLine, ...(src ? { sourceUrl: src } : {}) }]);
+        groups.set(sig, [...(groups.get(sig) ?? []), { page: p, viewport: vp, message: firstLine, ...(src ? { sourceUrl: src } : {}), afterOurBlock }]);
       }
     }
   }
   const own: FindingDraft[] = [];
   for (const [sig, hits] of Array.from(groups.entries()).sort((a, b) => cmpStr(a[0], b[0]))) {
     const pages = uniq(hits.map((h) => h.page.url));
-    const withDead = hits.map((h) => ({ h, dead: deadImportantControls(h.page) })).find((x) => x.dead.length > 0);
-    const h = withDead?.h ?? hits.find((x) => x.page === ctx.home) ?? hits[0]!;
-    const dead = withDead?.dead[0];
+    // Prefer an occurrence our guard had nothing to do with, on the home page when possible.
+    const clean0 = hits.filter((x) => !x.afterOurBlock);
+    const pool = clean0.length ? clean0 : hits;
+    const h = pool.find((x) => x.page === ctx.home) ?? pool[0]!;
+    const dead = deadImportantControls(h.page)[0];
     const third = h.sourceUrl && !ctx.isInternal(h.sourceUrl) ? hostOf(h.sourceUrl) : null;
     // The site's own code (a script file on the site, or a script written into the page) crashed: that is a
-    // defect we observed directly, whatever its visible effect. Errors from third-party services, or whose
-    // origin the browser did not report, stay suspected.
-    const ownCode = !!h.sourceUrl && ctx.isInternal(h.sourceUrl);
+    // defect we observed directly, whatever its visible effect. Errors from third-party services, errors whose
+    // origin the browser did not report, and errors that followed a request our guard refused stay suspected.
+    // A control without detectable action on the same page is context only: two weak signals do not make a
+    // confirmed one.
+    const ownCode = !!h.sourceUrl && ctx.isInternal(h.sourceUrl) && !h.afterOurBlock;
     const keyPage = ERROR_CRITICAL_TYPES.includes(h.page.pageType);
     own.push({
       checkKey: 'errors.console_errors', category: 'errors', fingerprintParts: ['errors.console_errors', sig],
-      severity: dead ? 'high' : ownCode ? (keyPage ? 'medium' : 'low') : 'low', confidence: dead || ownCode ? 'confirmed' : 'suspected',
-      title: dead
-        ? `A script crashes on ${placeOf(h.page)} and ${q(dead.control.text || 'a button', 40)} appears to do nothing`
-        : `A script on ${pages.length > 1 ? `${pages.length} pages` : placeOf(h.page)} stops with an error while loading`,
-      explanation: `While loading ${listUrls(pages)} the browser reported an uncaught script error: ${q(h.message, 160)}${third ? ` (from ${third}, a third-party service)` : ownCode ? ` (in your site's own code, ${shortUrl(h.sourceUrl!)})` : ''}. ${dead
-        ? `On the same page the control ${q(dead.control.text || dead.control.selector, 60)} has no destination and no detectable action, so the crashed script may be what should have made it work.`
-        : `When a script stops like this, the rest of it does not run, so whatever it was meant to do on the page (for example a switch, menu, form or slider) may not work. ${ownCode ? 'The error itself is certain; which feature it affects is not visible to our scanner, because we did not click anything.' : 'A crashed script does not always affect visitors, and we did not click anything to confirm the effect.'}`}`,
+      severity: ownCode && (keyPage || dead) ? 'medium' : 'low', confidence: ownCode ? 'confirmed' : 'suspected',
+      title: ownCode
+        ? `A script on ${pages.length > 1 ? `${pages.length} pages` : placeOf(h.page)} stops with an error while loading`
+        : `A script on ${pages.length > 1 ? `${pages.length} pages` : placeOf(h.page)} reported an error while loading`,
+      explanation: `While loading ${listUrls(pages)} the browser reported an uncaught script error: ${q(h.message, 160)}${third ? ` (from ${third}, a third-party service)` : ownCode ? ` (in your site's own code, ${shortUrl(h.sourceUrl!)})` : ''}. `
+        + (h.afterOurBlock ? 'Our scanner had refused one of the requests this page made (we never contact private or forbidden addresses), which may have caused this error, so we do not count it as confirmed. ' : '')
+        + (dead
+          ? `On the same page the control ${q(dead.control.text || dead.control.selector, 60)} has no destination and no action we could detect; the crashed script may be what should have made it work, but we did not press it to check.`
+          : `When a script stops like this, the rest of it does not run, so whatever it was meant to do on the page (for example a switch, menu, form or slider) may not work. ${ownCode ? 'The error itself is certain; which feature it affects is not visible to our scanner, because we did not click anything.' : 'A crashed script does not always affect visitors, and we did not click anything to confirm the effect.'}`),
       impact: dead
         ? 'Visitors who press that control may find that nothing happens, and leave.'
         : 'If the script drives something visitors use, such as a price switch, menu, form or booking widget, that feature may not work for them.',
@@ -230,17 +269,28 @@ function failedRequestCheck(ctx: Ctx): { check: CheckResult; findings: FindingDr
     const pages = uniq(hits.map((x) => x.page.url));
     const type = h.r.resourceType;
     const status = h.r.status as number;
-    const severity: Severity = type === 'script' || type === 'stylesheet' || status >= 500 ? 'high' : 'medium';
+    const data = type === 'xhr' || type === 'fetch';
+    // A script or style sheet the page links to that is missing, or a server error, is a defect whatever its visible
+    // effect. A data request answered "not found" is often harmless (feature detection, an optional add-on, an empty
+    // result), so that stays suspected and one step less severe.
+    const certain = !data || status >= 500;
+    const severity: Severity = !certain ? 'low' : type === 'script' || type === 'stylesheet' || status >= 500 ? 'high' : 'medium';
     const word = RESOURCE_WORDS[type] ?? 'file';
     own.push({
       checkKey: 'errors.failed_requests', category: 'errors', fingerprintParts: ['errors.failed_requests', k],
-      severity, confidence: 'confirmed',
-      title: `A ${word} your site needs fails to load (error ${status})`,
+      severity, confidence: certain ? 'confirmed' : 'suspected',
+      title: !certain ? `A data request on your pages answered "not found" (${status})`
+        : data ? `A data request made by your pages fails with error ${status}`
+          : status === 404 || status === 410 ? `A ${word} your pages use is missing (error ${status})` : `A ${word} your pages use answers with error ${status}`,
       explanation: `While loading ${listUrls(pages)} the browser requested ${shortUrl(h.r.url)} from your own website and the server answered with error ${status}. ${type === 'stylesheet'
         ? 'Missing style sheets can leave parts of the page unstyled or laid out wrongly.'
-        : type === 'script' ? 'A missing script can stop menus, sliders, forms or widgets from working.' : 'A failed data request can leave part of the page empty or stop a feature such as a form or booking calendar from working.'}`,
+        : type === 'script' ? 'A missing script can stop menus, sliders, forms or widgets from working.'
+          : certain ? 'A failed data request can leave part of the page empty or stop a feature such as a form or booking calendar from working.'
+            : 'Pages sometimes ask for data that is allowed to be missing, so this may have no visible effect; if part of the page stays empty or a feature does not work, this is the likely cause.'}`,
       impact: 'Visitors may see a page that looks or behaves differently from what you intended, without any visible error to explain it.',
-      recommendation: `Check whether the file still exists on the server, or remove the reference to it from the page template. This often happens after a plugin or theme update. ${WHO.developer}.`,
+      recommendation: (type === 'xhr' || type === 'fetch') && status >= 500
+        ? `Ask your web developer to look up this address in the server's error log: a data address that answers with a server error is usually a fault in the website software, a plugin, or a service it relies on. ${WHO.developer}.`
+        : `Check whether the file still exists on the server, or remove the reference to it from the page template. This often happens after a plugin or theme update. ${WHO.developer}.`,
       difficulty: 'moderate', pageUrl: h.page.url, viewport: uniq(hits.map((x) => x.viewport)).length > 1 ? 'both' : h.viewport,
       evidence: hits.slice(0, 5).map((x): Evidence => ({ kind: 'http', url: x.r.url, method: 'GET', status: x.r.status, error: x.r.failure, foundOn: x.page.url })),
       reproSteps: [`Open ${h.page.url} in Chrome or Edge.`, 'Open the developer tools (F12), go to the "Network" tab and reload the page.', `Find ${clip(h.r.url.split('/').pop() || h.r.url, 60)}: it is shown in red with status ${status}.`],
@@ -249,8 +299,8 @@ function failedRequestCheck(ctx: Ctx): { check: CheckResult; findings: FindingDr
   }
   const findings = capFindings(own, (rest) => ({
     checkKey: 'errors.failed_requests', category: 'errors', fingerprintParts: ['errors.failed_requests', 'more'],
-    severity: worst(rest.map((f) => f.severity)), confidence: 'confirmed',
-    title: `${plural(rest.length, 'more file')} from your site fail to load`,
+    severity: worst(rest.map((f) => f.severity)), confidence: rest.some((f) => f.confidence === 'confirmed') ? 'confirmed' : 'suspected',
+    title: `${plural(rest.length, 'more file')} from your site answered with an error`,
     explanation: `Besides the files listed separately, ${plural(rest.length, 'further file')} from your own website answered with an error. They are listed in the evidence.`,
     impact: 'Missing files can break the look or behaviour of your pages.',
     recommendation: `Share the list with your web developer. ${WHO.developer}.`,
@@ -263,7 +313,7 @@ function failedRequestCheck(ctx: Ctx): { check: CheckResult; findings: FindingDr
   const check = pagesInspected === 0
     ? mkCheck('errors.failed_requests', 'untested', 'No rendered page view was captured, so file requests could not be recorded.', details)
     : own.length
-      ? mkCheck('errors.failed_requests', 'failed', `${plural(groups.size, 'file')} from your own site failed to load (scripts, styles or data).`, details)
+      ? mkCheck('errors.failed_requests', statusFromFindings(own), `${plural(groups.size, 'file')} from your own site answered with an error (scripts, styles or data).`, details)
       : mkCheck('errors.failed_requests', 'passed', `All scripts, styles and data requests to your own site loaded on the ${plural(pagesInspected, 'page')} we rendered (third-party services are not judged).`, details);
   return { check, findings };
 }
@@ -282,12 +332,16 @@ function mixedContentCheck(ctx: Ctx): { check: CheckResult; findings: FindingDra
     for (const [, v] of viewsOf(p)) {
       for (const c of v.consoleErrors) {
         if (!/mixed content/i.test(c.text)) continue;
+        // Pictures and media the browser quietly upgraded to https load normally: there is nothing for visitors to see.
+        if (/automatically upgraded/i.test(c.text)) continue;
         const url = /['"](http:\/\/[^'"]+)['"]/.exec(c.text)?.[1] ?? /(http:\/\/\S+)/.exec(c.text)?.[1] ?? '';
         add({ page: p, what: /image|video|audio/i.test(c.text) ? 'picture or media file' : 'resource', url: url || '(address not shown)', active: !/image|video|audio/i.test(c.text) });
       }
       for (const r of v.failedRequests) if (/^http:\/\//i.test(r.url) && !r.blockedByGuard && !isNoiseHost(r.url)) add({ page: p, what: r.resourceType === 'image' ? 'picture' : r.resourceType, url: r.url, active: r.resourceType !== 'image' && r.resourceType !== 'media' });
     }
-    for (const img of p.images) if (/^http:\/\//i.test(img.src) && img.visible) add({ page: p, what: 'picture', url: img.src, active: false, selector: img.selector });
+    // An http:// picture that displays was upgraded to https by the browser (current browsers do this for pictures),
+    // so only pictures that failed to display are a visible consequence.
+    for (const img of p.images) if (/^http:\/\//i.test(img.src) && img.visible && !img.loaded) add({ page: p, what: 'picture', url: img.src, active: false, selector: img.selector });
     for (const f of p.forms) if (f.action && /^http:\/\//i.test(f.action)) add({ page: p, what: 'form', url: f.action, active: true, selector: f.selector });
   }
   const findings: FindingDraft[] = [];
@@ -301,12 +355,12 @@ function mixedContentCheck(ctx: Ctx): { check: CheckResult; findings: FindingDra
       checkKey: 'errors.mixed_content', category: 'errors', fingerprintParts: ['errors.mixed_content', active ? 'active' : 'passive'],
       severity: active ? 'medium' : 'low', confidence: 'confirmed',
       title: active
-        ? (form ? 'A form on a secure page sends its contents over an insecure connection' : 'Secure pages load scripts or other files over an insecure connection')
-        : 'Secure pages load pictures over an insecure connection',
-      explanation: `${plural(pages.length, 'page')} served over HTTPS (${listUrls(pages)}) ${active ? 'use' : 'load'} ${plural(list.length, `insecure (http://) ${active ? 'address' : 'picture'}`, `insecure (http://) ${active ? 'addresses' : 'pictures'}`)}, for example ${shortUrl(top.url)}. Browsers block or warn about insecure parts of a secure page${form ? ' and show a warning before a form is sent insecurely' : ''}.`,
+        ? (form ? 'A form on a secure page is set to send its contents over an insecure connection' : 'Secure pages request scripts or other files over an insecure connection')
+        : 'Pictures with insecure (http://) addresses do not display on secure pages',
+      explanation: `${plural(pages.length, 'page')} served over HTTPS (${listUrls(pages)}) ${active ? 'use' : 'ask for'} ${plural(list.length, `insecure (http://) ${active ? 'address' : 'picture'}`, `insecure (http://) ${active ? 'addresses' : 'pictures'}`)}, for example ${shortUrl(top.url)}. ${active ? `Browsers block or warn about insecure parts of a secure page${form ? ' and show a warning before a form is sent insecurely' : ''}.` : 'The browser could not show them: pictures on a secure page must also come over a secure connection.'}`,
       impact: active
         ? 'Blocked parts may stop features from working, and a browser warning can put visitors off before they send you their details.'
-        : 'Browsers may not show these pictures, or may mark the page as "not fully secure".',
+        : 'Browsers refuse to show these pictures over an insecure connection, so visitors see an empty space instead.',
       recommendation: `Change the listed addresses from http:// to https:// (most hosts and content tools serve both). ${WHO.developer}.`,
       difficulty: 'easy', pageUrl: top.page.url, viewport: 'both',
       evidence: compact<Evidence>([

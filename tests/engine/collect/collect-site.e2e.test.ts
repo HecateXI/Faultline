@@ -233,6 +233,8 @@ describe('collectSite: full scan of the test site', () => {
     expect(d.visibleErrorTexts).toContainEqual({ text: 'Price: undefined', selector: expect.stringMatching(/p/) });
     expect(view('/contact', 'desktop').visibleErrorTexts).toContainEqual(expect.objectContaining({ text: 'Hallo {{ customer.name }}' }));
     expect(view('/old-page', 'desktop').visibleErrorTexts).toContainEqual({ text: 'Not found', selector: 'body > h1' });
+    // An error message quoted in a <blockquote> is content about errors, not an error (regression: multilingual blog).
+    expect(d.visibleErrorTexts.some((e) => /Uncaught Exception/.test(e.text))).toBe(false);
   });
 
   it('extracts business facts, structured data and visible text', () => {

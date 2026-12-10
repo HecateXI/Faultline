@@ -12,10 +12,10 @@ export const authInput = cn(inputClass, 'h-11 px-3 text-md');
 
 export function SignInForm({ action, next }: { action: FormAction; next: string | null }) {
   const [state, formAction, pending] = useActionState<ActionState, FormData>(action, null);
-  const kept = useKeptForm(state);
+  const keep = useKeptForm(state);
   const general = state && !state.ok && !state.field ? state : null;
   return (
-    <form ref={kept.ref} onSubmit={kept.onSubmit} action={formAction} className="space-y-5" noValidate>
+    <form onSubmit={keep} action={formAction} className="space-y-5" noValidate>
       {next && <input type="hidden" name="next" value={next} />}
       <Field label="Email" htmlFor="email" error={fieldError(state, 'email')}>
         <input id="email" name="email" type="email" autoComplete="email" required className={authInput} aria-invalid={!!fieldError(state, 'email') || undefined} />
@@ -36,10 +36,10 @@ export function SignInForm({ action, next }: { action: FormAction; next: string 
 
 export function SignUpForm({ action, next, planNote }: { action: FormAction; next: string | null; planNote: string }) {
   const [state, formAction, pending] = useActionState<ActionState, FormData>(action, null);
-  const kept = useKeptForm(state);
+  const keep = useKeptForm(state);
   const general = state && !state.ok && !state.field ? state : null;
   return (
-    <form ref={kept.ref} onSubmit={kept.onSubmit} action={formAction} className="space-y-5" noValidate>
+    <form onSubmit={keep} action={formAction} className="space-y-5" noValidate>
       {next && <input type="hidden" name="next" value={next} />}
       <Field label="Your name" htmlFor="name" error={fieldError(state, 'name')}>
         <input id="name" name="name" autoComplete="name" required maxLength={120} className={authInput} aria-invalid={!!fieldError(state, 'name') || undefined} />

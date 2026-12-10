@@ -1,18 +1,20 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Logo, LogoMark } from '@/components/brand/logo';
-import { ALL_ICONS, CATEGORY_ICON, EVIDENCE_ICON, IconArrowRight, IconExport, IconScan, IconSeverity, IconShare, IconPage } from '@/components/icons';
+import { LuminousMark } from '@/components/brand/luminous-mark';
+import { ALL_ICONS, CATEGORY_ICON, EVIDENCE_ICON, IconArrowRight, IconExport, IconScan, IconShare, IconPage } from '@/components/icons';
+import { StagePoster } from '@/components/stage/poster';
+import { TIERS } from '@/components/stage/quality';
 import { ThemeToggle } from '@/components/theme';
 import { Badge, CheckStatusBadge, ConfidenceBadge, SeverityBadge, SeverityGlyph } from '@/components/ui/badge';
 import { Button, ButtonLink } from '@/components/ui/button';
-import { FractureDivider } from '@/components/ui/fracture-divider';
 import { Field, Input, inputClassLg, Select, Textarea } from '@/components/ui/form';
-import { Callout, EmptyState, Kbd, PageHeader, Panel, PanelHeader, Skeleton } from '@/components/ui/panel';
+import { Callout, EmptyState, Kbd, PageHeader, Panel, PanelHeader } from '@/components/ui/panel';
 import { ScoreDial, ScoreMeter, Sparkline } from '@/components/ui/score';
 import { CATEGORY_LABELS, type Category } from '@/engine/types';
 import { BRAND } from '@/lib/brand';
 import { DURATION, SPRING, dampingRatio } from '@/lib/motion';
-import { EasingDemo, LogoCycle, MagneticDemo, NumberDemo, RevealDemo, SpringDemo, TokenValue } from './demos';
+import { EasingDemo, GlassSpecular, LogoCycle, MagneticDemo, NumberDemo, RevealDemo, SpringDemo, StageLab, SymbolParticlesDemo, TokenValue } from './demos';
 
 export const metadata: Metadata = {
   title: 'Style guide',
@@ -20,16 +22,16 @@ export const metadata: Metadata = {
 };
 
 const NAV = [
-  ['idea', 'Idea'], ['logo', 'Logo'], ['colour', 'Colour'], ['type', 'Type'], ['icons', 'Icons'],
-  ['motion', 'Motion'], ['controls', 'Controls'], ['status', 'Status'], ['instruments', 'Instruments'],
-  ['surfaces', 'Surfaces'], ['patterns', 'Patterns'], ['themes', 'Both themes'],
+  ['idea', 'Idea'], ['symbol', 'Symbol'], ['palette', 'Palettes'], ['type', 'Type'], ['materials', 'Materials'],
+  ['stage', 'Stage & light'], ['motion', 'Motion'], ['icons', 'Icons'], ['controls', 'Controls'], ['status', 'Status'],
+  ['instruments', 'Instruments'], ['surfaces', 'Surfaces'], ['patterns', 'Patterns'], ['themes', 'Both themes'],
 ] as const;
 
-function Section({ id, title, intro, children }: { id: string; title: string; intro?: ReactNode; children: ReactNode }) {
+function Section({ id, title, intro, children, aurora }: { id: string; title: string; intro?: ReactNode; children: ReactNode; aurora?: string }) {
   return (
-    <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-8 pt-20 first:pt-6">
+    <section id={id} aria-labelledby={`${id}-h`} data-aurora={aurora} className="scroll-mt-20 pt-24 first:pt-6">
       <h2 id={`${id}-h`} className="display-m text-ink">{title}</h2>
-      {intro && <p className="body-lg mt-4 max-w-[60ch]">{intro}</p>}
+      {intro && <p className="body-lg mt-4 max-w-[62ch]">{intro}</p>}
       <div className="mt-10">{children}</div>
     </section>
   );
@@ -37,7 +39,8 @@ function Section({ id, title, intro, children }: { id: string; title: string; in
 
 function Sub({ title, children, note }: { title: string; children: ReactNode; note?: ReactNode }) {
   return (
-    <div className="border-t border-line pt-5 pb-10">
+    <div className="pt-5 pb-10">
+      <hr className="rule-light mb-5" />
       <div className="mb-5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <h3 className="text-md font-semibold text-ink">{title}</h3>
         {note && <p className="text-xs text-ink-3">{note}</p>}
@@ -47,10 +50,10 @@ function Sub({ title, children, note }: { title: string; children: ReactNode; no
   );
 }
 
-function Swatch({ v, label, util, ring }: { v: string; label: string; util: string; ring?: boolean }) {
+function Swatch({ v, label, util }: { v: string; label: string; util: string }) {
   return (
     <div className="min-w-0">
-      <div className={`h-16 border ${ring ? 'border-line-strong' : 'border-transparent'}`} style={{ background: `var(${v})` }} />
+      <div className="h-14 rounded-lg" style={{ background: `var(${v})`, boxShadow: 'inset 0 0 0 1px var(--lg-hairline)' }} />
       <p className="mt-2 truncate text-sm font-[560] text-ink">{label}</p>
       <p className="diag truncate">{util}</p>
       <TokenValue name={v} />
@@ -58,21 +61,30 @@ function Swatch({ v, label, util, ring }: { v: string; label: string; util: stri
   );
 }
 
-const NEUTRALS: Array<[string, string, string, boolean?]> = [
-  ['--bg', 'Paper / page', 'bg-bg', true], ['--surface', 'Surface', 'bg-surface', true], ['--surface-2', 'Surface 2', 'bg-surface-2'],
+const NEUTRALS: Array<[string, string, string]> = [
+  ['--bg', 'Page', 'bg-bg'], ['--bg-deep', 'Deep', 'bg-bg-deep'], ['--surface', 'Surface', 'bg-surface'], ['--surface-2', 'Surface 2', 'bg-surface-2'],
   ['--surface-3', 'Surface 3', 'bg-surface-3'], ['--border', 'Line', 'border-line'], ['--border-strong', 'Line strong', 'border-line-strong'],
-  ['--text', 'Ink (graphite)', 'text-ink'], ['--text-2', 'Ink 2', 'text-ink-2'], ['--text-3', 'Ink 3', 'text-ink-3'],
+  ['--text', 'Ink', 'text-ink'], ['--text-2', 'Ink 2', 'text-ink-2'], ['--text-3', 'Ink 3', 'text-ink-3'],
 ];
-const BEAM: Array<[string, string, string, boolean?]> = [
-  ['--accent', 'Beam', 'bg-accent'], ['--accent-soft', 'Beam soft', 'bg-accent-soft'], ['--accent-text', 'Beam ink', 'text-accent-ink'],
-  ['--accent-on', 'On beam', 'text-accent-on'], ['--focus', 'Focus ring', 'outline-focus'],
+const ACCENT: Array<[string, string, string]> = [
+  ['--accent', 'Turquoise', 'bg-accent'], ['--accent-soft', 'Turquoise soft', 'bg-accent-soft'], ['--accent-text', 'Turquoise ink', 'text-accent-ink'],
+  ['--accent-on', 'On turquoise', 'text-accent-on'], ['--focus', 'Focus', 'outline-focus'],
 ];
-const STEEL: Array<[string, string, string, boolean?]> = [['--steel', 'Steel', 'bg-steel'], ['--steel-2', 'Steel 2', 'bg-steel-2'], ['--steel-3', 'Steel 3', 'bg-steel-3']];
+const AURORA: Array<[string, string, string]> = [
+  ['--aurora-a', 'Key light', 'aurora-a'], ['--aurora-b', 'Spectral emerald', 'aurora-b'], ['--aurora-c', 'Violet', 'aurora-c'],
+  ['--aurora-d', 'Specular', 'aurora-d'], ['--aurora-iris', 'Iridescent', 'aurora-iris'],
+];
 const SEVERITY = ['critical', 'high', 'medium', 'low', 'pass'] as const;
-const SEV_ICON = { critical: 'critical', high: 'high', medium: 'medium', low: 'low' } as const;
-
 const TYPE_SCALE: Array<[string, number, string]> = [['2xs', 11, 'text-2xs'], ['xs', 12, 'text-xs'], ['sm', 13, 'text-sm'], ['base', 14, 'text-base'], ['md', 16, 'text-md'], ['lg', 20, 'text-lg'], ['xl', 24, 'text-xl'], ['2xl', 32, 'text-2xl'], ['3xl', 44, 'text-3xl'], ['4xl', 60, 'text-4xl']];
 const SEV_TEXT = { critical: 'text-critical', high: 'text-high', medium: 'text-medium', low: 'text-low' } as const;
+
+const MATERIALS: Array<{ cls: string; name: string; recipe: string; use: string; text: 'full' | 'label' | 'none' }> = [
+  { cls: 'lg lg-clear', name: 'Clear liquid', recipe: 'tint 3.5 % · blur 6 · saturate 1.7 · rim + specular', use: 'controls over rich backgrounds: nav capsule over the hero, icon buttons, segmented controls', text: 'label' },
+  { cls: 'lg lg-frost', name: 'Frosted liquid', recipe: 'tint 60 % · blur 24 · saturate 1.7 · inner shadow', use: 'anything carrying text: menus, popovers, tooltips, nav over content, product cards', text: 'full' },
+  { cls: 'lg lg-smoke', name: 'Dark smoked', recipe: 'tint 74-82 % obsidian · blur 18 · light ink in both themes', use: 'toasts, the scan console, the primary action in Pearl, dialogs over busy scenes', text: 'full' },
+  { cls: 'lg lg-iris', name: 'Iridescent', recipe: 'frosted body · spectral conic edge 1.25 px (turns with --lg-angle)', use: 'selection and the one signature action per view (selected plan, scan button rim)', text: 'full' },
+  { cls: 'lg lg-optical', name: 'Optical', recipe: 'tint 1.5 % · no frost · crisp rim · strong specular · refraction (engine)', use: 'lenses: evidence magnifier, screenshot zoom, the scan input lens edge', text: 'none' },
+];
 
 const EXAMPLE_ISSUES: Array<{ title: string; sev: 'critical' | 'high' | 'medium' | 'low'; conf: 'confirmed' | 'suspected'; path: string; cat: Category }> = [
   { title: '"Book now" cannot be tapped on a phone', sev: 'critical', conf: 'confirmed', path: '/contact', cat: 'mobile' },
@@ -84,7 +96,7 @@ const EXAMPLE_ISSUES: Array<{ title: string; sev: 'critical' | 'high' | 'medium'
 
 function ThemeSample() {
   return (
-    <div className="flex flex-col gap-5 p-6">
+    <div className="grain flex flex-col gap-5 p-6">
       <div className="flex items-center justify-between">
         <Logo size={22} />
         <Badge tone="accent"><span className="live-dot" aria-hidden="true" />Scanning</Badge>
@@ -106,7 +118,7 @@ function ThemeSample() {
           <ScoreMeter label="Links & buttons" score={68} /><ScoreMeter label="Speed" score={88} /><ScoreMeter label="Accessibility" score={null} />
         </div>
       </div>
-      <FractureDivider at={0.58} slip={4} />
+      <div className="lg lg-frost p-4 text-sm text-ink-2">Frosted glass carries text in both themes.</div>
       <Callout tone="note" title="Not tested">Forms deliver messages: a public scan never submits a form.</Callout>
     </div>
   );
@@ -115,154 +127,224 @@ function ThemeSample() {
 export default function StyleGuidePage() {
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-40 border-b border-line bg-bg/90 backdrop-blur-sm">
-        <div className="mx-auto flex h-14 max-w-page items-center justify-between gap-4 px-gutter">
+      <header className="sticky top-3 z-40 px-gutter">
+        <div className="lg lg-frost lg-capsule mx-auto flex h-14 max-w-page items-center justify-between gap-4 pl-5 pr-2">
           <a href="#idea" className="group inline-flex items-center"><Logo size={22} /></a>
-          <p className="hidden text-xs text-ink-3 md:block">Design system · Controlled Fracture · internal, not linked, not indexed</p>
+          <p className="hidden text-xs text-ink-3 md:block">Design system · Liquid Aurora · internal, not linked, not indexed</p>
           <ThemeToggle />
         </div>
       </header>
 
       <div className="mx-auto grid max-w-page grid-cols-1 gap-x-12 px-gutter pb-32 lg:grid-cols-[11rem_minmax(0,1fr)]">
         <nav aria-label="Style guide sections" className="hidden lg:block">
-          <ol className="sticky top-20 mt-8 flex flex-col gap-0.5 text-sm">
+          <ol className="sticky top-24 mt-10 flex flex-col gap-0.5 text-sm">
             {NAV.map(([id, label], i) => (
-              <li key={id}><a href={`#${id}`} className="flex items-baseline gap-3 py-1 text-ink-2 transition-colors hover:text-ink"><span className="diag w-5 text-ink-3">{String(i + 1).padStart(2, '0')}</span>{label}</a></li>
+              <li key={id}><a href={`#${id}`} className="flex items-baseline gap-3 rounded-sm py-1 text-ink-2 transition-colors hover:text-ink"><span className="diag w-5 text-ink-3">{String(i + 1).padStart(2, '0')}</span>{label}</a></li>
             ))}
           </ol>
         </nav>
 
         <main id="main" tabIndex={-1} className="min-w-0 outline-none">
           {/* ------------------------------------------------------------ IDEA */}
-          <section id="idea" aria-labelledby="idea-h" className="pt-16">
-            <h1 id="idea-h" className="display-xl max-w-[11ch] text-ink">Controlled Fracture.</h1>
-            <div className="mt-10 grid gap-10 md:grid-cols-12">
-              <p className="lede md:col-span-7">
-                {BRAND.name} reveals invisible faults. A surface that looks whole is inspected by a beam; hairline fractures appear,
-                displace, break apart, and are reconstructed into order: a ranked, evidenced list of what to fix.
+          <section id="idea" aria-labelledby="idea-h" data-aurora="symbol" className="grid items-center gap-10 pt-16 md:grid-cols-12">
+            <div className="md:col-span-7">
+              <h1 id="idea-h" className="display-xl max-w-[10ch] text-ink"><span className="ink-lumen">Liquid</span> Aurora.</h1>
+              <p className="lede mt-8 max-w-[44ch]">
+                A dark digital environment lit by an intelligent, flowing energy field. Translucent glass interfaces float above it.
+                When {BRAND.name} finds a fault, the field is disturbed: a fracture, a spectral shift, a warning pulse.
               </p>
-              <ol className="flex flex-col gap-3 text-sm text-ink-2 md:col-span-4 md:col-start-9">
-                {[['Whole', 'paper, graphite, calm'], ['Inspected', 'the Beam: focus, hover, the scan'], ['Fractured', 'only where a fault exists'], ['Displaced', 'the slip: logo, press'], ['Reconstructed', 'order: the report, the app']].map(([a, b], i) => (
-                  <li key={a} className="flex items-baseline gap-3 border-t border-line pt-3"><span className="diag w-5 shrink-0 text-ink-3">{i + 1}</span><span><span className="font-semibold text-ink">{a}</span> · {b}</span></li>
+              <ol className="mt-10 grid gap-3 text-sm text-ink-2 sm:grid-cols-3">
+                {[['Aurora engine', 'ambient light, atmosphere, spectral transitions'], ['Liquid Glass engine', 'materials, refraction, buttons, surfaces'], ['Particle engine', 'sculptures, diagnostics, scene transitions']].map(([a, b]) => (
+                  <li key={a} className="lg lg-frost p-4"><span className="block font-semibold text-ink">{a}</span><span className="mt-1 block">{b}</span></li>
                 ))}
               </ol>
             </div>
-            <FractureDivider className="mt-16" at={0.64} slip={6} tone="strong" animate />
+            <div className="flex justify-center md:col-span-5"><LuminousMark size={320} className="h-auto w-full max-w-[22rem]" /></div>
           </section>
 
-          {/* ------------------------------------------------------------ LOGO */}
-          <Section id="logo" title="Logo" intro="Three strata cut by one fault; the right side has slipped. Lines of a page, layers of rock, one break. The mark animates by state; it is monochrome, and only the beam and the crack use the accent.">
-            <Sub title="States" note="LogoMark state = idle | aligned | scanning | found. Hovering a .group parent re-aligns an idle mark.">
-              <div className="grid grid-cols-2 gap-6 sm:grid-cols-4">
-                {(['idle', 'aligned', 'scanning', 'found'] as const).map((s) => (
-                  <div key={s} className="flex flex-col items-start gap-3 border-l border-line pl-4">
-                    <LogoMark size={64} state={s} className="text-ink" />
-                    <p className="diag">{s}</p>
-                  </div>
-                ))}
+          {/* ------------------------------------------------------------ SYMBOL */}
+          <Section id="symbol" title="Symbol" aurora="symbol" intro="A ring of glass (the null, the lens, the instrument) crossed by one aurora ribbon (the light that reveals). The ring is cut where the ribbon passes, so at 16 px it is a calm null glyph and at 400 px a lit glass ring with a curtain of light through it.">
+            <Sub title="Sizes and tones" note="LogoMark: small cut <= 24 px (heavier ring, wider cuts), regular above. tone = aurora | mono.">
+              <div className="flex flex-wrap items-end gap-8">
+                {[16, 20, 24, 32, 48, 64].map((s) => (<div key={s} className="flex flex-col items-center gap-2"><LogoMark size={s} className="text-ink" /><span className="diag">{s}</span></div>))}
+                {[16, 24, 48].map((s) => (<div key={`m${s}`} className="flex flex-col items-center gap-2"><LogoMark size={s} tone="mono" className="text-ink" /><span className="diag">mono {s}</span></div>))}
               </div>
-              <div className="mt-10"><LogoCycle /></div>
             </Sub>
-            <Sub title="Lockups and app icon" note="Wordmark: Archivo 118 % width, 650 weight. Name from BRAND.name.">
-              <div className="flex flex-wrap items-end gap-10">
-                <a href="#logo" className="group"><Logo size={20} /></a>
-                <a href="#logo" className="group"><Logo size={28} /></a>
-                <a href="#logo" className="group"><Logo size={40} /></a>
-                <span className="inline-flex bg-inverse p-4 text-inverse-ink"><Logo size={28} className="text-inverse-ink" /></span>
-                <span className="inline-flex items-end gap-3">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/icon.svg" alt="App icon" width={64} height={64} />
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/icon.svg" alt="" width={32} height={32} />
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/icon.svg" alt="" width={16} height={16} />
-                </span>
+            <Sub title="States" note="idle · aligned (one pulse) · scanning (loops) · found (a critical arc; the ribbon dims). Hover a .group parent for the pulse.">
+              <div className="flex flex-wrap items-center gap-10">
+                {(['idle', 'aligned', 'scanning', 'found'] as const).map((s) => (<div key={s} className="flex flex-col items-center gap-3"><LogoMark size={64} state={s} className="text-ink" /><span className="diag">{s}</span></div>))}
+                <LogoCycle />
               </div>
+            </Sub>
+            <Sub title="Lockups, luminous mark, app icons" note="Wordmark: Mona Sans 112 % width, 560. Name from BRAND.name. Icons: src/app/icon.svg, favicon.ico, apple-icon.png.">
+              <div className="flex flex-wrap items-center gap-10">
+                <a href="#symbol" className="group"><Logo size={20} /></a>
+                <a href="#symbol" className="group"><Logo size={28} /></a>
+                <a href="#symbol" className="group"><Logo size={40} /></a>
+                <LuminousMark size={120} />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icon.svg" width={64} height={64} alt="App icon (SVG favicon)" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/apple-icon.png" width={96} height={96} alt="Home screen icon" className="rounded-[22px]" />
+              </div>
+            </Sub>
+            <Sub title="Point-sampled (particle formation)" note="sampleSymbol(count) in src/components/brand/symbol-geometry.ts. Below: the placeholder particle layer on the stage, anchored to this box. Move the pointer through it.">
+              <div className="flex justify-center"><SymbolParticlesDemo /></div>
             </Sub>
           </Section>
 
-          {/* ------------------------------------------------------------ COLOUR */}
-          <Section id="colour" title="Colour" intro="Paper and graphite carry almost every screen. Steel appears sparingly. Beam cyan marks inspection: the one primary action, focus, live state. Severity colours belong to findings only. Spectral colours exist only inside diagnostic animations.">
-            <Sub title="Paper and graphite"><div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 xl:grid-cols-5">{NEUTRALS.map(([v, l, u, r]) => <Swatch key={v} v={v} label={l} util={u} ring={r} />)}</div></Sub>
-            <Sub title="Beam" note="Fill always carries graphite text (accent-on). Links and focus use the deep Beam ink in light mode.">
-              <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 xl:grid-cols-5">{BEAM.map(([v, l, u, r]) => <Swatch key={v} v={v} label={l} util={u} ring={r} />)}</div>
+          {/* ------------------------------------------------------------ PALETTES */}
+          <Section id="palette" title="Palettes" aurora="quiet" intro="Nocturne (dark) is deep obsidian lit by turquoise and spectral emerald, with restrained violet and iridescent highlights. Pearl (light) is pearl white, clear glass and silver, with restrained cyan and emerald. Each is art-directed, never inverted. Severity colours belong to findings only.">
+            <div className="grid gap-px overflow-hidden rounded-3xl md:grid-cols-2" style={{ boxShadow: 'var(--lg-drop)' }}>
+              {(['dark', 'light'] as const).map((t) => (
+                <div key={t} data-theme={t} className="grain p-6">
+                  <p className="display-s text-ink">{t === 'dark' ? 'Nocturne' : 'Pearl'}</p>
+                  <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-5">{NEUTRALS.map(([v, l, u]) => <Swatch key={v} v={v} label={l} util={u} />)}</div>
+                  <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-5">{ACCENT.map(([v, l, u]) => <Swatch key={v} v={v} label={l} util={u} />)}</div>
+                  <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-5">{AURORA.map(([v, l, u]) => <Swatch key={v} v={v} label={l} util={u} />)}</div>
+                  <div className="mt-8 grid grid-cols-5 gap-2">
+                    {SEVERITY.map((s) => (
+                      <div key={s} className="flex flex-col gap-1">
+                        <div className="h-9 rounded-md" style={{ background: `var(--${s})` }} />
+                        <div className="rounded-md px-2 py-1.5 text-xs font-[560]" style={{ background: `var(--${s}-soft)`, color: `var(--${s}-text)` }}>{s}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <Sub title="Luminance budget" note="Measured: docs/LIQUID_AURORA.md section 4.">
+              <ul className="grid gap-3 text-sm text-ink-2 md:grid-cols-3">
+                <li className="lg lg-frost p-4"><span className="block font-semibold text-ink">Nocturne ceiling 0.045</span>The field never exceeds this relative luminance where text may sit: ink-3 stays &gt;= 4.8:1, ink-2 &gt;= 5.9:1.</li>
+                <li className="lg lg-frost p-4"><span className="block font-semibold text-ink">Pearl floor 0.70</span>Pale spectral tints never drop pearl below this: ink-3 stays &gt;= 5.2:1.</li>
+                <li className="lg lg-frost p-4"><span className="block font-semibold text-ink">Peaks</span>Brighter light only in thin structures (curtain rims, particles, glints) that never sit under running text.</li>
+              </ul>
             </Sub>
-            <Sub title="Steel and sheen" note="Instrument chrome only: rules, the app icon plate, the score bezel. Never a large fill.">
-              <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4">
-                {STEEL.map(([v, l, u]) => <Swatch key={v} v={v} label={l} util={u} />)}
-                <div><div className="sheen h-16" /><p className="mt-2 text-sm font-[560] text-ink">Sheen</p><p className="diag">.sheen</p></div>
-              </div>
-            </Sub>
-            <Sub title="Severity" note="Glyph colour / soft background / text on soft. Always with the amplitude glyph and a word.">
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-                {SEVERITY.map((s) => (
-                  <div key={s} className="min-w-0">
-                    <div className="flex h-16 items-end justify-between p-2" style={{ background: `var(--${s}-soft)` }}>
-                      <span className="text-sm font-[560]" style={{ color: `var(--${s}-text)` }}>{s === 'pass' ? 'Pass' : s[0].toUpperCase() + s.slice(1)}</span>
-                      {s !== 'pass' ? <IconSeverity severity={SEV_ICON[s]} size={18} className={SEV_TEXT[SEV_ICON[s]]} /> : <span className="size-3" style={{ background: 'var(--pass)' }} />}
+            <Sub title="Section palettes" note='data-aurora="scan | fault | evidence | monitor | symbol | quiet" retints the field while the section is active (1.2 s cross-fade). Scroll through these bands.'>
+              <div className="flex flex-col gap-3">
+                {(['scan', 'fault', 'evidence', 'monitor', 'symbol', 'quiet'] as const).map((p) => (
+                  <div key={p} data-aurora={p} className="flex min-h-[38vh] items-end rounded-3xl p-6" style={{ background: 'linear-gradient(180deg, transparent, color-mix(in oklab, var(--aurora-a) 6%, transparent))', boxShadow: 'inset 0 0 0 1px var(--lg-hairline)' }}>
+                    <div className="flex items-center gap-4">
+                      <div className="flex gap-1.5">{['a', 'b', 'c', 'd'].map((k) => <span key={k} className="size-6 rounded-full" style={{ background: `var(--aurora-${k})` }} />)}</div>
+                      <p className="mono text-sm text-ink">data-aurora=&quot;{p}&quot;</p>
                     </div>
-                    <p className="diag mt-2">{s} · {s}-soft · {s}-ink</p>
-                    <TokenValue name={`--${s}`} />
                   </div>
                 ))}
-                <div className="min-w-0">
-                  <div className="flex h-16 items-end border border-dashed border-line-strong p-2" style={{ background: 'var(--untested-soft)' }}><span className="text-sm font-[560] text-ink-3">Not tested</span></div>
-                  <p className="diag mt-2">untested · untested-soft</p>
-                  <TokenValue name="--untested" />
-                </div>
               </div>
-            </Sub>
-            <Sub title="Spectral (diagnostics only)" note="Beam dispersion and fracture edges inside canvas/SVG scenes. Never on UI chrome, text or backgrounds.">
-              <div className="h-2 w-full" style={{ background: 'var(--spectral)' }} />
-              <div className="mt-3 grid grid-cols-5 gap-2">{[1, 2, 3, 4, 5].map((n) => <div key={n}><div className="h-6" style={{ background: `var(--spectral-${n})` }} /><p className="diag mt-1">spectral-{n}</p></div>)}</div>
-              <svg viewBox="0 0 600 60" className="mt-6 h-14 w-full" aria-hidden="true">
-                <defs><linearGradient id="sg-sp" x1="0" x2="1"><stop offset="0" stopColor="var(--spectral-1)" /><stop offset=".3" stopColor="var(--spectral-2)" /><stop offset=".55" stopColor="var(--spectral-3)" /><stop offset=".75" stopColor="var(--spectral-4)" /><stop offset="1" stopColor="var(--spectral-5)" /></linearGradient></defs>
-                <path d="M0 30 H250 L262 22 L270 40 L281 26 L292 34 L300 30 H600" fill="none" stroke="var(--text)" strokeWidth="1" />
-                <path d="M250 31.5 L262 23.5 L270 41.5 L281 27.5 L292 35.5 L300 31.5" fill="none" stroke="url(#sg-sp)" strokeWidth="1" opacity=".8" transform="translate(1.5 1)" />
-              </svg>
-              <p className="text-xs text-ink-3">Example: a fracture edge. Graphite core, spectral dispersion offset by 1.5 px, under 1 px wide.</p>
             </Sub>
           </Section>
 
           {/* ------------------------------------------------------------ TYPE */}
-          <Section id="type" title="Type" intro="Archivo Expanded for headlines: wide, engineered, stamped on the instrument. Instrument Sans for reading and UI. Martian Mono only for what the scanner measured. All three are OFL, self-hosted from npm.">
-            <Sub title="Display (fluid)" note="clamp() from 360 px to 1600 px. Left-aligned, balanced, never all caps.">
-              <div className="flex flex-col gap-8">
-                <div><p className="display-xl text-ink">Everything looks fine.</p><p className="diag mt-2">.display-xl · 48 → 132 px · wdth 125 · wght 660 · -0.045em</p></div>
-                <div><p className="display-l text-ink">Until you look closer.</p><p className="diag mt-2">.display-l · 40 → 92 px · wdth 125 · wght 640</p></div>
-                <div><p className="display-m text-ink">Know exactly what to fix.</p><p className="diag mt-2">.display-m · 32 → 60 px · wdth 118 · wght 620</p></div>
-                <div><p className="display-s text-ink">Stay ahead of the next problem.</p><p className="diag mt-2">.display-s · 24 → 38 px · wdth 112 · wght 600</p></div>
+          <Section id="type" title="Type" intro="Mona Sans for display: luminous light weights at large sizes, slightly expanded; the weight steps up as the size steps down, and Pearl runs 20 units heavier to compensate irradiation. Instrument Sans for reading and UI. Martian Mono only for what the scanner measured. All OFL, self-hosted from npm.">
+            <Sub title="Display (fluid)" note="clamp() from 360 px to 1600 px. Left-aligned, balanced, sentence case.">
+              <div className="flex flex-col gap-6">
+                <p className="display-xl text-ink">Find the cracks.</p>
+                <p className="display-l text-ink">Everything looks fine.</p>
+                <p className="display-m text-ink">Until you look closer.</p>
+                <p className="display-s text-ink">Know exactly what to fix.</p>
               </div>
+            </Sub>
+            <Sub title="Luminous ink" note=".ink-lumen (light travels across, every 7 s; still under reduced motion) · .ink-aurora (the field caught in the letters). One phrase per view, marketing only.">
+              <p className="display-l text-ink"><span className="ink-lumen">Stay ahead</span> of the <span className="ink-aurora">next problem.</span></p>
             </Sub>
             <Sub title="Reading">
-              <div className="grid gap-10 md:grid-cols-2">
-                <div>
-                  <p className="lede max-w-[34ch]">{BRAND.name} visits your website the way a customer would, on a phone and a desktop, and shows you what is quietly broken.</p>
-                  <p className="diag mt-2">.lede · 18 → 24 px · Instrument Sans 400 · ink-2</p>
-                </div>
-                <div>
-                  <p className="body-lg max-w-[52ch]">A visitor on a phone opens the contact page and taps &ldquo;Book now&rdquo;. The cookie banner sits on top of it, so nothing happens. Move the banner clear of the button, or make it shorter on small screens.</p>
-                  <p className="diag mt-2">.body-lg · 16 → 18 px · line-height 1.6</p>
-                </div>
+              <div className="grid gap-8 md:grid-cols-2">
+                <p className="lede">{BRAND.name} explores your website like a real customer, discovers what goes wrong, and shows you exactly where to fix it.</p>
+                <p className="body-lg">Body text stays calm: Instrument Sans at 16 to 18 px, 1.6 line height, 60 to 72 characters per line. Drama belongs to a few headlines at key moments, never to paragraphs.</p>
               </div>
             </Sub>
-            <Sub title="Diagnostics (mono)" note="URLs, selectors, HTTP statuses, timestamps, measurements. Never as a label above a heading.">
-              <div className="flex flex-col gap-2 text-sm">
-                <p><span className="mono text-ink">GET /contact</span> <span className="mono text-critical-ink">404</span> <span className="diag">· 390×844 · 6.8 s · 09 Dec 2026 14:02</span></p>
-                <p className="mono text-ink-2">a.btn-book covered by div#cookie-banner</p>
-                <p className="diag">.mono · .diag (11 px) · Martian Mono, wdth 87.5, wght 420, slashed zero</p>
-              </div>
+            <Sub title="Diagnostics (mono)" note="URLs, selectors, HTTP statuses, timestamps, measurements.">
+              <p className="mono text-md text-ink">GET /contact → 404 · a.btn-book · 6.8 s · 2026-12-10 14:02</p>
             </Sub>
-            <Sub title="Product scale (fixed, dense)" note="App and report. Instrument Sans; page titles use .title (Archivo 112 %).">
-              <div className="flex flex-col">
-                {TYPE_SCALE.map(([n, px, cls]) => (
-                  <div key={n} className="grid grid-cols-[7.5rem_1fr] items-baseline gap-4 border-b border-line py-2">
-                    <span className="diag">text-{n} · {px}</span>
-                    <span className={`${cls} truncate text-ink`}>Visitors on phones cannot tap &ldquo;Book now&rdquo;</span>
+            <Sub title="Product scale (fixed, dense)" note="App and report. Page titles use .title (Mona Sans 106 %).">
+              <div className="flex flex-col gap-2">{TYPE_SCALE.map(([n, px, c]) => (<div key={n} className="flex items-baseline gap-4"><span className="diag w-16 shrink-0">{n} · {px}</span><span className={`${c} truncate text-ink`}>Pages visited on a phone</span></div>))}</div>
+            </Sub>
+          </Section>
+
+          {/* ------------------------------------------------------------ MATERIALS */}
+          <Section id="materials" title="Materials" aurora="evidence" intro="Five Liquid Glass materials. This is their CSS tier (every browser): light enters from the top edge, the rim catches the key light, the body has thickness, the edge reflects, and the shadow is coloured by the environment. The Liquid Glass engine adds refraction and dynamic light per component. Move the pointer over them: the specular follows.">
+            <GlassSpecular className="relative isolate overflow-hidden rounded-3xl p-6 md:p-10">
+              <div aria-hidden="true" className="absolute inset-0 -z-10">
+                <div className="absolute left-[8%] top-[12%] h-40 w-40 rounded-full" style={{ background: 'var(--aurora-a)', filter: 'blur(2px)', opacity: 0.85 }} />
+                <div className="absolute right-[12%] top-[30%] h-24 w-72 rotate-12 rounded-full" style={{ background: 'var(--aurora-c)', opacity: 0.8 }} />
+                <div className="absolute bottom-[10%] left-[35%] h-28 w-28" style={{ background: 'var(--aurora-b)', opacity: 0.85 }} />
+                <p className="display-l absolute left-[30%] top-[64%] text-ink opacity-50">Refraction</p>
+              </div>
+              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                {MATERIALS.map((m) => (
+                  <div key={m.name} className={`${m.cls} flex min-h-44 flex-col justify-between p-5`}>
+                    {m.text === 'none' ? <span className="sr-only">{m.name}: lens material, never carries text</span> : (
+                      <>
+                        <p className="text-md font-semibold">{m.name}</p>
+                        {/* Clear glass carries short labels only: body text over a rich backdrop would fail contrast */}
+                        {m.text === 'full' && <div><p className="diag" style={{ color: 'inherit' }}>{m.cls}</p><p className="mt-1 text-sm">{m.use}</p></div>}
+                      </>
+                    )}
                   </div>
                 ))}
-                <div className="grid grid-cols-[7.5rem_1fr] items-baseline gap-4 py-3"><span className="diag">.title</span><span className="title text-xl text-ink">Northquay Physio · Issues</span></div>
-                <div className="grid grid-cols-[7.5rem_1fr] items-baseline gap-4 py-3"><span className="diag">.numeral</span><span className="numeral text-4xl text-ink">61 <span className="text-2xl text-ink-3">/100</span></span></div>
+                <div className="lg lg-frost lg-capsule flex h-12 items-center justify-center gap-2 self-center px-6 text-sm font-semibold text-ink">Capsule · .lg-capsule</div>
+              </div>
+            </GlassSpecular>
+            <Sub title="Recipes" note="Exact layers: docs/LIQUID_AURORA.md section 5. Fallbacks: no backdrop-filter, reduced transparency, more contrast, forced colours.">
+              <dl className="grid gap-x-6 gap-y-3 text-sm md:grid-cols-[10rem_1fr_1fr]">
+                {MATERIALS.map((m) => (<div key={m.name} className="contents"><dt className="font-semibold text-ink">{m.name}</dt><dd className="mono text-ink-2">{m.recipe}</dd><dd className="text-ink-2">{m.use}</dd></div>))}
+              </dl>
+            </Sub>
+          </Section>
+
+          {/* ------------------------------------------------------------ STAGE */}
+          <Section id="stage" title="Stage & light" aurora="scan" intro="One fixed WebGL2 canvas behind every page (src/components/stage). Layers register with it and share one context, one input bus, one glow pass and one quality governor. Behind it, a server-rendered poster: no page is ever flat black, with or without WebGL.">
+            <Sub title="Live stage" note="Events here are for the style guide only. Product code emits them from real scanner progress.">
+              <StageLab />
+            </Sub>
+            <Sub title="Quality tiers" note="Chosen from GPU, memory, cores, screen and data saver; a governor drops a tier on sustained slow frames. ?quality=… overrides.">
+              <div className="overflow-x-auto relative">
+                <table className="tbl">
+                  <thead><tr><th>Tier</th><th>DPR cap</th><th>Field scale</th><th>Octaves</th><th>Particle budget</th><th>Glow</th><th>FPS cap</th></tr></thead>
+                  <tbody>
+                    {Object.values(TIERS).map((t) => (
+                      <tr key={t.name}><td className="font-[560] text-ink">{t.name}</td><td className="tabular">{t.dprCap}</td><td className="tabular">{t.renderScale}</td><td className="tabular">{t.octaves}</td><td className="tabular">{t.particles.toLocaleString('en-US')}</td><td>{t.glow === false ? 'off' : `${t.glow}x`}</td><td className="tabular">{t.fpsCap || 'display'}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Sub>
+            <Sub title="Static poster (no WebGL, static tier, print of the page background)" note="Same palette variables; rays from stretched fractal noise.">
+              <div className="relative h-64 overflow-hidden rounded-3xl" style={{ boxShadow: 'inset 0 0 0 1px var(--lg-hairline)' }}>
+                <StagePoster className="stage-poster absolute inset-0" />
+                <div className="stage-grain absolute inset-0" />
+              </div>
+            </Sub>
+            <Sub title="Illumination behind content" note=".aurora-glow (two per viewport at most) · .rule-light · .grain on opaque surfaces">
+              <div className="grid items-center gap-8 md:grid-cols-2">
+                <div className="aurora-glow py-10"><div className="lg lg-frost p-6"><p className="display-s text-ink">A lit surface.</p><p className="mt-2 text-sm text-ink-2">Light gathers behind what matters, not behind everything.</p></div></div>
+                <div className="flex flex-col gap-6"><hr className="rule-light" /><p className="text-sm text-ink-2">A rule made of light: brightest where the key light falls.</p><hr className="rule-light" /></div>
+              </div>
+            </Sub>
+          </Section>
+
+          {/* ------------------------------------------------------------ MOTION */}
+          <Section id="motion" title="Motion" intro="Light flows: slow, continuous, never bouncy. Glass responds: fast springs with a trace of overshoot, like a physical surface. Data never overshoots. Nothing fades up on scroll by default; every loop pauses off-screen and honours reduced motion.">
+            <Sub title="Durations" note="CSS: var(--dur-*). JS: DURATION in src/lib/motion.ts">
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 xl:grid-cols-8">
+                {(Object.entries(DURATION) as Array<[string, number]>).map(([n, ms]) => (
+                  <div key={n} className="lg lg-frost p-3"><p className="text-sm font-[560] text-ink">{n}</p><p className="diag">{ms} ms</p></div>
+                ))}
+              </div>
+            </Sub>
+            <Sub title="Easings"><EasingDemo /></Sub>
+            <Sub title="Springs" note="Dependency-free solver (semi-implicit Euler, 240 Hz sub-steps). Move the pointer over the glass.">
+              <SpringDemo />
+              <p className="diag mt-3">{(Object.keys(SPRING) as Array<keyof typeof SPRING>).map((k) => `${k} ζ ${dampingRatio(SPRING[k]).toFixed(2)}`).join(' · ')}</p>
+            </Sub>
+            <Sub title="AnimatedNumber + score instrument" note="Numbers use the over-damped numeric spring: they never show a value the data does not have."><NumberDemo /></Sub>
+            <Sub title="TextReveal" note="Masked line/word reveal. Never on the LCP headline; once per scene; never in the app."><RevealDemo /></Sub>
+            <Sub title="Magnetic"><MagneticDemo /></Sub>
+            <Sub title="Live and loading" note="The only loops allowed in product UI: live scan activity and skeletons.">
+              <div className="flex flex-wrap items-center gap-8">
+                <span className="inline-flex items-center gap-2 text-sm text-ink-2"><span className="live-dot" aria-hidden="true" />Scanning /contact</span>
+                <div className="w-56"><div className="beam-track" /></div>
+                <div className="flex w-56 flex-col gap-2"><div className="skeleton h-3 w-3/4" /><div className="skeleton h-3 w-1/2" /></div>
               </div>
             </Sub>
           </Section>
@@ -294,42 +376,8 @@ export default function StyleGuidePage() {
             </Sub>
           </Section>
 
-          {/* ------------------------------------------------------------ MOTION */}
-          <Section id="motion" title="Motion" intro="Motion explains: inspection, fracture, slip, reconstruction. Nothing fades up on scroll by default; nothing loops unless something live is happening. Every primitive pauses off-screen and honours reduced motion.">
-            <Sub title="Durations" note="CSS: var(--dur-*). JS: DURATION in src/lib/motion.ts">
-              <div className="grid grid-cols-2 gap-px bg-line sm:grid-cols-3 lg:grid-cols-6">
-                {Object.entries(DURATION).map(([k, v]) => (
-                  <div key={k} className="bg-bg p-4"><p className="numeral text-2xl text-ink">{v}<span className="text-sm text-ink-3"> ms</span></p><p className="mt-1 text-sm font-[560] text-ink">{k}</p></div>
-                ))}
-              </div>
-            </Sub>
-            <Sub title="Easings"><EasingDemo /></Sub>
-            <Sub title="Springs" note="Dependency-free solver (semi-implicit Euler, 240 Hz sub-steps). Move the pointer over the field.">
-              <SpringDemo />
-              <p className="diag mt-3">damping ratio · snappy {dampingRatio(SPRING.snappy).toFixed(2)} · gentle {dampingRatio(SPRING.gentle).toFixed(2)} · heavy {dampingRatio(SPRING.heavy).toFixed(2)} · numeric {dampingRatio(SPRING.numeric).toFixed(2)}</p>
-            </Sub>
-            <Sub title="AnimatedNumber + score instrument" note="Numbers use the over-damped numeric spring: they never show a value the data does not have."><NumberDemo /></Sub>
-            <Sub title="TextReveal" note="SplitText line/word mask. Never on the LCP headline; once per act; never in the app."><RevealDemo /></Sub>
-            <Sub title="Magnetic"><MagneticDemo /></Sub>
-            <Sub title="Fracture divider" note="Zero JS. With animate, the crack draws as it enters the viewport (scroll-driven CSS).">
-              <div className="flex flex-col gap-8">
-                <FractureDivider at={0.3} slip={3} />
-                <FractureDivider at={0.62} slip={6} tone="strong" animate />
-                <FractureDivider at={0.8} slip={4} tone="accent" />
-                <FractureDivider at={0.5} slip={8} tone="critical" />
-              </div>
-            </Sub>
-            <Sub title="Live and loading" note="The only loops allowed: live scan activity and skeletons.">
-              <div className="grid gap-8 md:grid-cols-3">
-                <div className="flex flex-col gap-3"><span className="inline-flex items-center gap-2 text-sm text-ink"><span className="live-dot" aria-hidden="true" />Scanning northquay-physio.example</span><span className="diag">.live-dot</span></div>
-                <div className="flex flex-col gap-3"><div className="beam-track w-full" /><span className="diag">.beam-track · indeterminate, never a fake percentage</span></div>
-                <div className="flex flex-col gap-2"><Skeleton className="w-3/4" /><Skeleton className="w-1/2" /><Skeleton className="h-16 w-full" /><span className="diag">Skeleton</span></div>
-              </div>
-            </Sub>
-          </Section>
 
-          {/* ------------------------------------------------------------ CONTROLS */}
-          <Section id="controls" title="Controls" intro="Crisp 4 px corners, no pills. The primary button is the signature: a beam inspects its lower edge on hover; press it and a hairline fault appears with a 1 px slip.">
+          <Section id="controls" title="Controls" intro="The current primitives (src/components/ui), restyled by tokens only. The Liquid Glass engine replaces their surfaces with GlassButton and glass inputs (docs/LIQUID_AURORA.md section 9); until then they keep their behaviour and accessibility.">
             <Sub title="Buttons" note="primary · accent (one per view) · secondary · ghost · danger; sm 28 · md 32 · lg 40 · xl 52">
               <div className="flex flex-col gap-5">
                 {(['primary', 'accent', 'secondary', 'ghost', 'danger'] as const).map((v) => (
@@ -400,7 +448,7 @@ export default function StyleGuidePage() {
           </Section>
 
           {/* ------------------------------------------------------------ SURFACES */}
-          <Section id="surfaces" title="Surfaces" intro="Boxes only for real containers: a table, an evidence frame, a form. Everything else is grouped by rules, alignment and type. Hairlines, not shadows.">
+          <Section id="surfaces" title="Surfaces" intro="Boxes only for real containers: a table, an evidence frame, a form. In the app and the report surfaces stay opaque and calm; glass is for interactive layers above them.">
             <Sub title="Panel variants and headers">
               <div className="grid gap-6 lg:grid-cols-2">
                 <Panel>
@@ -476,9 +524,10 @@ export default function StyleGuidePage() {
             </Sub>
           </Section>
 
+
           {/* ------------------------------------------------------------ BOTH THEMES */}
-          <Section id="themes" title="Both themes" intro="Paper and Graphite are designed separately. Any element can carry data-theme to set its own theme (for example a Graphite act inside a Paper page).">
-            <div className="grid gap-px bg-line md:grid-cols-2">
+          <Section id="themes" title="Both themes" intro="Nocturne and Pearl are designed separately. Any element can carry data-theme to set its own theme; scoped blocks are opaque and carry their own static glow.">
+            <div className="grid gap-px overflow-hidden rounded-3xl md:grid-cols-2" style={{ boxShadow: 'var(--lg-drop)' }}>
               <div data-theme="light"><ThemeSample /></div>
               <div data-theme="dark"><ThemeSample /></div>
             </div>
