@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>http://127.0.0.1:4111/</loc></url>
+  <url><loc>http://127.0.0.1:4111/services/</loc></url>
+  <url><loc>http://127.0.0.1:4111/services/window-cleaning/</loc></url>
+  <url><loc>http://127.0.0.1:4111/prices/</loc></url>
+  <url><loc>http://127.0.0.1:4111/locations/</loc></url>
+  <url><loc>http://127.0.0.1:4111/about/</loc></url>
+  <url><loc>http://127.0.0.1:4111/contact/</loc></url>
+  <url><loc>http://127.0.0.1:4111/privacy-policy/</loc></url>
+</urlset>

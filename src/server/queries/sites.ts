@@ -184,3 +184,15 @@ export async function getSiteName(ctx: Ctx, siteId: string): Promise<{ id: strin
     return r ? { id: String(r.id), name: String(r.name), hostname: String(r.hostname), archived: r.archived_at != null } : null;
   });
 }
+
+/** Onboarding: how far the organization got (sites, and whether the chosen site has been scanned). */
+export async function getOnboardingState(ctx: Ctx, siteId?: string | null): Promise<{ siteCount: number; site: { id: string; name: string; url: string; hostname: string; scans: number } | null }> {
+  return inOrg(ctx, async (tx) => {
+    const n = rows<{ n: number }>(await tx.execute(sql`SELECT count(*)::int AS n FROM sites WHERE org_id = ${ctx.orgId} AND archived_at IS NULL`))[0];
+    const pick = siteId && isUuid(siteId) ? sql`AND s.id = ${siteId}` : sql``;
+    const s = rows<Record<string, unknown>>(await tx.execute(sql`
+      SELECT s.id, s.name, s.url, s.hostname, (SELECT count(*)::int FROM scans sc WHERE sc.site_id = s.id) AS scans
+      FROM sites s WHERE s.org_id = ${ctx.orgId} AND s.archived_at IS NULL ${pick} ORDER BY s.created_at LIMIT 1`))[0];
+    return { siteCount: int(n?.n), site: s ? { id: String(s.id), name: String(s.name), url: String(s.url), hostname: String(s.hostname), scans: int(s.scans) } : null };
+  });
+}

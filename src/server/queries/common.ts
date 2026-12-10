@@ -7,6 +7,7 @@ import 'server-only';
  * be passed to client components. Text that came from scanned websites (titles, URLs, quotes) is untrusted:
  * render it as text only.
  */
+import { sql } from 'drizzle-orm';
 import { withOrg } from '@/db/tenant';
 import type { Tx } from '@/db/client';
 import type { Severity } from '@/engine/types';
@@ -39,3 +40,11 @@ export const emptyCounts = (): SeverityCounts => ({ critical: 0, high: 0, medium
 
 /** Rows of tx.execute come back as an array-like result; this narrows them for mapping. */
 export const rows = <T>(r: unknown): T[] => r as T[];
+
+/** Demo organizations (fixture data) are labelled as such everywhere in the app. */
+export async function isDemoOrg(ctx: Ctx): Promise<boolean> {
+  return inOrg(ctx, async (tx) => {
+    const r = rows<{ d: boolean }>(await tx.execute(sql`SELECT is_demo AS d FROM organizations WHERE id = ${ctx.orgId} LIMIT 1`))[0];
+    return r?.d === true;
+  });
+}

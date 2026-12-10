@@ -21,7 +21,7 @@ import { PLANS, type PlanId } from '@/lib/plans';
 import { audit } from '@/server/audit';
 import { randomToken, sha256 } from '@/server/crypto';
 import { hasMemberRole, memberRoleIn } from '@/server/scans/service';
-import { isUuid, rows } from './common';
+import { isoReq, isUuid, rows } from './common';
 import { invitations } from './tables';
 
 type Fail = { ok: false; code: string; message: string };
@@ -77,7 +77,7 @@ export async function resolveInvitation(token: string): Promise<ResolvedInvitati
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{32,128}$/.test(token)) return null;
   const r = rows<Record<string, unknown>>(await appDb().execute(sql`select id, org_id, org_name, role, expires_at from resolve_invitation(${sha256(token)})`))[0];
   if (!r) return null;
-  return { id: String(r.id), orgId: String(r.org_id), orgName: String(r.org_name), role: r.role as MemberRole, expiresAt: String(r.expires_at) };
+  return { id: String(r.id), orgId: String(r.org_id), orgName: String(r.org_name), role: r.role as MemberRole, expiresAt: isoReq(r.expires_at) };
 }
 
 export async function acceptInvitation(input: { token: string; userId: string }): Promise<{ ok: true; orgId: string; already?: boolean } | Fail> {

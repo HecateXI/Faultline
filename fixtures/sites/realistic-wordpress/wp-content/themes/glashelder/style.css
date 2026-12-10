@@ -1,0 +1,148 @@
+/*
+Theme Name: Glashelder
+Description: Custom theme for Glashelder BV (fixture: realistic-wordpress, a false-positive control).
+Version: 1.4.2
+*/
+:root {
+  --bg: #ffffff; --text: #1d2b30; --muted: #4a5a60; --surface: #f4f8f9; --border: #d5e1e5;
+  --accent: #0b5c7a; --accent-dark: #084660; --on-accent: #ffffff;
+  --footer-bg: #10262e; --footer-text: #e9f2f4; --footer-link: #a9def0;
+  --radius: 8px; --consent-h: 0px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-bottom: calc(var(--consent-h) + 24px); }
+body { margin: 0; font-family: "Helvetica Neue", Arial, system-ui, sans-serif; font-size: 17px; line-height: 1.6; color: var(--text); background: var(--bg); padding-bottom: var(--consent-h); }
+h1, h2, h3 { line-height: 1.2; margin: 0 0 .5em; }
+h1 { font-size: clamp(30px, 5vw, 44px); }
+h2 { font-size: clamp(23px, 3.2vw, 30px); }
+h3 { font-size: 20px; }
+p, ul, ol { margin: 0 0 1em; }
+img { max-width: 100%; height: auto; display: block; }
+a { color: var(--accent-dark); }
+.container { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+.screen-reader-text { position: absolute; left: -9999px; top: 0; }
+.screen-reader-text:focus { left: 12px; top: 12px; z-index: 100; background: var(--accent); color: var(--on-accent); padding: 10px 16px; }
+
+/* Header + mega menu */
+.site-header { background: #fff; border-bottom: 1px solid var(--border); }
+.header-inner { display: flex; align-items: center; gap: 16px; min-height: 76px; flex-wrap: wrap; }
+.custom-logo-link { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); font-weight: 700; font-size: 21px; min-height: 44px; margin-right: auto; }
+.main-navigation { position: relative; }
+.menu-toggle { display: none; }
+.menu { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; }
+.menu > .menu-item { position: relative; }
+.menu > .menu-item > a { display: inline-block; padding: 12px 12px; color: var(--text); text-decoration: none; font-weight: 600; }
+.menu > .menu-item > a:hover, .menu > .current-menu-item > a { color: var(--accent-dark); text-decoration: underline; }
+.mega-menu { position: absolute; top: 100%; left: 0; z-index: 40; width: 600px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; padding: 20px; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 12px 30px rgba(16, 38, 46, .12); visibility: hidden; opacity: 0; transform: translateY(6px); transition: opacity .15s, transform .15s, visibility .15s; }
+.menu-item-has-children:hover > .mega-menu, .menu-item-has-children:focus-within > .mega-menu { visibility: visible; opacity: 1; transform: none; }
+.mega-title { font-weight: 700; margin-bottom: 6px; }
+.sub-menu { list-style: none; margin: 0; padding: 0; }
+.sub-menu a { display: block; padding: 6px 0; text-decoration: none; }
+.sub-menu a:hover { text-decoration: underline; }
+.mega-promo { background: var(--surface); border-radius: var(--radius); padding: 12px; font-size: 16px; }
+
+.btn { display: inline-block; padding: 12px 22px; min-height: 48px; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); text-decoration: none; border: 2px solid var(--accent); font: inherit; font-weight: 700; cursor: pointer; line-height: 1.4; }
+.btn:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+.btn-outline { background: transparent; color: var(--accent-dark); border-color: var(--accent-dark); }
+.btn-outline:hover { color: var(--on-accent); }
+.btn-small { padding: 8px 16px; min-height: 44px; }
+
+/* Sticky header on wide screens; anchored content stays clear of it. */
+@media (min-width: 901px) {
+  html { scroll-padding-top: 96px; }
+  .site-header { position: sticky; top: 0; z-index: 50; }
+}
+
+/* Hero slider */
+.hero-slider { background: linear-gradient(120deg, #e6f4f8, #f7fbfc); border-bottom: 1px solid var(--border); }
+.slides-viewport { overflow: hidden; overflow: clip; }
+.slides { display: flex; transition: transform .45s ease; }
+.slide { flex: 0 0 100%; min-width: 0; }
+.slide-inner { padding-top: 56px; padding-bottom: 32px; max-width: 1100px; }
+.slide-kicker { text-transform: uppercase; letter-spacing: .08em; font-size: 14px; font-weight: 700; color: var(--accent-dark); }
+.slide-heading { font-size: clamp(30px, 5vw, 44px); }
+.slide-text { max-width: 620px; font-size: 19px; color: var(--muted); }
+.slider-controls { display: flex; align-items: center; gap: 6px; padding-bottom: 20px; }
+.slider-prev, .slider-next { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--accent-dark); background: #fff; color: var(--accent-dark); font-size: 24px; line-height: 1; cursor: pointer; }
+.slider-dot { width: 32px; height: 32px; border: 0; background: transparent; cursor: pointer; position: relative; padding: 0; }
+.slider-dot::before { content: ""; position: absolute; inset: 11px; border-radius: 50%; background: #9ab3bc; }
+.slider-dot[aria-current="true"]::before { background: var(--accent); }
+
+.section { margin: 48px auto; }
+.band { background: var(--surface); border-radius: var(--radius); padding: 28px; }
+.card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 24px; }
+.card { border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; background: #fff; }
+.card img { border-radius: 6px; margin-bottom: 12px; }
+.card h3 a { text-decoration: none; }
+.card h3 a:hover { text-decoration: underline; }
+.branches { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; margin-bottom: 24px; }
+.branch-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; background: var(--surface); }
+.branch-card img { margin-bottom: 12px; border-radius: 6px; }
+.branch-address { font-weight: 600; }
+main p a, main li a, main td a { display: inline-block; padding: 2px 0; }
+
+.page-content { padding-top: 40px; padding-bottom: 56px; max-width: 860px; }
+.page-content > img, .service img { margin: 0 0 16px; border-radius: 6px; }
+.lead { font-size: 19px; color: var(--muted); }
+.breadcrumbs { font-size: 15px; margin-bottom: 16px; color: var(--muted); }
+.service { padding: 8px 0 16px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+table { border-collapse: collapse; width: 100%; margin-bottom: 24px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+caption { text-align: left; font-weight: 700; padding-bottom: 6px; }
+.price-table td { white-space: nowrap; }
+
+form .field { margin-bottom: 16px; }
+label { display: block; font-weight: 600; margin-bottom: 4px; }
+input, textarea, select { width: 100%; padding: 10px 12px; font: inherit; color: var(--text); background: #fff; border: 1px solid #6b7c82; border-radius: 6px; min-height: 44px; }
+.checkbox { display: flex; gap: 10px; align-items: flex-start; }
+.checkbox input { width: 24px; height: 24px; min-height: 0; margin-top: 3px; flex: none; }
+.checkbox label { font-weight: 400; }
+/* Spam honeypot, as added by form plugins: off-screen and hidden from assistive technology. */
+.hp-field { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+.site-footer { background: var(--footer-bg); color: var(--footer-text); padding: 40px 0 28px; font-size: 15px; }
+.site-footer a { color: var(--footer-link); display: inline-block; padding: 3px 0; }
+.footer-widgets { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 28px; }
+.widget-title { font-size: 17px; margin-bottom: 10px; }
+.footer-menu { list-style: none; padding: 0; }
+.footer-menu li { margin-bottom: 4px; }
+.footer-menu a { padding: 6px 0; }
+.social-links { list-style: none; padding: 0; display: flex; gap: 8px; }
+.social-links a { display: inline-flex; width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: 50%; background: rgba(255, 255, 255, .08); padding: 0; }
+.site-info { margin-top: 28px; border-top: 1px solid rgba(233, 242, 244, .3); padding-top: 16px; }
+.site-info p { margin: 0 0 6px; }
+.fixture-note { font-size: 14px; }
+
+/* Cookie consent: bottom banner; the page reserves room for it (see --consent-h). */
+.consent-banner { position: fixed; left: 0; right: 0; bottom: 0; z-index: 70; background: #fff; border-top: 1px solid var(--border); box-shadow: 0 -6px 24px rgba(16, 38, 46, .14); padding: 12px 0; font-size: 15px; }
+.consent-banner[hidden] { display: none; }
+.consent-inner { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.consent-inner p { margin: 0; flex: 1 1 320px; }
+.consent-actions { display: flex; gap: 8px; }
+
+/* Floating chat bubble, bottom right, above the consent banner when it is shown. */
+.chat-bubble { position: fixed; right: 16px; bottom: calc(var(--consent-h) + 16px); z-index: 60; width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--accent); box-shadow: 0 6px 20px rgba(16, 38, 46, .3); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.chat-panel { position: fixed; right: 16px; bottom: calc(var(--consent-h) + 84px); z-index: 61; width: min(320px, calc(100vw - 32px)); background: #fff; border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 30px rgba(16, 38, 46, .2); padding: 16px; font-size: 15px; }
+.chat-panel[hidden] { display: none; }
+.chat-title { font-weight: 700; }
+
+@media (max-width: 900px) {
+  .header-inner { min-height: 64px; }
+  .header-cta { display: none; }
+  .menu-toggle { display: inline-block; min-width: 72px; min-height: 44px; border: 1px solid var(--accent-dark); background: #fff; color: var(--accent-dark); border-radius: var(--radius); font: inherit; font-weight: 700; cursor: pointer; }
+  .main-navigation { position: static; }
+  .menu { display: none; position: absolute; left: 0; right: 0; top: 64px; z-index: 45; flex-direction: column; background: #fff; border-bottom: 1px solid var(--border); padding: 8px 20px 16px; }
+  .menu.is-open { display: flex; }
+  .site-header { position: relative; }
+  .mega-menu { position: static; width: auto; display: block; visibility: visible; opacity: 1; transform: none; border: 0; box-shadow: none; padding: 0 0 0 16px; }
+  .mega-promo { display: none; }
+  .mega-title { margin: 4px 0; font-size: 15px; color: var(--muted); }
+  .sub-menu a { padding: 10px 0; }
+}
+@media (max-width: 760px) {
+  body { font-size: 16px; }
+  .slide-inner { padding-top: 32px; }
+  .band { padding: 20px; }
+  /* Buttons keep to the left so the chat bubble never sits on top of one. */
+  main .btn { max-width: calc(100% - 72px); }
+}

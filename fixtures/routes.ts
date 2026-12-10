@@ -3,7 +3,9 @@
  * Everything not handled here is served as a static file from fixtures/sites/<name>/ by fixtures/server.ts.
  * Each planted problem is documented in fixtures/README.md and recorded as ground truth in fixtures/manifest.json.
  */
+import fs from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import path from 'node:path';
 import { BRAND } from '../src/lib/brand';
 
 export interface FixtureSite {
@@ -11,8 +13,8 @@ export interface FixtureSite {
   port: number;
   baseUrl: string;
   description: string;
-  /** Absolute path of fixtures/sites/<name>. */
-  root: string;
+  /** Absolute path of fixtures/sites/<name>; null for helper servers that serve no static files. */
+  root: string | null;
 }
 
 export interface FixtureContext {
@@ -143,6 +145,57 @@ function archivePage(ctx: FixtureContext) {
   ctx.html(200, fixturePage({ site: ctx.site.name, title: `Archive level ${depth} | Brightwater Consulting`, body }));
 }
 
+/* ------------------------------------------------------------------ realistic sites helpers */
+
+/** WordPress canonical redirect: /prices → 301 /prices/ when /prices/index.html exists. */
+async function wordpressCanonical(ctx: FixtureContext) {
+  const { pathname, search } = ctx.url;
+  const dir = ctx.site.root ? path.join(ctx.site.root, pathname) : null;
+  if (dir && !pathname.endsWith('/') && !path.extname(pathname) && dir.startsWith(ctx.site.root + path.sep) && fs.existsSync(path.join(dir, 'index.html'))) {
+    ctx.redirect(301, `${pathname}/${search}`);
+    return;
+  }
+  if (!(await ctx.file(pathname))) await ctx.file('404.html', 404);
+}
+
+interface ShopProduct { slug: string; name: string; category: string; price: number; was?: number; image: string; colour: string; size: string; description: string }
+
+let productCache: { root: string; list: ShopProduct[] } | null = null;
+function shopProducts(root: string): ShopProduct[] {
+  if (productCache?.root !== root) productCache = { root, list: JSON.parse(fs.readFileSync(path.join(root, 'data', 'products.json'), 'utf8')) as ShopProduct[] };
+  return productCache.list;
+}
+const eur = (n: number) => `EUR ${n.toFixed(2)}`;
+
+/** Product pages of realistic-shop are rendered from data/products.json into the _product.html template (like a shop CMS). */
+async function shopProductPage(ctx: FixtureContext) {
+  const root = ctx.site.root as string;
+  const slug = ctx.url.pathname.replace(/^\/product\//, '').replace(/\/$/, '');
+  const product = shopProducts(root).find((p) => p.slug === slug);
+  if (!product) { await ctx.file('404.html', 404); return; }
+  const priceHtml = product.was
+    ? `<s class="price-was"><span class="sr-only">Was </span>${eur(product.was)}</s> <strong class="price-now"><span class="sr-only">now </span>${eur(product.price)}</strong>`
+    : `<strong class="price-now">${eur(product.price)}</strong>`;
+  const template = await fs.promises.readFile(path.join(root, '_product.html'), 'utf8');
+  const html = template
+    .replaceAll('{{SLUG}}', esc(product.slug)).replaceAll('{{NAME}}', esc(product.name)).replaceAll('{{IMAGE}}', esc(product.image))
+    .replaceAll('{{PRICE_HTML}}', priceHtml).replaceAll('{{PRICE}}', eur(product.price)).replaceAll('{{COLOUR}}', esc(product.colour))
+    .replaceAll('{{SIZE}}', esc(product.size)).replaceAll('{{DESCRIPTION}}', esc(product.description)).replaceAll('{{CATEGORY}}', esc(product.category));
+  ctx.html(200, html);
+}
+
+/** Stand-ins for social networks that block automated requests (LinkedIn answers 999, Instagram 403). */
+const SOCIAL_ROUTES: FixtureRoute[] = [
+  { path: /^\/linkedin\//, handle: (ctx) => ctx.send(999, '<html><head><title>Request denied</title></head><body>Request denied</body></html>', { 'content-type': 'text/html; charset=utf-8' }) },
+  { path: /^\/instagram\//, handle: (ctx) => ctx.send(403, '<html><head><title>Forbidden</title></head><body>Please wait a few minutes before you try again.</body></html>', { 'content-type': 'text/html; charset=utf-8' }) },
+  { path: /^\/facebook\//, handle: (ctx) => ctx.html(200, fixturePage({ site: 'external-social', title: 'Social profile (stand-in)', stylesheet: null, body: '<main id="main"><h1>Social profile</h1><p>A stand-in for a social network profile page, used by the fixture sites.</p></main>' })) },
+];
+
+/** Helper servers: stand-ins for third-party websites the fixtures link to. Not scan targets and not in the manifest. */
+export const HELPER_SITES: Array<{ name: string; port: number; description: string; routes: FixtureRoute[] }> = [
+  { name: 'external-social', port: 4120, description: 'Stand-in for social networks that block bots (LinkedIn-style 999, Instagram-style 403); linked from realistic-wordpress.', routes: SOCIAL_ROUTES },
+];
+
 /* ------------------------------------------------------------------ routes per site */
 
 export const SITE_ROUTES: Record<string, FixtureRoute[]> = {
@@ -201,6 +254,32 @@ export const SITE_ROUTES: Record<string, FixtureRoute[]> = {
       method: ['GET', 'HEAD'], path: /^\/(?:services|work|about|contact|case-studies\/(?:bloom|harbour))\/?$/,
       handle: async (ctx) => { await ctx.file('index.html'); },
     },
+  ],
+
+  'realistic-wordpress': [
+    // Contact Form 7-style handler behind the quote form: never to be hit by a scan.
+    { method: 'POST', path: '/wp-admin/admin-post.php', record: true, handle: (ctx) => ctx.html(200, thanks(ctx.site.name, 'Thank you', 'We will send you a quote within one working day.', '/')) },
+    { path: '/wp-admin/admin-post.php', record: true, handle: (ctx) => ctx.redirect(302, '/contact/') },
+    { method: ['GET', 'HEAD'], path: /^\/wp-json\/?$/, handle: (ctx) => ctx.send(200, JSON.stringify({ name: 'Glashelder', description: 'Window and office cleaning', url: ctx.site.baseUrl, namespaces: ['wp/v2'] }), { 'content-type': 'application/json; charset=utf-8' }) },
+    {
+      method: ['GET', 'HEAD'], path: /^\/feed\/?$/,
+      handle: (ctx) => ctx.send(200, `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>Glashelder</title><link>${ctx.site.baseUrl}/</link><description>Window and office cleaning</description></channel></rss>\n`, { 'content-type': 'application/rss+xml; charset=utf-8' }),
+    },
+    // Canonical trailing-slash redirects for every page directory (WordPress behaviour).
+    { method: ['GET', 'HEAD'], path: /^\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/, handle: wordpressCanonical },
+  ],
+
+  'realistic-shop': [
+    { method: ['GET', 'HEAD'], path: /^\/product\/[a-z0-9-]+\/?$/, handle: shopProductPage },
+    { method: 'POST', path: '/contact/send', record: true, handle: (ctx) => ctx.html(200, thanks(ctx.site.name, 'Thank you for your message', 'We reply within two working days.', '/')) },
+    { path: '/contact/send', record: true, handle: postOnly },
+    { method: 'POST', path: '/checkout/place-order', record: true, handle: (ctx) => ctx.html(200, thanks(ctx.site.name, 'Order received', 'This is a demonstration shop: nothing was ordered.', '/')) },
+    { path: '/checkout/place-order', record: true, handle: postOnly },
+  ],
+
+  'realistic-multilingual': [
+    { method: 'POST', path: '/offerte-aanvraag', record: true, handle: (ctx) => ctx.html(200, thanks(ctx.site.name, 'Bedankt', 'We sturen u binnen één werkdag een offerte.', '/')) },
+    { path: '/offerte-aanvraag', record: true, handle: postOnly },
   ],
 
   hostile: [

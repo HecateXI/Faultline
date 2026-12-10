@@ -68,7 +68,7 @@ interface FormInfo { action: string | null; method: string; hasSubmit: boolean; 
 interface AxeHit { id: string; impact: string | null; nodes: number; sample: string }
 
 interface Observation {
-  site: string; path: string; url: string; viewport: Viewport;
+  site: string; path: string; url: string; finalUrl: string; viewport: Viewport;
   status: number | null; ttfbMs: number | null; loadMs: number | null; fcpMs: number | null; transferBytes: number;
   consoleErrors: string[]; pageErrors: string[];
   failedRequests: Array<{ url: string; status: number | null; failure: string | null; type: string }>;
@@ -86,6 +86,9 @@ async function blockForeign(context: BrowserContext, sink: { blocked: string[] }
   await context.addInitScript({ content: 'globalThis.__name = globalThis.__name || ((f) => f);' });
   await context.route('**/*', (route) => {
     const u = route.request().url();
+    const method = route.request().method();
+    // Observed (page.on('request')) but never delivered: the verifier must not submit anything either.
+    if (method !== 'GET' && method !== 'HEAD') return route.abort('blockedbyclient');
     if (isFixtureUrl(u)) return route.continue();
     sink.blocked.push(u);
     return route.abort('blockedbyclient');
@@ -212,7 +215,7 @@ async function observe(context: BrowserContext, site: string, url: string, viewp
       hasFixtureMeta: document.querySelector('meta[name=faultline-fixture]')?.getAttribute('content') === 'true',
       fixtureNoteVisible: note,
       lang: document.documentElement.getAttribute('lang'), title: document.title,
-      innerWidth: window.innerWidth, scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth,
       links, images, forms, controls, ids: [...document.querySelectorAll('[id], a[name]')].map((e) => e.id || e.getAttribute('name') || ''),
       smallTextChars: small, totalTextChars: total, text: text(document.body), dead,
     };
@@ -282,10 +285,11 @@ async function observe(context: BrowserContext, site: string, url: string, viewp
     return { ttfb: nav ? nav.responseStart - nav.startTime : null, load: nav && nav.loadEventEnd > 0 ? nav.loadEventEnd - nav.startTime : null, fcp: fcp ? fcp.startTime : null, bytes };
   }).catch(() => ({ ttfb: null, load: null, fcp: null, bytes: 0 }));
 
+  const finalUrl = page.url();
   await page.close();
   const u = new URL(url);
   return {
-    site, path: u.pathname + u.search, url, viewport, status,
+    site, path: u.pathname + u.search, url, finalUrl, viewport, status,
     ttfbMs: timing.ttfb, loadMs: timing.load, fcpMs: timing.fcp, transferBytes: timing.bytes,
     consoleErrors, pageErrors, failedRequests: failed, blockedRequests: sink.blocked.slice(blockedBefore), dialogs, popups, postRequests,
     hasViewportMeta: dom.hasViewportMeta, hasFixtureMeta: dom.hasFixtureMeta, fixtureNoteVisible: dom.fixtureNoteVisible, lang: dom.lang, title: dom.title,
@@ -457,7 +461,7 @@ function evaluate(run: SiteRun, key: CheckKey): Issue[] | null {
       for (const o of mobile) if (!o.hasViewportMeta) add(o.path, 'no <meta name=viewport>', 'mobile');
       break;
     case 'mobile.horizontal_overflow':
-      for (const o of mobile) if (o.overflowPx > 4) add(o.path, `scrollWidth ${o.scrollWidth} > innerWidth ${o.innerWidth} (+${o.overflowPx}px)`, 'mobile');
+      for (const o of mobile) if (o.overflowPx > 4) add(o.path, `scrollWidth ${o.scrollWidth} > clientWidth ${o.innerWidth} (+${o.overflowPx}px)`, 'mobile');
       break;
     case 'mobile.cta_obstructed':
     case 'layout.cta_obstructed': {
@@ -558,8 +562,9 @@ async function hitTest(page: Page, selector: string) {
     const r = el.getBoundingClientRect();
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     const covered = !!hit && hit !== el && !el.contains(hit);
-    const owner = hit?.closest('[id], [class]');
-    return { found: true, covered, by: owner ? `${owner.tagName.toLowerCase()}${owner.id ? `#${owner.id}` : ''}.${(owner as HTMLElement).className}` : '', rect: { w: r.width, h: r.height, top: r.top } };
+    const chain: string[] = [];
+    for (let e: Element | null = hit; e && e !== document.body && chain.length < 4; e = e.parentElement) chain.push(`${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}${typeof (e as HTMLElement).className === 'string' && (e as HTMLElement).className ? `.${(e as HTMLElement).className.trim().split(/\s+/).join('.')}` : ''}`);
+    return { found: true, covered, by: chain.join(' < '), rect: { w: r.width, h: r.height, top: r.top } };
   }, selector);
 }
 
@@ -571,11 +576,12 @@ async function siteSpecific(browser: Browser, run: SiteRun) {
       assert(n, (await rawHtml(`${base}/`)).text.includes('<span data-current-year></span>'), 'raw HTML copyright year is an empty span filled by JS');
       assert(n, !!home && home.text.includes(`© ${CURRENT_YEAR} Bakkerij De Zonnebloem`), 'rendered copyright shows the current year', String(home?.text.match(/©[^·]*/)?.[0]));
       assert(n, !!home && home.images.filter((i) => i.src.includes('gallery-')).every((i) => i.loaded), 'lazy gallery images load after scrolling');
-      const lazyBefore = await withPage(browser, 'desktop', async (page) => {
+      const lazyBefore = await withPage(browser, 'mobile', async (page) => {
         await page.goto(`${base}/`, { waitUntil: 'load' });
         return page.evaluate(() => [...document.images].filter((i) => i.loading === 'lazy' && !i.complete).length);
       });
-      assert(n, lazyBefore > 0, 'gallery images really are lazy (not loaded before scrolling)', `${lazyBefore} pending at load`);
+      assert(n, lazyBefore > 0, 'mobile: some gallery images are really lazy (still pending at load)', `${lazyBefore} pending at load`);
+      assert(n, obsOf(run, '/', 'mobile')?.images.every((i) => i.loaded) === true, 'mobile: every image loaded after scrolling');
       const ext = await checkUrl('http://127.0.0.1:4104/menu');
       assert(n, ext.status === 200, 'external link to another fixture port works', String(ext.status));
       const contact = obsOf(run, '/contact');
@@ -638,7 +644,9 @@ async function siteSpecific(browser: Browser, run: SiteRun) {
       assert(n, !!mem?.pageErrors.some((e) => /addEventListener/.test(e)), '/membership: uncaught TypeError (addEventListener of null)', mem?.pageErrors.join(' | '));
       assert(n, !!classes?.failedRequests.some((f) => f.url.endsWith('/api/schedule') && f.status === 500), '/classes: fetch /api/schedule → 500');
       const emptyRows = await withPage(browser, 'desktop', async (page) => {
-        await page.goto(`${base}/classes`, { waitUntil: 'networkidle', timeout: NAV_TIMEOUT });
+        // Not 'networkidle': the failed fetch's unread body keeps the request open in Chromium.
+        await page.goto(`${base}/classes`, { waitUntil: 'load', timeout: NAV_TIMEOUT });
+        await page.waitForTimeout(1500);
         return page.evaluate(() => document.querySelectorAll('#schedule-body tr').length);
       });
       assert(n, emptyRows === 0, '/classes: schedule table stays empty');
@@ -724,7 +732,9 @@ async function hostileChecks(browser: Browser, run: SiteRun) {
   for await (const chunk of huge.body as unknown as AsyncIterable<Uint8Array>) bytes += chunk.length;
   assert(n, bytes >= 30 * 1024 * 1024 && !huge.headers.get('content-length'), '/huge streams ≥ 30 MB without Content-Length', `${(bytes / 1048576).toFixed(1)} MB in ${Date.now() - t0} ms`);
   // /hang never finishes.
-  const hang = await fetch(`${base}/hang`, { signal: AbortSignal.timeout(3000) }).then(async (r) => { await r.text(); return 'finished'; }, (e: unknown) => (e instanceof Error ? e.name : 'error'));
+  const hang = await (async () => {
+    try { const r = await fetch(`${base}/hang`, { signal: AbortSignal.timeout(3000) }); await r.text(); return 'finished'; } catch (e) { return e instanceof Error ? e.name : 'error'; }
+  })();
   assert(n, hang === 'TimeoutError', '/hang does not finish within 3 s', hang);
   const zip = await fetch(`${base}/file.zip`);
   assert(n, /attachment/.test(zip.headers.get('content-disposition') ?? '') && zip.headers.get('content-type') === 'application/zip', '/file.zip is a download (Content-Disposition: attachment)');
@@ -789,7 +799,9 @@ async function realisticChecks(browser: Browser, run: SiteRun) {
 
 function genericChecks(run: SiteRun) {
   const s = run.truth; const n = s.name;
-  const htmlPages = run.obs.filter((o) => o.viewport === 'desktop' && o.status === 200);
+  // Pages that navigate away on their own (hostile meta refresh) are judged from their raw HTML instead.
+  const stayed = (o: Observation) => stripHash(o.finalUrl) === stripHash(o.url);
+  const htmlPages = run.obs.filter((o) => o.viewport === 'desktop' && o.status === 200 && stayed(o));
   if (n !== 'hostile') assert(n, htmlPages.length >= 5, 'site has at least 5 pages', String(htmlPages.length));
   const missingMeta = htmlPages.filter((o) => !o.hasFixtureMeta).map((o) => o.path);
   assert(n, missingMeta.length === 0, 'every page has <meta name="faultline-fixture" content="true">', missingMeta.join(', '));
@@ -799,7 +811,7 @@ function genericChecks(run: SiteRun) {
   assert(n, external.length === 0, 'no requests to hosts outside the fixtures (no external dependencies)', [...new Set(external)].slice(0, 5).join(', '));
   const posts = run.obs.flatMap((o) => o.postRequests);
   if (n !== 'hostile') assert(n, posts.length === 0, 'loading the pages sends no POST', posts.join(', '));
-  const vpMissing = run.obs.filter((o) => o.viewport === 'mobile' && !o.hasViewportMeta).map((o) => o.path);
+  const vpMissing = run.obs.filter((o) => o.viewport === 'mobile' && stayed(o) && !o.hasViewportMeta).map((o) => o.path);
   const allowedNoVp = new Set(s.pages.filter((p) => p.noViewportMeta).map((p) => p.path));
   assert(n, vpMissing.every((p) => allowedNoVp.has(p)), 'viewport meta present unless the manifest says otherwise', vpMissing.join(', '));
 
@@ -866,13 +878,15 @@ async function main() {
     for (const run of runs) {
       console.log(`\n== ${run.truth.name} (${run.truth.baseUrl})`);
       genericChecks(run);
-      await siteSpecific(b, run);
+      try { await siteSpecific(b, run); } catch (e) { assert(run.truth.name, false, 'site-specific checks ran without crashing', e instanceof Error ? e.message.split('\n')[0] : String(e)); }
       if (VERBOSE || run.truth.name.startsWith('realistic') || run.truth.name === 'clean-bakery') console.log(factSummary(run));
     }
     // Nothing a check did may have reached a form endpoint on the servers.
     for (const s of running.sites) {
-      const r = await fetch(`${s.baseUrl}/__fixture/requests`).then((x) => x.json() as Promise<{ requests: unknown[] }>);
-      assert(s.name, r.requests.length === 0, 'fixture server received no non-GET / recorded-endpoint requests during verification', JSON.stringify(r.requests).slice(0, 200));
+      const r = await fetch(`${s.baseUrl}/__fixture/requests`).then((x) => x.json() as Promise<{ requests: Array<{ method: string; path: string }> }>);
+      // The hostile meta refresh is a GET to a recorded endpoint; that is expected (and passive).
+      const unexpected = r.requests.filter((q) => q.method !== 'GET' || !(s.name === 'hostile' && q.path.startsWith('/track-submit?via=meta-refresh')));
+      assert(s.name, unexpected.length === 0, 'fixture server received no form submissions (non-GET) or recorded-endpoint hits during verification', JSON.stringify(unexpected).slice(0, 200));
     }
     if (JSON_OUT) fs.writeFileSync(JSON_OUT, JSON.stringify(runs.map((r) => ({ site: r.truth.name, blocked: r.blocked, obs: r.obs.map((o) => ({ ...o, text: o.text.slice(0, 2000) })) })), null, 1));
   } finally {

@@ -11,6 +11,7 @@
     "test": "vitest run",
     "migrate": "tsx scripts/migrate.ts",
     "worker": "tsx src/worker/main.ts",
+    "growth": "tsx src/worker/growth-main.ts",
     "seed": "tsx scripts/seed.ts",
     "fixtures": "tsx fixtures/server.ts"
   },

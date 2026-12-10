@@ -550,11 +550,40 @@ export interface JobHandler<T extends GrowthJobType = GrowthJobType> {
   /** Hard timeout for one run (default 5 minutes). */
   timeoutMs?: number;
 }
-/** A builder's set of handlers, registered in src/server/growth/jobs/modules.ts. */
+/** Information a schedule's payload function may use. */
+export interface ScheduleInfo {
+  mode: GrowthMode;
+  /** The slot being enqueued (UTC instant) and its local wall-clock label in the growth timezone. */
+  slot: Date;
+  localSlot: string;
+  /** Parsed growth settings config (typed as GrowthConfig in ./settings.ts). */
+  config: Record<string, unknown>;
+}
+/**
+ * A recurring job. `cron` is a standard 5-field expression evaluated in the growth timezone (Europe/Brussels by
+ * default). Each slot is enqueued at most once across all runners (idempotency key sched:<name>:<local slot>);
+ * slots missed for longer than the look-back window are skipped, never replayed in bulk. Nothing is enqueued while
+ * the kill switch is on, in a mode not listed in `modes`, or when no handler for `type` is registered.
+ */
+export interface ScheduleDef<T extends GrowthJobType = GrowthJobType> {
+  name: string;
+  cron: string;
+  type: T;
+  /** Payload, or a function returning it (null = skip this slot). */
+  payload: JobPayloads[T] | ((info: ScheduleInfo) => JobPayloads[T] | null);
+  /** Modes in which this schedule runs. Default: all three. */
+  modes?: GrowthMode[];
+  priority?: number;
+}
+/** A builder's set of handlers (and optional schedules), registered in src/server/growth/jobs/modules.ts. */
 export interface HandlerModule {
   /** e.g. 'discovery', 'leads', 'compliance', 'drafting', 'mail', 'analytics'. */
   area: string;
   handlers: ReadonlyArray<JobHandler<GrowthJobType>>;
+  schedules?: ReadonlyArray<ScheduleDef<GrowthJobType>>;
+}
+export function defineSchedule<T extends GrowthJobType>(s: ScheduleDef<T>): ScheduleDef<GrowthJobType> {
+  return s as unknown as ScheduleDef<GrowthJobType>;
 }
 /** Helper that keeps the payload type of a handler precise. */
 export function defineHandler<T extends GrowthJobType>(h: JobHandler<T>): JobHandler<GrowthJobType> {

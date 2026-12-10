@@ -1,7 +1,7 @@
 /**
  * Fixture websites server: one port per site on 127.0.0.1 (never on other interfaces), no dependencies.
  *
- *   pnpm fixtures                      # all sites (4101-4110); Ctrl+C to stop
+ *   pnpm fixtures                      # all sites (4101-4113) + helper servers (4120); Ctrl+C to stop
  *   pnpm fixtures --sites=clean-bakery,hostile
  *
  * Serves fixtures/sites/<name>/ statically (extensionless URLs map to .html, directories to index.html, unknown
@@ -12,13 +12,16 @@
  *   GET /__fixture/requests          → { site, port, requests: [...] }   (?all=1 adds the last 5,000 requests of any method)
  *   GET|POST /__fixture/reset        → clears this port's in-memory log
  * Scanners must be pointed at these only by tests; they are not linked from any page.
+ *
+ * Helper servers (routes.ts HELPER_SITES, e.g. 4120 "external-social") stand in for third-party websites the fixtures
+ * link to (social networks that answer bots with 999/403). They are not scan targets and are not in the manifest.
  */
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FIXTURE_HOST, FIXTURES_DIR, SITES_DIR, loadManifest } from './manifest';
-import { SITE_ROUTES, applyTemplate, type FixtureContext, type FixtureRoute, type FixtureSite } from './routes';
+import { HELPER_SITES, SITE_ROUTES, applyTemplate, type FixtureContext, type FixtureRoute, type FixtureSite } from './routes';
 
 export type { FixtureSite } from './routes';
 
@@ -49,10 +52,14 @@ export interface StartOptions {
   logFile?: string | false;
   /** Print one line per non-GET request to stdout. */
   verbose?: boolean;
+  /** Also start the helper servers (stand-ins for third-party sites). Default true. */
+  helpers?: boolean;
 }
 
 export interface RunningFixtures {
   sites: FixtureSite[];
+  /** Helper servers that were started (stand-ins for third-party sites; not scan targets). */
+  helpers: FixtureSite[];
   stop(): Promise<void>;
 }
 
@@ -65,7 +72,8 @@ const TEMPLATED = new Set(['.html', '.js']);
 
 class PortInUseError extends Error {}
 
-function resolveStatic(root: string, pathname: string): string | null {
+function resolveStatic(root: string | null, pathname: string): string | null {
+  if (!root) return null;
   let decoded: string;
   try { decoded = decodeURIComponent(pathname); } catch { return null; }
   if (decoded.includes('\0')) return null;
@@ -235,9 +243,14 @@ export async function startFixtures(options: StartOptions = {}): Promise<Running
   const sites: FixtureSite[] = manifest.sites
     .filter((s) => !wanted || wanted.has(s.name))
     .map((s) => ({ name: s.name, port: s.port, baseUrl: s.baseUrl, description: s.description, root: path.join(SITES_DIR, s.name) }));
-  for (const s of sites) if (!fs.existsSync(s.root)) throw new Error(`Fixture site directory missing: ${s.root}`);
+  for (const s of sites) if (!s.root || !fs.existsSync(s.root)) throw new Error(`Fixture site directory missing: ${String(s.root)}`);
 
-  const servers = sites.map((s) => createSiteServer(s, SITE_ROUTES[s.name] ?? [], { verbose: options.verbose ?? false, logFile }));
+  const helpers: FixtureSite[] = options.helpers === false ? [] : HELPER_SITES.map((h) => ({ name: h.name, port: h.port, baseUrl: `http://${FIXTURE_HOST}:${h.port}`, description: h.description, root: null }));
+  const serverOpts = { verbose: options.verbose ?? false, logFile };
+  const servers = [
+    ...sites.map((s) => createSiteServer(s, SITE_ROUTES[s.name] ?? [], serverOpts)),
+    ...helpers.map((h) => createSiteServer(h, HELPER_SITES.find((x) => x.name === h.name)?.routes ?? [], serverOpts)),
+  ];
   const results = await Promise.allSettled(servers.map((srv) => srv.listen()));
   const failures = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
   if (failures.length) {
@@ -251,6 +264,7 @@ export async function startFixtures(options: StartOptions = {}): Promise<Running
   let stopped: Promise<void> | null = null;
   return {
     sites,
+    helpers,
     stop: () => (stopped ??= Promise.all(servers.map((srv) => srv.close())).then(() => undefined)),
   };
 }
@@ -269,6 +283,7 @@ if (isMain) {
     (running) => {
       console.log(`Fixture sites ready in ${Date.now() - started} ms (bound to ${FIXTURE_HOST} only):`);
       for (const s of running.sites) console.log(`  ${s.baseUrl}/  ${s.name.padEnd(26)} ${s.description}`);
+      for (const h of running.helpers) console.log(`  ${h.baseUrl}/  ${`(helper) ${h.name}`.padEnd(26)} ${h.description}`);
       console.log(`Non-GET requests are logged to ${path.relative(process.cwd(), DEFAULT_LOG_FILE)} and at <site>/__fixture/requests. Ctrl+C to stop.`);
       const shutdown = () => { console.log('\nStopping fixture sites…'); void running.stop().then(() => process.exit(0)); };
       process.once('SIGINT', shutdown);

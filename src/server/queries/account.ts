@@ -11,7 +11,8 @@ import type { Severity } from '@/engine/types';
 import { validatePassword } from '@/server/auth';
 import { audit } from '@/server/audit';
 import { rateLimit } from '@/server/rate-limit';
-import { inOrg, rows, type Ctx } from './common';
+import { withUser } from '@/db/tenant';
+import { inOrg, isUuid, rows, type Ctx } from './common';
 
 /** Same argon2id parameters as src/server/auth.ts (OWASP minimum). */
 const ARGON = { memoryCost: 19456, timeCost: 2, parallelism: 1 };
@@ -48,11 +49,25 @@ export async function otherSessionCount(userId: string, sessionId: string): Prom
   return Number(r?.n ?? 0);
 }
 
+/**
+ * Make an organization the active one for this session. Unlike setActiveOrg in src/server/auth.ts this reads the
+ * memberships fresh (not the per-request cached session), so it works right after the user created or joined an
+ * organization in the same request.
+ */
+export async function activateOrg(input: { sessionId: string; userId: string; orgId: string }): Promise<boolean> {
+  if (!isUuid(input.orgId)) return false;
+  const r = rows<{ org_id: string }>(await withUser(input.userId, (tx) => tx.execute(sql`select org_id from user_memberships(${input.userId}) where org_id = ${input.orgId}`)));
+  if (!r.length) return false;
+  await ownerDb().update(schema.sessions).set({ activeOrgId: input.orgId }).where(and(eq(schema.sessions.id, input.sessionId), eq(schema.sessions.userId, input.userId)));
+  return true;
+}
+
 /* ------------------------------------------------------------------ command palette */
 
 export interface PaletteData {
   sites: Array<{ id: string; name: string; hostname: string; clientName: string | null; running: boolean }>;
   issues: Array<{ id: string; title: string; severity: Severity; siteName: string }>;
+  counts: { openIssues: number; running: number };
 }
 
 export async function getPaletteData(ctx: Ctx): Promise<PaletteData> {
@@ -65,7 +80,11 @@ export async function getPaletteData(ctx: Ctx): Promise<PaletteData> {
       SELECT i.id, i.title, i.severity, s.name AS site_name FROM issues i JOIN sites s ON s.id = i.site_id
       WHERE i.org_id = ${ctx.orgId} AND i.status = 'open' AND s.archived_at IS NULL
       ORDER BY CASE i.severity WHEN 'critical' THEN 4 WHEN 'high' THEN 3 WHEN 'medium' THEN 2 ELSE 1 END DESC, i.last_seen_at DESC LIMIT 300`));
+    const counts = rows<{ open: number; running: number }>(await tx.execute(sql`
+      SELECT (SELECT count(*)::int FROM issues i JOIN sites s ON s.id = i.site_id WHERE i.org_id = ${ctx.orgId} AND i.status = 'open' AND s.archived_at IS NULL) AS open,
+             (SELECT count(*)::int FROM scans WHERE org_id = ${ctx.orgId} AND status IN ('queued','running')) AS running`))[0];
     return {
+      counts: { openIssues: Number(counts?.open ?? 0), running: Number(counts?.running ?? 0) },
       sites: sites.map((s) => ({ id: String(s.id), name: String(s.name), hostname: String(s.hostname), clientName: (s.client_name as string | null) ?? null, running: s.running === true })),
       issues: issues.map((i) => ({ id: String(i.id), title: String(i.title), severity: i.severity as Severity, siteName: String(i.site_name) })),
     };

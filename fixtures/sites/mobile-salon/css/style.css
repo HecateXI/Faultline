@@ -76,9 +76,9 @@ input[type="checkbox"] { width: 24px; height: 24px; min-height: 0; margin: 0 8px
 .team img { border-radius: 50%; }
 .copyright { margin: 12px 0 0; }
 
-/* Footer quick links: compact text links. */
-.site-footer .footer-nav { margin-top: 20px; }
-.site-footer .footer-nav a { display: inline-block; font-size: 13px; line-height: 16px; padding: 0; margin-right: 6px; }
+/* Footer quick links: compact text links in a tight grid (planted: 16px-tall targets, 2px apart vertically). */
+.site-footer .footer-nav { margin-top: 20px; display: grid; grid-template-columns: repeat(3, max-content); gap: 2px 6px; }
+.site-footer .footer-nav a { display: block; font-size: 13px; line-height: 16px; padding: 0; }
 
 /* Lookbook strip: fixed width so the six photos line up exactly. */
 .lookbook img { width: 590px; max-width: none; height: 160px; }
