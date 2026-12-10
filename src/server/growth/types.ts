@@ -444,6 +444,50 @@ export interface Classifier {
   classify(msg: InboundEmail, ctx: { actor: GrowthActor }): Promise<Classification>;
 }
 
+/* =================================================================== analytics (src/server/growth/analytics/**) */
+/*
+ * Every number comes from stored records. A metric that cannot be measured is null, never estimated; rates have
+ * their denominator next to them. There is no open-rate anywhere (opens are never tracked).
+ */
+export interface DateRange { from: Date; to: Date }
+export interface Rate { numerator: number; denominator: number; value: number | null }
+export interface FunnelReport {
+  range: DateRange;
+  discovered: number; scanned: number; unscannable: number; qualified: number; disqualified: number;
+  eligible: number; reviewOnly: number; blocked: number;
+  drafted: number; approved: number; sent: number; replied: number; interested: number; won: number;
+  /** Conversion between consecutive stages. */
+  stageRates: Array<{ from: string; to: string; rate: Rate }>;
+}
+export interface DeliverabilityReport {
+  range: DateRange; sent: number; delivered: number | null; hardBounces: number; softBounces: number; complaints: number;
+  unsubscribes: number; replies: number; bounceRate: Rate; complaintRate: Rate; replyRate: Rate; unsubscribeRate: Rate;
+}
+export interface ChannelReport { channel: Channel; businesses: number; customers: number; paidCents: number }
+export interface RevenueReport {
+  range: DateRange; currency: 'EUR';
+  /** Sum of active monthly-plan payments normalised to one month (manual records until billing exists). */
+  mrrCents: number; activeCustomers: number; newCustomers: number; cancelledCustomers: number; paidCents: number;
+  byPlan: Array<{ plan: string; customers: number; paidCents: number }>;
+}
+export interface CostReport {
+  range: DateRange; currency: 'EUR'; aiEur: number; aiByPurpose: Record<AiPurpose, number>;
+  expensesCents: Record<string, number>; totalCents: number;
+  costPerSentEmail: number | null; costPerCustomer: number | null;
+}
+export interface AccuracyReport { range: DateRange; verifications: number; reproduced: number; notReproduced: number; disputed: number; accuracy: Rate }
+/** Signatures the analytics area implements (pure reads over ownerDb, staff-only callers). */
+export interface GrowthAnalytics {
+  funnel(range: DateRange): Promise<FunnelReport>;
+  deliverability(range: DateRange): Promise<DeliverabilityReport>;
+  channels(range: DateRange): Promise<ChannelReport[]>;
+  revenue(range: DateRange): Promise<RevenueReport>;
+  costs(range: DateRange): Promise<CostReport>;
+  findingAccuracy(range: DateRange): Promise<AccuracyReport>;
+  /** analytics_rollup job: writes the metered AI cost of the month into growth_expenses (kind 'metered'). */
+  rollup(day: string): Promise<{ aiMonthEur: number }>;
+}
+
 /* =================================================================== campaigns and templates */
 
 export const templateVariantSchema = z.object({
