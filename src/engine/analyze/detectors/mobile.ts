@@ -1,6 +1,6 @@
 import type { CheckResult, ControlPurpose, Detector, Evidence, FindingDraft, InteractiveRef, PageSnapshot, Severity, ViewSnapshot, Viewport } from '../../types';
 import {
-  WHO, capFindings, clean, clip, cmpStr, compact, controlShot, every, getCtx, listUrls, mkCheck, pageShot, plural, q, uniq, verb, worst, type Ctx,
+  WHO, capFindings, clean, clip, cmpStr, compact, controlShot, every, getCtx, listPlaces, listUrls, mkCheck, pageShot, plural, q, uniq, verb, worst, type Ctx,
 } from '../util';
 
 const CRITICAL_PURPOSES: ControlPurpose[] = ['booking', 'checkout', 'quote', 'contact'];
@@ -55,7 +55,7 @@ function obstructionCheck(ctx: Ctx, viewport: Viewport, key: 'mobile.cta_obstruc
       checkKey: key, category: viewport === 'mobile' ? 'mobile' : 'navigation', fingerprintParts: [key, c.purpose, text],
       severity, confidence: 'confirmed',
       title: `${name} is covered by ${cover.short} on ${device}`,
-      explanation: `On ${viewport === 'mobile' ? 'a phone-size screen (390 px wide)' : 'a desktop screen (1366 px wide)'} we scrolled ${name} into view on ${listUrls(pagesOn)} and asked the browser what sits on top of it: ${cover.long} covers ${full ? 'all' : `${o.coveredPoints} of ${o.testedPoints}`} tested points of the button${full ? '' : ', including its centre'}. This was tested as the page looks right after loading, before any banner is dismissed.`,
+      explanation: `On ${viewport === 'mobile' ? 'a phone-size screen (390 px wide)' : 'a desktop screen (1366 px wide)'} we scrolled ${name} into view on ${listPlaces(hits.map((x) => x.p))} and asked the browser what sits on top of it: ${cover.long} covers ${full ? 'all' : `${o.coveredPoints} of ${o.testedPoints}`} tested points of the button${full ? '' : ', including its centre'}. This was tested as the page looks right after loading, before any banner is dismissed.`,
       impact: `A visitor who tries to ${PURPOSE_GOAL[c.purpose] ?? 'use this button'} taps the covering element instead. Some will dismiss it and try again; others will assume the button is broken and leave.`,
       recommendation: `Move or shrink the covering element so it does not overlap the button${/cookie|chat|pop-up/.test(cover.short) ? ` (most ${cover.short.replace(/^(the|a) /, '')} tools have a position or size setting)` : ''}, or add space so the button sits clear of it. ${WHO.developer}; position settings of banner and chat tools can often be changed by the site owner.`,
       difficulty: 'moderate', pageUrl: p.url, viewport,
@@ -232,7 +232,7 @@ export const mobileDetector: Detector = {
       const known = mviews.filter((x) => typeof x.v.smallTextRatio === 'number');
       const bad = known.filter((x) => (x.v.smallTextRatio as number) > 0.3).sort((a, b) => (b.v.smallTextRatio as number) - (a.v.smallTextRatio as number) || cmpStr(a.p.url, b.p.url));
       if (known.length === 0) checks.push(mkCheck('mobile.text_size', 'untested', mviews.length ? 'Text size was not measured for any page.' : `${none}, so text size could not be measured.`));
-      else if (bad.length === 0) checks.push(mkCheck('mobile.text_size', 'passed', `Text is a readable size on all ${plural(known.length, 'page')} at phone size.`, { pages: known.length }));
+      else if (bad.length === 0) checks.push(mkCheck('mobile.text_size', 'passed', `${every(known.length, 'page')} checked ${verb(known.length, 'has', 'have')} mostly readable text at phone size (under 30% of text below 12 px).`, { pages: known.length }));
       else {
         const top = bad[0]!;
         findings.push({

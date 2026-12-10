@@ -286,11 +286,20 @@ export function collectDom(arg: { pageLevel: boolean; maxText: number; maxLinks:
 
   /* ---------- view-level: overflow */
   const se = document.scrollingElement || document.documentElement;
+  // documentElement.scrollWidth - viewport width. On phones Chromium widens the layout viewport to the content
+  // and the visitor pans sideways, so scrollLeft stays 0 there: measure widths, not scrolling. Overflow that the
+  // page clips at the root (overflow-x: hidden/clip on html, or on body propagated to the viewport) cannot be
+  // reached by a visitor and is not counted.
+  const rootStyle = getComputedStyle(document.documentElement);
+  const bodyStyle = body ? getComputedStyle(body) : null;
+  const clipsRoot = (o: string) => o === 'hidden' || o === 'clip';
+  const viewportClips = clipsRoot(rootStyle.overflowX) || (rootStyle.overflowX === 'visible' && !!bodyStyle && clipsRoot(bodyStyle.overflowX));
   const prevLeft = se.scrollLeft;
-  se.scrollLeft = 1e6; // how far can a visitor actually scroll sideways?
-  const reachable = se.scrollLeft;
+  se.scrollLeft = 1e6;
+  const reachable = se.scrollLeft; // desktop: how far a visitor can actually scroll sideways
   se.scrollLeft = prevLeft;
-  const horizontalOverflowPx = Math.max(0, Math.round(Math.max(reachable, 0)));
+  const widthOverflow = Math.max(0, document.documentElement.scrollWidth - vw);
+  const horizontalOverflowPx = Math.round(Math.max(viewportClips ? 0 : widthOverflow, reachable, 0));
   const culprits: Array<{ selector: string; rightEdgePx: number }> = [];
   if (horizontalOverflowPx > 0) {
     const clipsX = (el: Element) => { const o = getComputedStyle(el).overflowX; return o === 'hidden' || o === 'clip' || o === 'auto' || o === 'scroll'; };
@@ -593,24 +602,35 @@ export async function testObstruction(arg: { idx: number }): Promise<RawObstruct
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const r = el.getBoundingClientRect();
   const vw = document.documentElement.clientWidth || window.innerWidth; const vh = window.innerHeight;
-  const inset = Math.max(2, Math.min(8, Math.min(r.width, r.height) * 0.25));
+  // Hit-test inside the element's own box. An inline link that wraps over two lines has a bounding box that
+  // also covers its neighbours, so use its largest line box (getClientRects) instead.
+  let box: DOMRect = r;
+  let bestArea = -1;
+  for (const cr of Array.from(el.getClientRects())) {
+    const area = cr.width * cr.height;
+    if (cr.width >= 2 && cr.height >= 2 && area > bestArea) { bestArea = area; box = cr; }
+  }
+  const inset = Math.max(2, Math.min(8, Math.min(box.width, box.height) * 0.25));
   const points: Array<[number, number]> = [
-    [r.left + r.width / 2, r.top + r.height / 2],
-    [r.left + inset, r.top + inset], [r.right - inset, r.top + inset],
-    [r.left + inset, r.bottom - inset], [r.right - inset, r.bottom - inset],
+    [box.left + box.width / 2, box.top + box.height / 2],
+    [box.left + inset, box.top + inset], [box.right - inset, box.top + inset],
+    [box.left + inset, box.bottom - inset], [box.right - inset, box.bottom - inset],
   ];
-  let tested = 0; let covered = 0; let centreCovered = false; let coverEl: Element | null = null;
-  points.forEach(([x, y], i) => {
-    if (x < 0 || y < 0 || x >= vw || y >= vh) return;
+  let tested = 0; let covered = 0; let centreCovered = false;
+  const coverEls: Element[] = [];
+  for (let i = 0; i < points.length; i++) {
+    const [x, y] = points[i];
+    if (x < 0 || y < 0 || x >= vw || y >= vh) continue;
     tested++;
     const top = lib.fromPoint(x, y);
-    if (!top || top === el || lib.composedContains(el, top) || lib.composedContains(top, el)) return;
+    if (!top || top === el || lib.composedContains(el, top) || lib.composedContains(top, el)) continue;
     covered++;
     if (i === 0) centreCovered = true;
-    if (!coverEl) coverEl = top;
-  });
+    coverEls.push(top);
+  }
   const obstructed = tested > 0 && (centreCovered || covered >= 3);
   let by: RawObstruction['by'] = null;
+  const coverEl = coverEls[0];
   if (obstructed && coverEl) {
     // Report the overlay itself (outermost fixed/sticky ancestor, else nearest absolutely positioned one).
     let report: Element = coverEl; let position = getComputedStyle(coverEl).position;

@@ -167,6 +167,17 @@ export const PAGE_TYPE_LABEL: Record<PageType, string> = {
 export function pageLabel(p: PageSnapshot): string {
   return p.pageType === 'other' ? `page ${shortUrl(p.url)}` : PAGE_TYPE_LABEL[p.pageType];
 }
+/** "your home page" / "your contact page" / "the page clean-bakery.test/about" for prose. */
+export function placeOf(p: PageSnapshot): string {
+  return p.pageType === 'other' ? `the page ${shortUrl(p.url)}` : `your ${PAGE_TYPE_LABEL[p.pageType]}`;
+}
+/** Readable list of pages: typed pages by name, others by address. */
+export function listPlaces(pages: PageSnapshot[], max = 3): string {
+  const u = uniq(pages);
+  const shown = u.slice(0, max).map(placeOf);
+  const rest = u.length - shown.length;
+  return rest > 0 ? `${shown.join(', ')} and ${rest} more` : shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : shown.join('');
+}
 export function listUrls(urls: string[], max = 3): string {
   const u = uniq(urls);
   const shown = u.slice(0, max).map((x) => shortUrl(x));

@@ -5,19 +5,20 @@
  */
 import type { CheckResult, Detector, Evidence, FactMention, FindingDraft, OpeningHoursMention, PageSnapshot, PriceMention } from '../../types';
 import {
-  WHO, clean, clip, cmpStr, compact, getCtx, isKeyPage, levenshtein, listUrls, mkCheck, pageShot, plural, q, shortUrl, uniq, type Ctx,
+  WHO, clean, clip, cmpStr, compact, getCtx, isKeyPage, levenshtein, listUrls, mkCheck, pageShot, placeOf, plural, q, shortUrl, uniq, type Ctx,
 } from '../util';
 
 /* ------------------------------------------------------------------ shared helpers */
 
-type Region = 'header' | 'footer';
+/** header / footer when the selector says so; 'template' for links the collector saw inside nav/header/footer. */
+type Region = 'header' | 'footer' | 'template';
 type FactSource = FactMention['source'];
 interface Fact { page: PageSnapshot; key: string; display: string; context: string; source: FactSource; selector?: string; region: Region | null }
 
 const STRUCTURED: FactSource[] = ['jsonld', 'meta'];
 const isStructured = (f: Fact) => STRUCTURED.includes(f.source);
 
-export function regionOf(selector: string | undefined | null): Region | null {
+export function regionOf(selector: string | undefined | null): Exclude<Region, 'template'> | null {
   const s = (selector ?? '').toLowerCase();
   if (!s) return null;
   if (/footer|site-?info|colophon|bottom/.test(s)) return 'footer';
@@ -25,7 +26,20 @@ export function regionOf(selector: string | undefined | null): Region | null {
   return null;
 }
 
-const REGION_WORDS: Record<Region, string> = { header: 'the header at the top of your pages', footer: 'the footer at the bottom of your pages' };
+/**
+ * Region of a fact on its page. Collector selectors are short unique paths that often do not name the
+ * footer, so a fact found in a link the collector flagged as inside nav/header/footer counts as 'template'.
+ */
+function factRegion(p: PageSnapshot, selector: string | undefined): Region | null {
+  const named = regionOf(selector);
+  if (named || !selector) return named;
+  return p.links.some((l) => l.inNav && l.selector === selector) ? 'template' : null;
+}
+
+const REGION_WORDS: Record<Region, string> = {
+  header: 'the header at the top of your pages', footer: 'the footer at the bottom of your pages', template: 'the header, menu or footer of your pages',
+};
+const REGION_NAME: Record<Region, string> = { header: 'header', footer: 'footer', template: 'header or footer' };
 
 /** String values of `field` anywhere inside JSON-LD blocks (bounded walk; content is untrusted). */
 export function jsonLdValues(blocks: unknown[], field: string): string[] {
@@ -83,20 +97,23 @@ function groupByKey(facts: Fact[]): Array<{ key: string; facts: Fact[] }> {
   return Array.from(m.entries()).map(([key, fs]) => ({ key, facts: fs })).sort((a, b) => b.facts.length - a.facts.length || cmpStr(a.key, b.key));
 }
 
-interface Conflict { kind: string; groups: Array<{ key: string; facts: Fact[] }>; note: string; region?: Region }
+/** `region` is the display name ("footer", "header or footer"). */
+interface Conflict { kind: string; groups: Array<{ key: string; facts: Fact[] }>; note: string; region: string }
 
 /** Same place on the page template (header or footer) shows different values on different pages. */
 function regionConflicts(facts: Fact[]): Conflict[] {
   const out: Conflict[] = [];
-  for (const region of ['header', 'footer'] as const) {
-    const inRegion = facts.filter((f) => f.region === region && !isStructured(f));
+  const run = (region: Region, inRegion: Fact[]) => {
     const byPage = new Map<string, Set<string>>();
     for (const f of inRegion) { const s = byPage.get(f.page.url) ?? new Set<string>(); s.add(f.key); byPage.set(f.page.url, s); }
-    if (byPage.size < 2) continue;
+    if (byPage.size < 2) return;
     const groups = groupByKey(inRegion);
-    if (groups.length < 2 || !hasDisjointPair(Array.from(byPage.values()))) continue;
-    out.push({ kind: `region_${region}`, region, groups, note: `in ${REGION_WORDS[region]}` });
-  }
+    if (groups.length < 2 || !hasDisjointPair(Array.from(byPage.values()))) return;
+    out.push({ kind: `region_${region}`, region: REGION_NAME[region], groups, note: `in ${REGION_WORDS[region]}` });
+  };
+  for (const region of ['header', 'footer'] as const) run(region, facts.filter((f) => f.region === region && !isStructured(f)));
+  // Coarser comparison over everything in the page template, for selectors that do not name the region.
+  if (out.length === 0) run('template', facts.filter((f) => f.region !== null && !isStructured(f)));
   return out;
 }
 
@@ -209,12 +226,16 @@ function phoneCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } 
   }
 
   /* header / footer show a different number on different pages */
+  const regionKeys = new Set<string>();
   for (const c of regionConflicts(facts)) {
     const pages = uniq(c.groups.flatMap((g) => g.facts.map((f) => f.page.url)));
+    const keys = c.groups.map((g) => g.key);
+    keys.forEach((k) => regionKeys.add(k));
+    const typo = keys.some((a, i) => keys.slice(i + 1).some((b) => { const d = hamming(a, b); return d >= 1 && d <= 2; }));
     findings.push({
       ...common, fingerprintParts: ['consistency.phone', c.kind], severity: 'medium',
       title: `Your ${c.region} shows a different phone number on some pages`,
-      explanation: `We found ${plural(c.groups.length, 'different phone number')} ${c.note}: ${c.groups.map((g) => `${q(g.facts[0]!.display, 30)} on ${plural(uniq(g.facts.map((f) => f.page.url)).length, 'page')}`).join(', ')}. The same part of the page normally shows the same number everywhere, so one of them may be out of date. Please check which is correct.`,
+      explanation: `We found ${plural(c.groups.length, 'different phone number')} ${c.note}: ${c.groups.map((g) => `${q(g.facts[0]!.display, 30)} on ${plural(uniq(g.facts.map((f) => f.page.url)).length, 'page')}`).join(', ')}. The same part of the page normally shows the same number everywhere, so one of them may be out of date${typo ? '; the numbers differ by only one or two digits, which often means a typo' : ''}. Please check which is correct.`,
       recommendation: `Decide which number is current and use it in the ${c.region} of every page. If your site uses a shared ${c.region}, a page may have an old copy or a cached version. ${WHO.editor}.`,
       pageUrl: c.groups[c.groups.length - 1]!.facts[0]!.page.url, viewport: 'both',
       evidence: [{ kind: 'comparison', label: `Phone number in the ${c.region}`, values: comparisonValues(c.groups) }],
@@ -241,8 +262,8 @@ function phoneCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } 
     });
   }
 
-  /* near-identical numbers (likely typo) */
-  const pairs = nearDuplicates(facts);
+  /* near-identical numbers (likely typo), unless the header/footer comparison already reported them */
+  const pairs = nearDuplicates(facts).filter(([a, b]) => !(regionKeys.has(a.key) && regionKeys.has(b.key)));
   if (pairs.length) {
     const [a, b] = pairs[0]!;
     findings.push({
@@ -345,8 +366,10 @@ function emailCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } 
     });
   }
 
+  const regionKeys = new Set<string>();
   for (const c of regionConflicts(facts)) {
     const pages = uniq(c.groups.flatMap((g) => g.facts.map((f) => f.page.url)));
+    c.groups.forEach((g) => regionKeys.add(g.key));
     findings.push({
       ...common, fingerprintParts: ['consistency.email', c.kind], severity: 'medium',
       title: `Your ${c.region} shows a different email address on some pages`,
@@ -380,7 +403,7 @@ function emailCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } 
   const pairs: Array<[typeof groups[number], typeof groups[number]]> = [];
   for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++) {
     const a = groups[i]!, b = groups[j]!;
-    if (!emailNear(a.key, b.key)) continue;
+    if (!emailNear(a.key, b.key) || (regionKeys.has(a.key) && regionKeys.has(b.key))) continue;
     const pagesA = new Set(a.facts.map((f) => f.page.url));
     if (b.facts.some((f) => pagesA.has(f.page.url))) continue;
     pairs.push([a, b]);
@@ -491,7 +514,10 @@ function hoursCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } 
     const seen = new Set<string>();
     for (const m of p.facts.openingHours) {
       if (!m.normalized || Object.keys(m.normalized).length === 0) { unparsed++; continue; }
-      if (SPECIAL_HOURS.test(fold(`${m.context} ${m.raw.slice(0, 80)}`))) { special++; continue; }
+      // Visible blocks: the heading line before the block says what the hours are for ("Kitchen", "Summer").
+      // Structured data carries the business name in its context instead (a "Lunch Bar" is not lunch hours),
+      // and its seasonal overrides (validFrom/validThrough) are dropped by the collector.
+      if (m.source !== 'jsonld' && SPECIAL_HOURS.test(fold(`${m.context} ${m.raw.slice(0, 80)}`))) { special++; continue; }
       const days: Record<string, string> = {};
       for (const [d, v] of Object.entries(m.normalized)) if (DAY_ORDER.includes(d as typeof DAY_ORDER[number]) && clean(v)) days[d] = normHours(v);
       if (Object.keys(days).length === 0) { unparsed++; continue; }
@@ -519,7 +545,7 @@ function hoursCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } 
   const findings: FindingDraft[] = [];
   if (conflicts.length) {
     const first = conflicts[0]!;
-    const describe = (s: HoursSet) => s.mention.source === 'jsonld' ? 'structured data for search engines' : shortUrl(s.page.url);
+    const describe = (s: HoursSet) => s.mention.source === 'jsonld' ? 'the structured data for search engines' : placeOf(s.page);
     const pages = uniq(conflicts.flatMap((c) => c.values.flatMap((v) => v.sets.map((s) => s.page.url))));
     const dayList = conflicts.map((c) => DAY_NAME[c.day]!);
     const pretty = (v: string) => v === 'closed' ? 'closed' : v;
@@ -527,7 +553,7 @@ function hoursCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } 
       checkKey: 'consistency.opening_hours', category: 'consistency', fingerprintParts: ['consistency.opening_hours', 'differs'],
       severity: 'medium', confidence: 'suspected',
       title: `Your opening hours for ${dayList.length > 2 ? `${dayList.length} days` : dayList.join(' and ')} differ between pages`,
-      explanation: `We found different ${DAY_NAME[first.day]} opening hours: ${first.values.slice(0, 3).map((v) => `${describe(v.sets[0]!)} says ${pretty(v.value)}`).join(', ')}.${conflicts.length > 1 ? ` ${conflicts.length - 1 === 1 ? 'One more day differs' : `${conflicts.length - 1} more days differ`} too (${dayList.slice(1).join(', ')}).` : ''} We cannot tell which is correct, so please check.`,
+      explanation: `We found different ${DAY_NAME[first.day]} opening hours: ${first.values.slice(0, 3).map((v) => `${describe(v.sets[0]!)} says ${pretty(v.value)}`).join(', while ')}.${conflicts.length > 1 ? ` ${conflicts.length - 1 === 1 ? 'One more day differs' : `${conflicts.length - 1} more days differ`} too (${dayList.slice(1).join(', ')}).` : ''} We cannot tell which is correct, so please check.`,
       impact: 'Customers may arrive when you are closed or not call when you are open. Search engines and maps may also show the wrong hours.',
       recommendation: `Decide which hours are current and update every page that lists them${sets.some((s) => s.mention.source === 'jsonld') ? ', including the structured data read by search engines (often in an SEO plugin or the theme settings)' : ''}. Keep the hours in one place (for example the footer) where possible. ${WHO.editor}.`,
       difficulty: 'easy', pageUrl: first.values[first.values.length - 1]!.sets[0]!.page.url, viewport: 'both',
@@ -536,7 +562,7 @@ function hoursCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } 
           kind: 'comparison', label: `${DAY_NAME[c.day]} opening hours`,
           values: c.values.slice(0, 4).map((v) => {
             const s = v.sets[0]!;
-            const also = uniq(v.sets.slice(1).map((x) => x.page.url));
+            const also = uniq(v.sets.slice(1).map((x) => x.page.url)).filter((u) => u !== s.page.url);
             return { value: pretty(v.value), sourceUrl: s.page.url, context: clip(`${s.mention.source === 'jsonld' ? 'Structured data: ' : ''}${clean(s.mention.raw)}${also.length ? ` (also on ${listUrls(also, 2)})` : ''}`, 240) };
           }),
         })),
@@ -627,7 +653,7 @@ function priceCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } 
       checkKey: 'consistency.prices', category: 'consistency', fingerprintParts: ['consistency.prices', 'differs'],
       severity: 'medium', confidence: 'suspected',
       title: conflicts.length === 1 ? `The price of ${q(c.label, 40)} differs between pages` : `${plural(conflicts.length, 'item')} show different prices on different pages`,
-      explanation: `${q(c.label, 40)} is listed at ${entries(c).slice(0, 3).map((e) => `${[...e.amounts].sort((a, b) => a - b).map((a) => fmt(e.m, a)).join(' / ')} on ${shortUrl(e.page.url)}`).join(' and ')}.${conflicts.length > 1 ? ` We found ${conflicts.length - 1} more item${conflicts.length - 1 === 1 ? '' : 's'} like this (${conflicts.slice(1, 4).map((x) => q(x.label, 30)).join(', ')}).` : ''} We matched items by their wording and ignored "from" prices, ranges, discounts and different units; we cannot tell which price is current, so please check.`,
+      explanation: `${q(c.label, 40)} is listed at ${entries(c).slice(0, 3).map((e) => `${[...e.amounts].sort((a, b) => a - b).map((a) => fmt(e.m, a)).join(' / ')} on ${placeOf(e.page)}`).join(' and ')}.${conflicts.length > 1 ? ` We found ${conflicts.length - 1} more item${conflicts.length - 1 === 1 ? '' : 's'} like this (${conflicts.slice(1, 4).map((x) => q(x.label, 30)).join(', ')}).` : ''} We matched items by their wording and ignored "from" prices, ranges, discounts and different units; we cannot tell which price is current, so please check.`,
       impact: 'A customer who sees two prices may not trust either, or may expect the lower one when paying, which can lead to awkward conversations or complaints.',
       recommendation: `Check which price is current and update the other page. If prices are typed in several places, consider keeping them on one page and linking to it. ${WHO.editor}.`,
       difficulty: 'easy', pageUrl: entries(c)[1]!.page.url, viewport: 'both',
@@ -712,7 +738,7 @@ function placeholderCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraf
     findings.push({
       checkKey: 'consistency.placeholder_content', category: 'consistency', fingerprintParts: ['consistency.placeholder_content', rule.id],
       severity: important ? 'medium' : 'low', confidence: 'suspected',
-      title: `${rule.label} is visible on ${hits.length === 1 ? `your ${top.p.pageType === 'other' ? `page ${shortUrl(top.p.url, 40)}` : `${top.p.pageType} page`}` : `${plural(hits.length, 'page')}`}`,
+      title: `${rule.label} is visible on ${hits.length === 1 ? placeOf(top.p) : plural(hits.length, 'page')}`,
       explanation: `We found ${rule.label.charAt(0).toLowerCase()}${rule.label.slice(1)} in the visible text of ${listUrls(hits.map((h) => h.p.url))}: ${q(top.s, 120)}. This usually means a page template was published before its content was finished. We match a list of known phrases, so please check whether it is intended.`,
       impact: 'Leftover placeholder text makes a site look unfinished and can make visitors doubt that the business is active.',
       recommendation: `Replace the placeholder text with real content, or hide the section until it is ready. ${WHO.editor}.`,

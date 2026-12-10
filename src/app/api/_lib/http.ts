@@ -41,7 +41,11 @@ export async function parseBody<S extends z.ZodType>(req: Request, schema: S, ma
   if (!parsed.success) {
     const first = parsed.error.issues[0];
     const field = first?.path.length ? String(first.path[0]) : null;
-    return { ok: false, response: jsonError(400, 'invalid_request', field ? `Please check the "${field}" field: ${first.message}` : 'The request is not valid.') };
+    // Missing or wrong-typed fields get a plain sentence instead of the validator's technical wording.
+    const message = !field ? 'The request is not valid.'
+      : first.code === 'invalid_type' ? `Please fill in the "${field}" field.`
+      : `Please check the "${field}" field: ${first.message}`;
+    return { ok: false, response: jsonError(400, 'invalid_request', message) };
   }
   return { ok: true, data: parsed.data };
 }

@@ -24,6 +24,16 @@ export function collectDestinations(ctx: Ctx): Dest[] {
       add(l.href, l.internal, { pageUrl: p.url, text: clean(l.text), selector: l.selector, inNav: l.inNav });
     }
   }
+  // Buttons and other rendered controls with an address are links too (a CTA may not be a plain <a>).
+  for (const p of ctx.loaded) {
+    for (const [, v] of viewsOf(p)) {
+      for (const c of v.interactive) {
+        const href = clean(c.href);
+        if (!href || !/^https?:/i.test(href)) continue;
+        add(href, ctx.isInternal(href), { pageUrl: p.url, text: clean(c.text), selector: c.selector, inNav: false });
+      }
+    }
+  }
   for (const lc of ctx.snapshot.linkChecks) {
     if (lc.kind === 'image') continue;
     add(lc.url, lc.internal, null);
@@ -41,7 +51,7 @@ function mainText(sources: Source[]): string {
   return Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || cmpStr(a[0], b[0]))[0]?.[0] ?? '';
 }
 
-function brokenLinkFinding(ctx: Ctx, key: 'links.internal_broken' | 'links.external_broken', d: Dest, r: DestResult): FindingDraft {
+function brokenLinkFinding(ctx: Ctx, key: 'links.internal_broken' | 'links.external_broken', d: Dest, r: DestResult, ctaTexts: string[]): FindingDraft {
   const pagesFrom = uniq(d.sources.map((s) => s.pageUrl));
   const text = mainText(d.sources);
   const inNav = d.sources.some((s) => s.inNav);
@@ -70,7 +80,8 @@ function brokenLinkFinding(ctx: Ctx, key: 'links.internal_broken' | 'links.exter
       ? `The link ${q(text)} leads to ${d.internal ? what : `${what} on ${hostOf(d.url)}`}`
       : `A link to ${shortUrl(d.url, 50)} leads to ${what}`,
     explanation: `We requested ${shortUrl(d.url)} and ${r.status !== null ? `the server answered with status ${r.status}` : `got no answer (${clip(r.error ?? 'connection failed', 80)})`}. `
-      + `The link appears on ${plural(pagesFrom.length, 'page')}${pagesFrom.length ? `: ${listUrls(pagesFrom)}` : ''}.`
+      + (pagesFrom.length ? `The link appears on ${plural(pagesFrom.length, 'page')}: ${listUrls(pagesFrom)}.` : 'We found this address while scanning your site, but could not tell which page links to it.')
+      + (ctaTexts.length ? ` It is also where the ${ctaTexts.map((t) => q(t, 40)).join(' and ')} button leads, which is reported separately under call-to-action buttons; one fix solves both.` : '')
       + (d.internal ? '' : ' External sites change without notice, so this can break without anything changing on your side.'),
     impact: d.internal
       ? `Visitors who click this link reach a dead end instead of the information they wanted${inNav ? ', and because it sits in your menu or footer it is on show throughout the site' : ''}.`
@@ -140,6 +151,13 @@ export const linksDetector: Detector = {
 
     /* ---- broken internal / external links */
     const dests = collectDestinations(ctx);
+    const ctaByDest = new Map<string, string[]>();
+    for (const x of ctaCandidates(ctx)) {
+      const href = clean(x.control.href);
+      if (!/^https?:/i.test(href)) continue;
+      const k = normUrl(href);
+      ctaByDest.set(k, uniq([...(ctaByDest.get(k) ?? []), clean(x.control.text)].filter(Boolean)));
+    }
     for (const key of ['links.internal_broken', 'links.external_broken'] as const) {
       const internal = key === 'links.internal_broken';
       const mine = dests.filter((d) => d.internal === internal);
@@ -155,7 +173,7 @@ export const linksDetector: Detector = {
           const page = r.via === 'page' ? ctx.pageByUrl.get(normUrl(d.url)) : undefined;
           // Crawled pages with server errors are reported once, under availability.pages_load.
           if (page && !reportedAsBrokenLink(page)) { elsewhere++; continue; }
-          own.push(brokenLinkFinding(ctx, key, d, r));
+          own.push(brokenLinkFinding(ctx, key, d, r, ctaByDest.get(normUrl(d.url)) ?? []));
         }
       }
       const out = capFindings(own, (rest) => summarizeBroken(key, rest));
@@ -259,7 +277,8 @@ export const linksDetector: Detector = {
           if (l.anchorTargetExists === undefined) { unknown++; continue; }
           evaluated++;
           if (l.anchorTargetExists) continue;
-          const frag = raw.slice(raw.indexOf('#'));
+          const hash = raw.indexOf('#');
+          const frag = hash >= 0 ? raw.slice(hash) : `#${raw}`;
           const k = `${pathOf(p.url)}|${frag.toLowerCase()}`;
           const entry = { page: p, text: clean(l.text), selector: l.selector, inNav: l.inNav, raw: frag };
           const g = groups.get(k); if (g) g.push(entry); else groups.set(k, [entry]);

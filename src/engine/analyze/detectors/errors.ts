@@ -8,7 +8,8 @@ import {
 export function errorSignature(text: string): string {
   return clean(text).toLowerCase()
     .replace(/https?:\/\/[^\s)'"]+/g, (u) => { const p = parseUrl(u.replace(/:\d+:\d+$/, '')); return p ? `${p.host}${p.pathname}` : u; })
-    .replace(/\b[0-9a-f]{8,}\b/g, '#').replace(/\d+/g, '#').slice(0, 160);
+    // Any token containing a digit (line numbers, hex / uuid / request ids, counters) is volatile.
+    .replace(/[\w-]*\d[\w-]*/g, '#').slice(0, 160);
 }
 
 const NOT_FOUND_TEXT = /\b404\b|not found|niet gevonden|introuvable|non trouv|nicht gefunden/i;

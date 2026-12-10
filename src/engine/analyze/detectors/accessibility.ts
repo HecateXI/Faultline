@@ -12,7 +12,7 @@ const A11Y_KEYS: A11yKey[] = ['a11y.images_alt', 'a11y.contrast', 'a11y.form_lab
 
 /** axe-core rule ids per check. Everything else goes to a11y.other (serious/critical only). */
 export const AXE_RULES: Record<Exclude<A11yKey, 'a11y.other'>, string[]> = {
-  'a11y.images_alt': ['image-alt', 'input-image-alt', 'area-alt', 'role-img-alt', 'svg-img-alt', 'object-alt', 'image-redundant-alt'],
+  'a11y.images_alt': ['image-alt', 'input-image-alt', 'area-alt', 'role-img-alt', 'svg-img-alt', 'object-alt'],
   'a11y.contrast': ['color-contrast', 'color-contrast-enhanced', 'link-in-text-block'],
   'a11y.form_labels': ['label', 'select-name', 'aria-input-field-name', 'form-field-multiple-labels', 'label-title-only', 'aria-toggle-field-name'],
   'a11y.document': ['html-has-lang', 'html-lang-valid', 'html-xml-lang-mismatch', 'valid-lang', 'document-title'],

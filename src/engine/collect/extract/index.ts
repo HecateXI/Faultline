@@ -29,6 +29,8 @@ export interface FactsInput {
   addressElements: Array<{ text: string; selector?: string }>;
   /** When omitted, prices are extracted line-by-line from text. */
   priceBlocks?: PriceBlock[];
+  /** Site-level calling-code hint (e.g. learned on the start page), used when TLD and lang say nothing. */
+  callingCodeHint?: string | null;
 }
 
 export function extractFacts(input: FactsInput): ExtractedFacts {
@@ -38,7 +40,7 @@ export function extractFacts(input: FactsInput): ExtractedFacts {
   const mailtoLinks = input.links.filter((l) => /^mailto:/i.test(raw(l))).map((l) => ({ href: raw(l), text: l.text, selector: l.selector }));
   const lineText = lines.join('\n');
   return {
-    phones: extractPhones({ text: lineText, telLinks, callingCode: countryCallingCode(input.hostname, input.lang) }),
+    phones: extractPhones({ text: lineText, telLinks, callingCode: countryCallingCode(input.hostname, input.lang) ?? input.callingCodeHint ?? null }),
     emails: extractEmails({ text: lineText, mailtoLinks }),
     addresses: extractAddresses({ text: lineText, jsonLd: input.jsonLd, addressElements: input.addressElements }),
     openingHours: [...extractOpeningHoursFromJsonLd(input.jsonLd), ...extractOpeningHoursFromText(lines)],

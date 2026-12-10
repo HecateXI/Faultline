@@ -57,7 +57,8 @@ export async function startGuardProxy(guard: NetworkGuard): Promise<GuardProxy> 
       delete headers['proxy-authorization']; delete headers['proxy-connection'];
       const upstreamSocket = await connectPinned(verdict.addresses, verdict.port);
       track(upstreamSocket);
-      const upstream = http.request({ method: req.method, path: url.pathname + url.search, headers, createConnection: () => upstreamSocket, setHost: false, agent: false }, (up) => {
+      // No `agent` option on purpose: with agent:false Node would ignore createConnection and dial host:80 itself.
+      const upstream = http.request({ method: req.method, path: url.pathname + url.search, headers, createConnection: () => upstreamSocket, setHost: false }, (up) => {
         // A site must not be able to make its own responses look like guard blocks: drop our marker header.
         const raw: string[] = [];
         for (let i = 0; i + 1 < up.rawHeaders.length; i += 2) if (up.rawHeaders[i].toLowerCase() !== GUARD_BLOCK_HEADER) raw.push(up.rawHeaders[i], up.rawHeaders[i + 1]);

@@ -28,13 +28,18 @@ export class ViewRecorder {
   consoleErrors: ConsoleEntry[] = [];
   pageErrors: string[] = [];
   failedRequests: FailedRequest[] = [];
-  /** Main-frame document URLs in request order (includes redirect hops). */
-  mainFrameRequests: string[] = [];
+  /** Main-frame document requests in order (redirect hops and navigations the page starts itself). */
+  mainFrameRequests: Request[] = [];
+  /** Resolves when we refused a navigation of the main frame (e.g. a script submitting a form). */
+  readonly mainNavigationBlocked: Promise<void>;
+  private resolveMainBlocked!: () => void;
   private handled = new WeakSet<Request>();
   private seenFailures = new Set<string>();
   active = true;
 
-  constructor(private readonly page: Page, private readonly guard: NetworkGuard) {}
+  constructor(private readonly page: Page, private readonly guard: NetworkGuard) {
+    this.mainNavigationBlocked = new Promise<void>((resolve) => { this.resolveMainBlocked = resolve; });
+  }
 
   private origin(): string | null {
     try { return new URL(this.page.url()).origin; } catch { return null; }
@@ -52,8 +57,21 @@ export class ViewRecorder {
     this.failedRequests.push(entry);
   }
 
+  /** Did our route handler refuse this request (guard or passivity rule)? */
+  isBlocked(req: Request): boolean {
+    return this.blockedReasons.has(req);
+  }
+
+  blockedReason(req: Request): string | null {
+    return this.blockedReasons.get(req) ?? null;
+  }
+
+  private blockedReasons = new WeakMap<Request, string>();
+
   blocked(req: Request, reason: string): void {
     this.handled.add(req);
+    this.blockedReasons.set(req, reason);
+    try { if (req.isNavigationRequest() && req.frame() === this.page.mainFrame()) this.resolveMainBlocked(); } catch { /* detached */ }
     let resourceType = 'other';
     try { resourceType = req.resourceType(); } catch { /* detached */ }
     this.pushFailure({ url: req.url().slice(0, 1000), resourceType, status: null, failure: `blocked: ${reason}`, sameOrigin: this.sameOrigin(req.url()), blockedByGuard: true });
@@ -174,7 +192,10 @@ export async function launchScanBrowser(guard: NetworkGuard, viewports: Viewport
         const block = async (reason: string) => {
           guard.noteBlocked(url, reason);
           rec?.blocked(req, reason);
-          await route.abort('blockedbyclient').catch(() => undefined);
+          // A blocked NAVIGATION is answered with "204 No Content": browsers then stay on the current document,
+          // whereas abort() would replace the page we are observing with Chromium's error page.
+          if (req.isNavigationRequest()) await route.fulfill({ status: 204, body: '' }).catch(() => undefined);
+          else await route.abort('blockedbyclient').catch(() => undefined);
         };
         let protocol = '';
         try { protocol = new URL(url).protocol; } catch { return block('invalid url'); }
@@ -215,7 +236,7 @@ export async function launchScanBrowser(guard: NetworkGuard, viewports: Viewport
         page.on('requestfailed', (r) => recorder.onRequestFailed(r));
         page.on('response', (r) => recorder.onResponse(r));
         page.on('request', (r) => {
-          if (r.isNavigationRequest() && r.frame() === page.mainFrame() && recorder.mainFrameRequests.length < 30) recorder.mainFrameRequests.push(r.url());
+          if (r.isNavigationRequest() && r.frame() === page.mainFrame() && recorder.mainFrameRequests.length < 30) recorder.mainFrameRequests.push(r);
         });
         await page.routeWebSocket(/.*/, async (ws) => {
           const verdict = await guard.checkUrl(ws.url());

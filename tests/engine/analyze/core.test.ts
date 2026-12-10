@@ -271,15 +271,25 @@ describe('fingerprint stability across scans', () => {
     pageAt(b, '/about').links.push(link('/old-team', { text: 'Meet the team', selector: 'main a.team2' }));
     const fa = analyzeSite(a).findings, fb = analyzeSite(b).findings;
     expect(fb.map((f) => f.fingerprint).sort()).toEqual(fa.map((f) => f.fingerprint).sort());
-    const brokenA = findingsOf(analyzeSite(a), 'links.internal_broken')[0]!;
-    const brokenB = findingsOf(analyzeSite(b), 'links.internal_broken')[0]!;
+    const team = (r: ReturnType<typeof analyzeSite>) => findingsOf(r, 'links.internal_broken').find((f) => f.fingerprintParts[1] === '/old-team')!;
+    const brokenA = team(analyzeSite(a));
+    const brokenB = team(analyzeSite(b));
     expect(brokenB.affectedCount).toBe(2);
     expect(brokenA.affectedCount).toBe(1);
     expect(brokenB.fingerprint).toBe(brokenA.fingerprint);
   });
   it('http -> https moves do not change link fingerprints (path identity)', () => {
     const a = brokenSite();
-    const fpA = findingsOf(analyzeSite(a), 'links.internal_broken')[0]!.fingerprint;
-    expect(fpA).toBe(fingerprint(['links.internal_broken', '/old-team']));
+    const fps = findingsOf(analyzeSite(a), 'links.internal_broken').map((f) => f.fingerprint);
+    expect(fps).toContain(fingerprint(['links.internal_broken', '/old-team']));
+    // The CTA destination is also a broken link (cross-referenced in its explanation).
+    expect(fps).toContain(fingerprint(['links.internal_broken', '/book-tasting']));
+    const http = clone(a);
+    for (const p of http.pages) { p.url = p.url.replace('https:', 'http:'); p.finalUrl = p.finalUrl.replace('https:', 'http:'); }
+    for (const l of http.linkChecks) l.url = l.url.replace('https:', 'http:');
+    for (const p of http.pages) for (const l of p.links) l.href = l.href.replace('https://clean', 'http://clean');
+    for (const p of http.pages) for (const v of Object.values(p.views)) for (const c of v!.interactive) c.href = c.href?.replace('https://clean', 'http://clean') ?? null;
+    http.origin = 'http://clean-bakery.test';
+    expect(findingsOf(analyzeSite(http), 'links.internal_broken').map((f) => f.fingerprint).sort()).toEqual([...fps].sort());
   });
 });

@@ -1,6 +1,6 @@
 import type { CheckResult, Detector, Evidence, FindingDraft, PageSnapshot, SiteSnapshot } from '../../types';
 import {
-  WHO, capFindings, classifyStatus, clip, compact, getCtx, isKeyPage, isLoaded, isLocalHost, isSoft404, listUrls, mkCheck, pageLabel,
+  WHO, capFindings, classifyStatus, clip, compact, every, getCtx, isKeyPage, isLoaded, isLocalHost, isSoft404, listUrls, mkCheck, pageLabel,
   pageShot, parseUrl, pathOf, plural, reportedAsBrokenLink, shortUrl, statusFromFindings, worst,
 } from '../util';
 
@@ -130,7 +130,7 @@ export const availabilityDetector: Detector = {
         inconclusive ? `${plural(inconclusive, 'page')} could not be judged` : null,
       ]).join('; ');
       checks.push(mkCheck('availability.pages_load', 'passed',
-        `${others.length === 0 ? 'The only page visited loaded' : `All ${ctx.pages.length - inconclusive - missingLinked.length} pages we could judge loaded`} without server errors${extra ? ` (${extra})` : ''}.`, details));
+        `${others.length === 0 ? 'The only page visited loaded' : `${every(ctx.pages.length - inconclusive - missingLinked.length, 'page we could judge', 'pages we could judge')} loaded`} without server errors${extra ? ` (${extra})` : ''}.`, details));
     }
 
     /* ---- https */

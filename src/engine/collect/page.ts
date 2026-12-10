@@ -138,7 +138,10 @@ export async function captureView(sb: ScanBrowser, guard: NetworkGuard, opts: Ca
   try {
     let response: Response | null = null;
     try {
-      response = await page.goto(opts.url, { waitUntil: 'domcontentloaded', timeout: clampMs(remaining() - 4000, 3000, 20_000) });
+      // 'commit', then the load states of whatever document is current: waiting for 'domcontentloaded' inside
+      // goto() would follow a navigation the page starts itself (e.g. a script submitting a form, which we
+      // cancel) and hang until the timeout.
+      response = await page.goto(opts.url, { waitUntil: 'commit', timeout: clampMs(remaining() - 4000, 3000, 20_000) });
     } catch (e) {
       out.navError = describeNavError(e);
     }
@@ -151,14 +154,27 @@ export async function captureView(sb: ScanBrowser, guard: NetworkGuard, opts: Ca
       out.contentType = out.headers['content-type'] ?? null;
       out.finalUrl = response.url();
       const mark = out.headers[GUARD_BLOCK_HEADER];
-      if (mark === 'dns') out.navError = 'net::ERR_NAME_NOT_RESOLVED';
+      const ourBlock = recorder.blockedReason(response.request());
+      if (ourBlock) out.navError = `blocked_by_guard: ${ourBlock}`;
+      else if (mark === 'dns') out.navError = 'net::ERR_NAME_NOT_RESOLVED';
       else if (mark) out.navError = `blocked_by_guard: the page redirected to a forbidden address (${response.url().slice(0, 200)})`;
       else out.status = response.status();
     } else if (out.navError) {
-      // Failed navigation: reconstruct the hops we saw and tell guard blocks apart from real network errors.
-      const hops = recorder.mainFrameRequests;
-      if (hops.length > 1) { out.redirectChain = hops.slice(0, -1); out.finalUrl = hops[hops.length - 1]; }
-      for (const hop of hops) {
+      // Failed navigation: rebuild the redirect chain that started at our URL, and tell guard blocks apart
+      // from real network errors (a blocked HTTPS hop surfaces as a tunnel failure).
+      const rooted = recorder.mainFrameRequests.filter((r) => {
+        let root = r;
+        for (let i = 0; i < 20 && root.redirectedFrom(); i++) root = root.redirectedFrom()!;
+        return root.url() === opts.url || root === recorder.mainFrameRequests[0];
+      });
+      const last = rooted[rooted.length - 1];
+      if (last) {
+        const chain: string[] = [];
+        for (let r = last.redirectedFrom(); r && chain.length < 20; r = r.redirectedFrom()) chain.unshift(r.url());
+        out.redirectChain = chain;
+        out.finalUrl = last.url();
+      }
+      for (const hop of [...out.redirectChain, out.finalUrl]) {
         let host = '';
         try { host = new URL(hop).hostname; } catch { /* ignore */ }
         const v = await guard.checkUrl(hop);
@@ -170,8 +186,28 @@ export async function captureView(sb: ScanBrowser, guard: NetworkGuard, opts: Ca
     }
     if (out.navError) return out;
 
-    await page.waitForLoadState('load', { timeout: clampMs(remaining() - 9000, 1, 10_000) }).catch(() => undefined);
-    await page.waitForLoadState('networkidle', { timeout: clampMs(Math.min(2500, remaining() - 8000), 1, 2500) }).catch(() => undefined);
+    // If the page starts a navigation we refuse (a script submitting a form), Chromium stops loading the current
+    // document and DOMContentLoaded never comes: read the document as the visitor sees it at that point.
+    const loaded = await Promise.race([
+      page.waitForLoadState('domcontentloaded', { timeout: clampMs(remaining() - 7000, 2000, 15_000) }).then(() => 'dcl' as const, () => 'timeout' as const),
+      recorder.mainNavigationBlocked.then(() => 'self_navigation_blocked' as const),
+    ]);
+    if (loaded === 'timeout') {
+      out.navError = 'timeout: the page did not finish loading in time';
+      return out;
+    }
+    if (loaded === 'dcl') {
+      await Promise.race([
+        page.waitForLoadState('load', { timeout: clampMs(remaining() - 9000, 1, 10_000) }).catch(() => undefined),
+        recorder.mainNavigationBlocked,
+      ]);
+      await Promise.race([
+        page.waitForLoadState('networkidle', { timeout: clampMs(Math.min(2500, remaining() - 8000), 1, 2500) }).catch(() => undefined),
+        recorder.mainNavigationBlocked,
+      ]);
+    } else {
+      await new Promise((r) => setTimeout(r, 400));
+    }
 
     // Client-side redirects (meta refresh, location.href) end up here; the landing address is validated too.
     const landed = page.url();
@@ -192,10 +228,26 @@ export async function captureView(sb: ScanBrowser, guard: NetworkGuard, opts: Ca
     const timings: RawTimings | null = await runInPage(page, readTimings, undefined, 3000).catch(() => null);
     if (remaining() > 6000) await runInPage(page, scrollThrough, { maxSteps: 14, stepDelayMs: 110, maxMs: Math.min(2500, remaining() - 5000) }, 6000).catch(() => undefined);
     if (remaining() > 5000) await runInPage(page, waitForImages, { maxMs: 1500 }, 3000).catch(() => undefined);
-    await runInPage(page, installInpageLib, undefined, 3000);
-    const dom = await runInPage(page, collectDom, {
-      pageLevel: opts.pageLevel, maxText: 60_000, maxLinks: 600, maxImages: 300, maxControls: 400, measureSmallText: spec.isMobile,
-    }, 12_000);
+    const collectArgs = { pageLevel: opts.pageLevel, maxText: 60_000, maxLinks: 600, maxImages: 300, maxControls: 400, measureSmallText: spec.isMobile };
+    let dom: Awaited<ReturnType<typeof collectDom>>;
+    try {
+      await runInPage(page, installInpageLib, undefined, 3000);
+      dom = await runInPage(page, collectDom, collectArgs, 12_000);
+    } catch (e) {
+      // A late client-side navigation (meta refresh, script redirect) destroyed the document we were reading:
+      // let the new one load and read that instead, once.
+      if (!/Execution context was destroyed|navigation|Cannot find context|Target closed/i.test(String((e as Error)?.message))) throw e;
+      await page.waitForLoadState('load', { timeout: clampMs(remaining() - 6000, 1, 5000) }).catch(() => undefined);
+      const moved = page.url();
+      if (/^https?:/i.test(moved) && moved !== out.finalUrl) {
+        const v = await guard.checkUrl(moved);
+        if (!v.ok && !v.dnsFailure) { out.navError = `blocked_by_guard: the page moved to a forbidden address (${moved.slice(0, 200)})`; out.status = null; return out; }
+        if (!out.redirectChain.includes(out.finalUrl)) out.redirectChain.push(out.finalUrl);
+        out.finalUrl = moved;
+      }
+      await runInPage(page, installInpageLib, undefined, 3000);
+      dom = await runInPage(page, collectDom, collectArgs, 12_000);
+    }
     if (opts.pageLevel) out.raw = dom.page;
     if (opts.pageLevel) {
       const robotsMeta = await page.locator('meta[name="robots" i]').first().getAttribute('content', { timeout: 500 }).catch(() => null);
@@ -335,6 +387,8 @@ export function classifyLink(rawHref: string | null, href: string, sameDocument:
 
 export function buildPageSnapshot(input: {
   url: string; depth: number; discoveredFrom: string | null; capture: ViewCapture; site: SiteIdentity;
+  /** Calling code learned from earlier pages of the same site (phone normalisation). */
+  callingCodeHint?: string | null;
 }): PageSnapshot {
   const { capture, site } = input;
   const raw = capture.raw;
@@ -376,6 +430,7 @@ export function buildPageSnapshot(input: {
     text: raw.text, hostname, lang: raw.lang,
     links: links.map((l) => ({ href: l.href, rawHref: l.rawHref, text: l.text, selector: l.selector })),
     jsonLd, ogSiteName: raw.ogSiteName, addressElements: raw.addressElements, priceBlocks: raw.priceBlocks,
+    callingCodeHint: input.callingCodeHint ?? null,
   });
   const text = raw.text.replace(/\s+/g, ' ').trim();
   return {

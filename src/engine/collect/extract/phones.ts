@@ -45,10 +45,36 @@ const PHONE_LABEL = /(tel(?:efoon|ephone|efon|\.)?|phone|call|bel(?:len)?|gsm|mo
 
 export interface PhoneInput { text: string; telLinks: Array<{ href: string; text: string; selector?: string }>; callingCode: string | null }
 
+/** Calling codes we can recognise at the start of an international number (longest first). */
+const KNOWN_CC = ['352', '353', '351', '32', '31', '33', '49', '44', '43', '41', '34', '45', '46', '47', '39', '1'];
+
+/**
+ * Country hint from the international numbers a page itself shows ("+32 9 ..." or "0032 ..."): the most
+ * frequent known calling code. Lets "09 123 45 67" and "tel:+3291234567" normalise to the same value on
+ * sites whose TLD and lang say nothing about the country.
+ */
+export function inferCallingCode(rawNumbers: string[]): string | null {
+  const counts = new Map<string, number>();
+  for (const raw of rawNumbers) {
+    let s = raw.trim().replace(/^tel:/i, '');
+    try { s = decodeURIComponent(s); } catch { /* keep */ }
+    const m = /^\s*(?:\+|00)\s*([\d\s().-]{6,})/.exec(s);
+    if (!m) continue;
+    const digits = m[1].replace(/\D/g, '');
+    const cc = KNOWN_CC.find((c) => digits.startsWith(c));
+    if (cc) counts.set(cc, (counts.get(cc) ?? 0) + 1);
+  }
+  let best: string | null = null; let n = 0;
+  for (const [cc, c] of counts) if (c > n) { best = cc; n = c; }
+  return best;
+}
+
 /** Phones from tel: links (authoritative) and visible text (conservative: must look like a phone). */
 export function extractPhones(input: PhoneInput): FactMention[] {
   const out: FactMention[] = [];
   const seen = new Set<string>();
+  const callingCode = input.callingCode ?? inferCallingCode([...input.telLinks.map((l) => l.href), ...Array.from(input.text.matchAll(CANDIDATE), (m) => m[0])]);
+  input = { ...input, callingCode };
   for (const link of input.telLinks) {
     const normalized = normalizePhone(link.href, input.callingCode);
     if (!normalized || seen.has(`link:${normalized}`)) continue;

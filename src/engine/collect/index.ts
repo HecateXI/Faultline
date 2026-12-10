@@ -15,6 +15,7 @@ import { normalizeTargetUrl } from '../safety/url';
 import { launchScanBrowser, type ScanBrowser } from './browser';
 import { HostLimiter, abortError, sleep } from './limiter';
 import { checkLinks, type LinkTarget } from './linkcheck';
+import { inferCallingCode } from './extract';
 import { buildPageSnapshot, captureView, type ViewCapture } from './page';
 import { ProgressReporter } from './progress';
 import { RobotsCache } from './robots';
@@ -138,6 +139,7 @@ export async function collectSite(target: ScanTarget, limits: ScanLimits, hooks:
     const lastNav = new Map<string, number>();
     const budget = { artifacts: MAX_ARTIFACTS };
     let order = 1;
+    let callingCodeHint: string | null = null;
 
     const takeNext = (): QueueItem => {
       let best = 0;
@@ -161,6 +163,11 @@ export async function collectSite(target: ScanTarget, limits: ScanLimits, hooks:
       if (crawlDeadline - Date.now() < MIN_VIEW_MS) { limitHit('maxDurationMs'); for (const q of queue) skip(q.url, 'maxDurationMs'); break; }
       if (sb.crashed()) { limitHit('browserCrashed'); break; }
       const item = takeNext();
+      if (item.depth > 0) {
+        // Same site but e.g. a non-standard port: never handed to the browser.
+        const v = await guard.checkUrl(item.url);
+        if (!v.ok && !v.dnsFailure) { skip(item.url, `blocked_by_guard: ${v.reason}`); continue; }
+      }
       if (enforceRobots && item.depth > 0 && !(await robots.isAllowed(item.url))) {
         snap.robots.disallowedSkipped++;
         skip(item.url, 'robots_disallowed');
@@ -192,8 +199,9 @@ export async function collectSite(target: ScanTarget, limits: ScanLimits, hooks:
       }
       if (!first) break;
 
-      const page: PageSnapshot = buildPageSnapshot({ url: item.url, depth: item.depth, discoveredFrom: item.discoveredFrom, capture: first, site });
+      const page: PageSnapshot = buildPageSnapshot({ url: item.url, depth: item.depth, discoveredFrom: item.discoveredFrom, capture: first, site, callingCodeHint });
       page.views = views;
+      if (!callingCodeHint) callingCodeHint = inferCallingCode(page.facts.phones.map((ph) => ph.normalized));
       snap.pages.push(page);
       visitedKeys.add(item.key);
       const finalKey = crawlKey(first.finalUrl);

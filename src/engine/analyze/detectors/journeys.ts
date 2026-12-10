@@ -1,7 +1,7 @@
 import type { CheckResult, Detector, Evidence, FindingDraft, FormPurpose, InteractiveRef, PageSnapshot, Viewport } from '../../types';
 import {
-  WHO, clean, clip, cmpStr, compact, controlShot, ctaCandidates, getCtx, isLoaded, isSoft404, listUrls, mkCheck, normUrl, pageShot, parseUrl,
-  pathOf, plural, q, shortUrl, statusFromFindings, uniq, viewsOf, type Ctx,
+  WHO, clean, clip, cmpStr, compact, controlShot, ctaCandidates, getCtx, isLoaded, isSoft404, listPlaces, listUrls, mkCheck, normUrl, pageShot, parseUrl,
+  pathOf, plural, q, shortUrl, statusFromFindings, uniq, verb, viewsOf, type Ctx,
 } from '../util';
 import { mailtoProblem, telProblem } from './links';
 
@@ -199,7 +199,7 @@ function ctaCheck(ctx: Ctx, checks: CheckResult[], findings: FindingDraft[]) {
         checkKey: 'journeys.primary_cta_works', category: 'journeys', fingerprintParts: ['journeys.primary_cta_works', h.control.purpose, text],
         severity: 'critical', confidence: 'confirmed',
         title: `${q(text)} leads to ${h.status !== null ? `an error page (${h.status})` : 'a page that does not open'}`,
-        explanation: `The ${q(text)} button on ${listUrls(pagesOn)} points to ${shortUrl(h.dest ?? '')}. When we requested that address ${h.status !== null ? `the server answered with error ${h.status}` : `it could not be opened (${clip(h.error ?? 'no response', 80)})`}. We followed the link only; nothing was submitted.`,
+        explanation: `The ${q(text)} button on ${listPlaces(hits.map((x) => x.page))} points to ${shortUrl(h.dest ?? '')}. When we requested that address ${h.status !== null ? `the server answered with error ${h.status}` : `it could not be opened (${clip(h.error ?? 'no response', 80)})`}. We followed the link only; nothing was submitted.`,
         impact: `This is the button customers press when they are ready to ${goal}. Each one who presses it reaches an error instead, and most will not try a second time.`,
         recommendation: `Point the button at the correct, working address, or restore the page it should open. Then press it yourself on a phone and a computer to confirm. ${WHO.editor}.`,
         difficulty: 'easy', pageUrl: h.page.url, viewport,
@@ -215,7 +215,7 @@ function ctaCheck(ctx: Ctx, checks: CheckResult[], findings: FindingDraft[]) {
         checkKey: 'journeys.primary_cta_works', category: 'journeys', fingerprintParts: ['journeys.primary_cta_works', h.control.purpose, text],
         severity: 'high', confidence: 'suspected',
         title: `${q(text)} does not appear to lead anywhere`,
-        explanation: `The ${q(text)} button on ${listUrls(pagesOn)} has ${h.why}. We never press buttons that could change something during a public scan, so we cannot be certain: please try it yourself.`,
+        explanation: `The ${q(text)} button on ${listPlaces(hits.map((x) => x.page))} has ${h.why}. We never press buttons that could change something during a public scan, so we cannot be certain: please try it yourself.`,
         impact: `This is the button customers press when they are ready to ${goal}. If nothing happens, they are likely to give up.`,
         recommendation: `Press the button yourself. If nothing happens, set its destination to your ${h.control.purpose === 'contact' ? 'contact' : h.control.purpose} page or tool in the site editor. ${WHO.editor}; if it should open a booking widget or pop-up, ${WHO.developer.charAt(0).toLowerCase()}${WHO.developer.slice(1)}.`,
         difficulty: 'easy', pageUrl: h.page.url, viewport,
@@ -232,8 +232,11 @@ function ctaCheck(ctx: Ctx, checks: CheckResult[], findings: FindingDraft[]) {
   const details = { callToActions: groups.size, working: counts.ok, broken: counts.broken, noDestination: counts.dead, notVerified: counts.unverified, partiallyUntested: counts.unverified > 0 };
   const unv = counts.unverified ? `; ${plural(counts.unverified, 'button')} could not be verified without clicking` : '';
   if (own.length > 0) {
-    checks.push(mkCheck('journeys.primary_cta_works', statusFromFindings(own),
-      `${plural(counts.broken + counts.dead, 'main button')} of ${groups.size} ${counts.broken ? 'lead to an error' : 'appear to lead nowhere'}${unv}.`, details));
+    const problems = compact([
+      counts.broken ? `${plural(counts.broken, 'main button')} of ${groups.size} ${verb(counts.broken, 'leads', 'lead')} to an error` : null,
+      counts.dead ? `${plural(counts.dead, 'main button')}${counts.broken ? '' : ` of ${groups.size}`} ${verb(counts.dead, 'appears', 'appear')} to lead nowhere` : null,
+    ]);
+    checks.push(mkCheck('journeys.primary_cta_works', statusFromFindings(own), `${problems.join('; ')}${unv}.`, details));
   } else if (counts.ok === 0) {
     checks.push(mkCheck('journeys.primary_cta_works', 'untested', `We found ${plural(groups.size, 'main button')} but could not verify where ${groups.size === 1 ? 'it leads' : 'they lead'} without clicking.`, details));
   } else {
