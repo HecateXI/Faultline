@@ -143,6 +143,25 @@ CREATE INDEX growth_eligibility_contact_idx ON growth_eligibility_evaluations(co
 CREATE INDEX growth_eligibility_message_idx ON growth_eligibility_evaluations(message_id, evaluated_at DESC) WHERE message_id IS NOT NULL;
 CREATE INDEX growth_eligibility_decision_idx ON growth_eligibility_evaluations(decision, evaluated_at DESC);
 
+-- What the passive scanner already extracted from each page of a LEAD scan (scans.origin = 'lead' only), so the
+-- growth area can use role addresses and legal notices published on the business's own website without a second
+-- crawler. Written by persistScanResult (src/server/scans/persist.ts) in the same transaction as the scan's pages;
+-- deleted with the scan (cascade), i.e. with lead-scan retention. Nothing is stored for any other scan origin.
+CREATE TABLE lead_scan_facts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  scan_id uuid NOT NULL REFERENCES scans(id) ON DELETE CASCADE,
+  page_url text NOT NULL,
+  final_url text,
+  page_type text,
+  lang text,
+  title text,
+  emails jsonb NOT NULL DEFAULT '[]',         -- FactMention[] from the engine (raw, normalized, context, selector, source)
+  json_ld jsonb NOT NULL DEFAULT '[]',        -- structured data blocks (Organization: legalName, vatID, address ...)
+  text text NOT NULL DEFAULT '',              -- visible page text (truncated): legal notice, "no solicitation" statements
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX lead_scan_facts_scan_idx ON lead_scan_facts(scan_id);
+
 -- Link from a business to the passive lead scans (scans.origin = 'lead') run for it.
 CREATE TABLE growth_lead_scans (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -196,4 +215,4 @@ ALTER TABLE growth_contacts ADD CONSTRAINT growth_contacts_last_evaluation_fk
 
 -- Staff only: the tenant role must never read or write growth data (0002 grants default privileges on new tables).
 REVOKE ALL ON growth_businesses, growth_business_sources, growth_contacts, growth_eligibility_evaluations,
-  growth_lead_scans, growth_finding_verifications, growth_qualifications FROM faultline_app;
+  lead_scan_facts, growth_lead_scans, growth_finding_verifications, growth_qualifications FROM faultline_app;

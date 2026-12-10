@@ -1,8 +1,8 @@
 # Founder priorities (binding, 2026-12-10)
 
-Every engineer and agent working on Faultline follows these. They override earlier plans where they conflict.
+Every engineer and agent working on Nullora follows these. They override earlier plans where they conflict.
 
-1. **Scope:** Faultline stays a website diagnostics and continuous-monitoring product. No general-purpose
+1. **Scope:** Nullora stays a website diagnostics and continuous-monitoring product. No general-purpose
    business intelligence, CRM, chatbot or SEO features.
 2. **Scanner accuracy first.** False positives can seriously damage the brand. When in doubt, do not report,
    or report as "suspected" with careful wording. Outreach may only cite confirmed findings with evidence.
@@ -20,6 +20,7 @@ Every engineer and agent working on Faultline follows these. They override earli
    laptop (scheduled jobs, queues, retries, health checks), in supervised mode by default.
 7. **Security and compliance safeguards stay.** No real emails during development. Nothing is purchased,
    activated or deployed publicly without the founder's approval.
-8. **Brand:** "Faultline" is the working name. Do not rename anything without the founder's approval;
-   keep the name in `src/lib/brand.ts`.
+8. **Brand: the product is named Nullora** (founder decision, 2026-12-10; formerly "Faultline"). Render the name
+   only from `BRAND` in `src/lib/brand.ts`; never hard-code it in copy, emails, reports or the bot user agent. Internal
+   identifiers (database names, repository name, cookie/storage keys) are renamed later in one controlled step.
 9. **Complete and reliable beats more features.** Finish, test and harden what exists before adding new things.

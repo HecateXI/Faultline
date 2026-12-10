@@ -1,4 +1,4 @@
-# Faultline — development progress
+# Nullora — development progress
 
 Updated 2026-12-10. Honest status; "verified" means tested for real, not just written.
 
@@ -16,9 +16,12 @@ Updated 2026-12-10. Honest status; "verified" means tested for real, not just wr
 | Frontend overhaul | remaining pages + site chrome, signed-in app, then art-director critique, fixes, release QA |
 | Detection engine accuracy | collector + analyzer done; fixture sites (incl. false-positive controls), accuracy harness, security audit, false-positive audit |
 | Growth Engine | research done (compliance matrix, providers); architecture, pipeline, comms, analytics, lead report, Mission Control admin, security + compliance verification |
-| Brand check | domains (RDAP), trademarks, alternatives — no rename without founder approval |
+| Brand | founder chose **Nullora** (2026-12-10); trademark/conflict check of Nullora running |
 
 ## Next, in order
+0. **Name sweep (Nullora):** replace any remaining hard-coded "Faultline" in code comments, docs and copy written by
+   in-flight workflows; rename internal identifiers (databases, roles, cookie/storage keys, repository) in one
+   controlled step with migrations of local data.
 1. **Retention and revenue:** customer alerts after re-verification and weekly digests (transport abstraction;
    sandbox in development; a free-tier transactional provider later), change detection between scans, agency
    client reports on a schedule (white-label), prospect-scan limits, subscription billing with Stripe in test

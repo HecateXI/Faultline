@@ -24,7 +24,7 @@ the code disagree, fix one of them in the same change.
 | Theme: `ThemeToggle`, `setTheme`, `themeScript` | `src/components/theme.tsx` |
 | Favicon / app icons | `src/app/icon.svg`, `src/app/favicon.ico`, `src/app/apple-icon.png` |
 
-The product name is a codename: render it from `BRAND.name` (`src/lib/brand.ts`). Prices and limits come
+The product name is Nullora: render it from `BRAND.name` (`src/lib/brand.ts`). Prices and limits come
 only from `src/lib/plans.ts`; planned features only from `PLANNED_FEATURES`, labelled "Planned".
 
 ## 1. Colour

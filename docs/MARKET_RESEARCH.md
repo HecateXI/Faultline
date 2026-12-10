@@ -1,3 +1,5 @@
+> **Note (2026-12-10):** the product was renamed **Nullora** by the founder. This research was written under the former working name "Faultline"; brand findings below refer to that name.
+
 # Faultline: consolidated market research
 
 Date: 2026-12-09. Working name "Faultline" (see section 9: rename before launch).

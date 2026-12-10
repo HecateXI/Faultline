@@ -1,6 +1,6 @@
-# Faultline: sales playbook
+# Nullora: sales playbook
 
-Date: 2026-12-09. "Faultline" is a codename; use the final brand name in all templates (`{{brand}}`).
+Date: 2026-12-09. Product name: Nullora; templates use `{{brand}}`.
 
 Companion documents: [MARKET_RESEARCH.md](MARKET_RESEARCH.md), [BUSINESS_STRATEGY.md](BUSINESS_STRATEGY.md), and the legal note [research/04-legal-ethics-brand.md](research/04-legal-ethics-brand.md).
 

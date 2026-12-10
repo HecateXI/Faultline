@@ -10,7 +10,7 @@ export function ClosingCta({ title, children, id = 'closing' }: { title: string;
         <h2 id={`${id}-title`} className="display-l max-w-[14ch] text-ink lg:col-span-7">{title}</h2>
         <div className="lg:col-span-5 lg:pt-3">
           {children && <div className="body-lg max-w-[30rem]">{children}</div>}
-          <ScanForm className={children ? 'mt-8' : undefined} formLabel="Scan a website (end of page)" />
+          <ScanForm className={children ? 'mt-8' : undefined} formLabel="Scan your own website" />
         </div>
       </Frame>
     </section>

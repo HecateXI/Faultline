@@ -1,8 +1,8 @@
-# Faultline — engineering conventions (read before writing code)
+# Nullora — engineering conventions (read before writing code)
 
 **Read `docs/FOUNDER_PRIORITIES.md` first: it is binding and overrides older plans.**
 
-Faultline scans a business's public website with a real browser, reports evidence-backed problems, and
+Nullora scans a business's public website with a real browser, reports evidence-backed problems, and
 sells continuous monitoring. Repo root: `/home/user/faultline`. Single Next.js 16 app (App Router,
 `src/`), TypeScript strict, Tailwind v4, PostgreSQL 16, Drizzle (typed queries) + hand-written SQL
 migrations, Playwright for scanning, a separate Node worker process for scans.

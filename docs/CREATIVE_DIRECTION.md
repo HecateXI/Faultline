@@ -4,8 +4,8 @@ Date: 2026-12-10. Owner: creative direction / design system. Binding for the mar
 experience, the report and the app. The practical rulebook (tokens, sizes, timings, components) is
 [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). The living reference is the unlinked route `/styleguide`.
 
-The product name is a codename. Always render it from `BRAND.name` (`src/lib/brand.ts`); this document says
-"Faultline" only for readability.
+The product name is Nullora (formerly the codename Faultline). Always render it from `BRAND.name` (`src/lib/brand.ts`); this document says
+"Nullora" only for readability.
 
 ---
 
@@ -50,9 +50,9 @@ colours or copy.
 
 ## 3. The idea
 
-**Faultline reveals invisible faults.** A website looks whole. Inspected by a diagnostic beam, the surface
+**Nullora reveals invisible faults.** A website looks whole. Inspected by a diagnostic beam, the surface
 shows hairline fractures; under pressure the fractures displace, the surface breaks into fragments, and
-Faultline reconstructs the fragments into order: a ranked, evidenced list of what to fix.
+Nullora reconstructs the fragments into order: a ranked, evidenced list of what to fix.
 
 Everything visual follows one cycle: **whole → inspected → fractured → displaced → reconstructed**.
 
@@ -106,7 +106,7 @@ Global rules for all acts:
 ### Act 1. Everything looks fine.
 | | |
 |---|---|
-| On screen | Header (logo, 3-4 links, theme toggle, "Sign in"). Headline "Everything looks fine." at display-xl. Lede: what Faultline does in one sentence. **Scan form** (address field + "Crash-test my site" in Beam cyan) and one line of trust copy ("Free. Read-only: it never submits forms, logs in or buys."). The **Fault Field** fills the viewport behind/right of the text. |
+| On screen | Header (logo, 3-4 links, theme toggle, "Sign in"). Headline "Everything looks fine." at display-xl. Lede: what Nullora does in one sentence. **Scan form** (address field + "Crash-test my site" in Beam cyan) and one line of trust copy ("Free. Read-only: it never submits forms, logs in or buys."). The **Fault Field** fills the viewport behind/right of the text. |
 | Moves | The field breathes: low-amplitude travelling waves across a tilted sheet of particles. A hairline fracture runs through it, aligned and invisible at rest. The cursor acts as a lens with spring inertia: near it, particles displace and the fracture opens a few pixels, its edges catching faint spectral colour. When the cursor leaves, the surface re-closes over ~1.2 s (heavy spring). |
 | Scroll drives | 0 → 1 over the first viewport: the camera tilts slightly toward the surface and the waves calm (prepares Act 2). |
 | Mobile | Field at tier S (<= 6 k particles), static camera, no cursor; a slow single wave passes every 6 s. Headline display-xl clamps to ~48 px. Form stacks; button full width, 52 px tall. |
@@ -116,11 +116,11 @@ Global rules for all acts:
 | | |
 |---|---|
 | On screen | Headline. One paragraph: a real browser visits like a customer, on a phone and a desktop. Pinned scene: the field seen closer, a **diagnostic beam** (a plane of Beam cyan light) sweeping across it. |
-| Moves | Where the beam passes, hairline fractures appear in the surface. 3 fractures get DOM annotations (text, not canvas text) describing the *kinds* of fault Faultline finds, written as one example ("Example: 'Book now' leads to a missing page"; "Example: two different Saturday hours"; "Example: a cookie banner covers the button on phones"). |
+| Moves | Where the beam passes, hairline fractures appear in the surface. 3 fractures get DOM annotations (text, not canvas text) describing the *kinds* of fault Nullora finds, written as one example ("Example: 'Book now' leads to a missing page"; "Example: two different Saturday hours"; "Example: a cookie banner covers the button on phones"). |
 | Scroll drives | Beam position 0 → 1 (scrub 0.6). Each annotation appears when the beam crosses its fracture, with a 220 ms clip reveal. |
 | Mobile | No pin. A 4:5 still of the beamed surface (static SVG or tier-S canvas) with the three annotations as a list beneath. |
 
-### Act 3. Faultline finds what others miss.
+### Act 3. Nullora finds what others miss.
 | | |
 |---|---|
 | On screen | Headline. The **eight categories** as a typographic index (large text rows with the custom category icon, one line of plain-language question each, e.g. "Links & buttons: does everything lead somewhere?"). No cards. Right: the scene. |

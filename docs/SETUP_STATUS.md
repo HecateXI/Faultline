@@ -1,4 +1,4 @@
-# Faultline — setup status
+# Nullora — setup status
 
 Last audited: 2026-12-09. No secrets belong in this file.
 
@@ -16,7 +16,7 @@ GitHub's API are reachable; Railway, Supabase, Stripe, Cloudflare, Resend, Fly a
 | PostgreSQL 16 (local) | Working; `faultline` and `faultline_test` databases migrated | `pg_isready`, migrations applied |
 | Playwright + Chromium 158 | Working | launched a headless browser |
 | Docker | CLI installed, daemon not running | `docker info` failed; not needed (Postgres runs natively) |
-| GitHub | Working — private repo `HecateXI/Faultline` attached with push access | pushed `main` and read it back |
+| GitHub | Working — private repo `HecateXI/Nullora` attached with push access | pushed `main` and read it back |
 | Railway, Supabase, Stripe, Cloudflare, Resend | **No access** — no CLI, no connector, no credentials, hosts blocked | CLI lookup, connector list (empty), HTTPS requests refused by the network policy |
 | Claude connectors | None installed. Railway, Supabase, Stripe, Resend, Cloudflare, Neon and Vercel connectors exist in the directory and sign in through the browser | connector list and directory search |
 | Secrets in the project | `.env` is git-ignored; `.env.example` holds placeholders only | `git check-ignore` |
@@ -37,7 +37,7 @@ GitHub's API are reachable; Railway, Supabase, Stripe, Cloudflare, Resend, Fly a
 
 ## Recommendation: simpler than the proposed stack
 
-- **Skip Supabase.** Faultline has its own sign-in and uses plain Postgres with two database roles for
+- **Skip Supabase.** Nullora has its own sign-in and uses plain Postgres with two database roles for
   tenant isolation. Supabase's extras would go unused.
 - **Railway for everything that runs**: web app, scan worker (needs a long-running process with
   Chromium, which serverless hosts do not offer) and Postgres, in an EU region. One account, one bill.
@@ -60,7 +60,7 @@ remain blocked until they are needed. No variables, secrets or setup script are 
 - [x] `.env` generated locally with random secrets; `.env.example` committed
 - [x] Dev server on port 3000
 - [x] Local git repository with first commit
-- [x] GitHub remote `HecateXI/Faultline` (private); `main` pushed
+- [x] GitHub remote `HecateXI/Nullora` (private); `main` pushed
 
 ## Open blockers
 

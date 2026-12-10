@@ -1,4 +1,4 @@
-# Faultline — database schema
+# Nullora — database schema
 
 Source of truth: `migrations/*.sql` (forward-only, applied by `scripts/migrate.ts`, tracked in
 `_migrations`). `src/db/schema.ts` mirrors them for typed Drizzle queries. Ranges reserved per module:

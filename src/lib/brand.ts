@@ -1,2 +1,5 @@
-/** Product name is a codename until the brand check is done (docs/research/04-legal-ethics-brand.md). Render it from here only. */
-export const BRAND = { name: 'Faultline', tagline: 'Find the problems before your customers do.', botName: 'FaultlineBot' } as const;
+/**
+ * Product brand. Chosen by the founder on 2026-12-10 (formerly the codename "Faultline").
+ * Render the name from here only; never hard-code it in UI copy, emails, reports or the bot user agent.
+ */
+export const BRAND = { name: 'Nullora', tagline: 'Find the cracks before your customers do.', botName: 'NulloraBot' } as const;

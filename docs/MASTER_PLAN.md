@@ -1,6 +1,6 @@
-# Faultline — master plan
+# Nullora — master plan
 
-**Product.** Faultline tests a business's website the way a customer would (real browser, phone and
+**Product.** Nullora tests a business's website the way a customer would (real browser, phone and
 desktop), finds what is broken or contradictory, shows the evidence, and says what to fix first. Then it
 keeps watching. Tagline: *Find the problems before your customers do.*
 

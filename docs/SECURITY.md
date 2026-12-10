@@ -1,4 +1,4 @@
-# Faultline — security
+# Nullora — security
 
 What is implemented today, how, and what remains. Only true statements belong here.
 
@@ -20,7 +20,7 @@ What is implemented today, how, and what remains. Only true statements belong he
      same guard, follow redirects manually (max 5 hops) and cap bodies at 2 MB.
 - **Robots and politeness:** robots.txt is honoured for public scans (a disallowed start URL blocks the
   scan), crawl-delay respected up to 5 s, per-host delays and concurrency caps, page/depth/time limits per plan.
-- **Honest identity:** the user agent carries `FaultlineBot` and a link explaining what it does. Site owners
+- **Honest identity:** the user agent carries `NulloraBot` and a link explaining what it does. Site owners
   can request an opt-out; confirmed hostnames are never scanned.
 - **Residual risk (accepted, documented):** a hostile authoritative DNS server can answer differently per
   scan; Chromium features that open their own sockets are not covered. Production must run the worker as

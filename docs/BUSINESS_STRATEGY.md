@@ -1,8 +1,8 @@
 > **Founder priorities (2026-12-10) override this document where they conflict:** see `FOUNDER_PRIORITIES.md` (US and UK first for outreach, minimal cost, accuracy first, recurring revenue via monitoring and agencies).
 
-# Faultline: business strategy
+# Nullora: business strategy
 
-Date: 2026-12-09. Working name "Faultline" is a codename; see [MARKET_RESEARCH.md, section 9](MARKET_RESEARCH.md).
+Date: 2026-12-09. Product name: **Nullora** (chosen by the founder on 2026-12-10; formerly the codename "Faultline"). Trademark clearance pending: see `BRAND_CHECK.md`.
 
 Evidence for every market claim is in [MARKET_RESEARCH.md](MARKET_RESEARCH.md) and the four notes in `docs/research/`. Source URLs are repeated here where a number is used.
 
@@ -18,18 +18,18 @@ Evidence for every market claim is in [MARKET_RESEARCH.md](MARKET_RESEARCH.md) a
 | What do we sell first? | An evidence report on customer-facing problems plus a weekly "what changed" watch. Passive only. |
 | Pricing | Keep EUR 29 / 79 / 249. Strengthen Starter (daily key-page check, consistency checks included). Add a Studio tier at EUR 99 for freelancers. Add a one-off report at EUR 79 and a fixed-price repair service. |
 | Outreach | Founder-reviewed, never automatic. Email only to impersonal addresses of incorporated companies, and only if the lawyer confirms that reading of the Belgian exemption. Until then, no cold email. |
-| Name | Rename before public launch. Shortlist: Tripstone, Frayline. |
+| Name | Nullora (founder decision, 2026-12-10). Clear the trademark and secure a domain before launch. |
 | Go / no-go | Decided by the experiments in section 7, at day 45 and day 90. |
 
 ## 2. Positioning
 
 ### 2.1 Positioning statement, owner version
 
-> For owners of small businesses whose website brings in enquiries, bookings or orders, and who have no technical team, Faultline is a website check that shows, with screenshots, the places where a customer gets stuck or is told two different things. It visits the site the way a customer would on a phone and on a desktop, re-checks it on a schedule, and explains each finding in plain Dutch, French or English. Unlike SEO graders and uptime monitors, it reports what a customer experiences, not technical scores. Unlike tools that fill in your forms, it only looks, and never submits anything without your written authorisation.
+> For owners of small businesses whose website brings in enquiries, bookings or orders, and who have no technical team, Nullora is a website check that shows, with screenshots, the places where a customer gets stuck or is told two different things. It visits the site the way a customer would on a phone and on a desktop, re-checks it on a schedule, and explains each finding in plain Dutch, French or English. Unlike SEO graders and uptime monitors, it reports what a customer experiences, not technical scores. Unlike tools that fill in your forms, it only looks, and never submits anything without your written authorisation.
 
 ### 2.2 Positioning statement, agency version
 
-> For web agencies and freelancers who look after client sites, Faultline produces evidence-backed reports under your own brand: one to open a conversation with a prospect, and one every month to show a client what you caught before their customers did. Unlike audit generators, the report is not a generic SEO score, and it keeps working after the sale.
+> For web agencies and freelancers who look after client sites, Nullora produces evidence-backed reports under your own brand: one to open a conversation with a prospect, and one every month to show a client what you caught before their customers did. Unlike audit generators, the report is not a generic SEO score, and it keeps working after the sale.
 
 ### 2.3 Why this position
 

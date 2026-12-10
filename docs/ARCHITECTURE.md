@@ -1,4 +1,4 @@
-# Faultline — architecture
+# Nullora — architecture
 
 Status: local MVP. Nothing is deployed. Last updated 2026-12-10.
 
