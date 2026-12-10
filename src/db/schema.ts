@@ -181,3 +181,296 @@ export const workerHeartbeats = pgTable('worker_heartbeats', {
   workerId: text('worker_id').primaryKey(), startedAt: ts('started_at').notNull().defaultNow(),
   lastSeenAt: ts('last_seen_at').notNull().defaultNow(), activeJobs: integer('active_jobs').notNull().default(0),
 });
+
+/* --- migrations 0030-0033 (Growth Engine). STAFF-ONLY tables: no access for faultline_app; use ownerDb() behind
+   requireStaff()/requireAdmin2FA() or from the growth runner. Design: docs/growth/ARCHITECTURE.md. --- */
+import { smallint, date, char, bigint } from 'drizzle-orm/pg-core';
+import type { ContactEvidence, EligibilityRequirement, FollowUpPolicy, QualificationComponent, TemplateVariant } from '@/server/growth/types';
+import type { FactMention } from '@/engine/types';
+
+export const growthBusinessStatus = pgEnum('growth_business_status', ['new', 'scan_requested', 'scanned', 'unscannable', 'qualified', 'disqualified', 'in_outreach', 'replied', 'won', 'lost', 'do_not_contact', 'archived']);
+export const growthEntityType = pgEnum('growth_entity_type', ['legal_person', 'sole_trader', 'partnership_no_lp', 'public_body', 'unknown']);
+export const growthDiscoveryChannel = pgEnum('growth_discovery_channel', ['osm', 'csv_import', 'registry', 'manual', 'inbound', 'partner', 'referral', 'other']);
+export const growthEmailType = pgEnum('growth_email_type', ['role', 'personal', 'unknown']);
+export const growthContactSource = pgEnum('growth_contact_source', ['own_website', 'osm_tag', 'registry_field', 'inbound_consent', 'forbidden']);
+export const growthContactStatus = pgEnum('growth_contact_status', ['new', 'evaluated', 'contacted', 'replied', 'bounced', 'suppressed']);
+export const growthDecision = pgEnum('growth_decision', ['allow_auto', 'allow_with_review', 'review_only', 'block']);
+export const growthRecipientType = pgEnum('growth_recipient_type', ['legal_person_generic', 'named_employee', 'sole_trader', 'consumer', 'unknown_entity']);
+export const growthTier = pgEnum('growth_tier', ['low', 'medium', 'high', 'exceptional']);
+export const growthVerificationResult = pgEnum('growth_verification_result', ['reproduced', 'not_reproduced', 'disputed']);
+export const growthCampaignStatus = pgEnum('growth_campaign_status', ['draft', 'active', 'paused', 'archived']);
+export const growthMessageKind = pgEnum('growth_message_kind', ['initial', 'followup', 'reply']);
+export const growthMessageStatus = pgEnum('growth_message_status', ['draft', 'needs_review', 'approved', 'scheduled', 'sending', 'sent', 'failed', 'cancelled']);
+export const growthMessageEventType = pgEnum('growth_message_event_type', ['delivered', 'deferred', 'bounced_hard', 'bounced_soft', 'complained', 'unsubscribed', 'replied', 'send_failed']);
+export const growthReplyClass = pgEnum('growth_reply_class', ['interested', 'question', 'not_interested', 'objection', 'unsubscribe', 'out_of_office', 'auto_reply', 'bounce', 'complaint', 'wrong_person', 'other', 'unknown']);
+export const growthClassificationMethod = pgEnum('growth_classification_method', ['rules', 'ai', 'human']);
+export const growthSuppressionKind = pgEnum('growth_suppression_kind', ['email', 'domain']);
+export const growthSuppressionReason = pgEnum('growth_suppression_reason', ['unsubscribe_link', 'reply_objection', 'complaint', 'manual', 'hard_bounce', 'scan_optout']);
+export const growthMode = pgEnum('growth_mode', ['manual', 'supervised', 'autonomous']);
+export const growthJobStatus = pgEnum('growth_job_status', ['queued', 'running', 'succeeded', 'dead', 'cancelled']);
+export const growthNotificationSeverity = pgEnum('growth_notification_severity', ['info', 'warning', 'critical']);
+export const growthAiPurpose = pgEnum('growth_ai_purpose', ['qualify', 'draft_message', 'classify_reply', 'draft_reply', 'other']);
+export const growthExpenseCategory = pgEnum('growth_expense_category', ['ai', 'email', 'hosting', 'data', 'domain', 'legal', 'tools', 'other']);
+export const growthLegalReviewStatus = pgEnum('growth_legal_review_status', ['pending', 'approved', 'rejected']);
+export const growthChannel = pgEnum('growth_channel', ['inbound', 'partner_application', 'referral', 'affiliate', 'newsletter_optin', 'free_scan_conversion', 'organic', 'outbound_email', 'other']);
+export const growthCustomerStatus = pgEnum('growth_customer_status', ['trial', 'active', 'paused', 'cancelled']);
+export const growthPaymentStatus = pgEnum('growth_payment_status', ['pending', 'paid', 'refunded', 'failed', 'cancelled']);
+export const growthPaymentMethod = pgEnum('growth_payment_method', ['bank_transfer', 'card', 'direct_debit', 'cash', 'other']);
+
+export interface EvidenceSource { source?: string; url?: string | null; capturedAt?: string; excerpt?: string | null; registry?: string | null }
+
+export const growthBusinesses = pgTable('growth_businesses', {
+  id: id(), name: text('name').notNull(), website: text('website'), hostname: text('hostname'), registrableDomain: text('registrable_domain'),
+  country: char('country', { length: 2 }), countryEvidence: jsonb('country_evidence').$type<EvidenceSource>().notNull().default({}),
+  region: text('region'), city: text('city'), postalCode: text('postal_code'), industry: text('industry'),
+  sizeHint: text('size_hint').$type<'micro' | 'small' | 'medium' | 'large' | 'unknown'>(), description: text('description'), language: text('language'),
+  entityType: growthEntityType('entity_type').notNull().default('unknown'), entityConfidence: numeric('entity_confidence'),
+  legalForm: text('legal_form'), registryId: text('registry_id'), legalFormEvidence: jsonb('legal_form_evidence').$type<EvidenceSource>().notNull().default({}),
+  discoveryChannel: growthDiscoveryChannel('discovery_channel').notNull(), firstDiscoveredAt: ts('first_discovered_at').notNull().defaultNow(),
+  dedupeKey: text('dedupe_key'), status: growthBusinessStatus('status').notNull().default('new'), statusReason: text('status_reason'),
+  lastScanId: uuid('last_scan_id'), lastScannedAt: ts('last_scanned_at'), latestQualificationId: uuid('latest_qualification_id'),
+  score: integer('score'), tier: growthTier('tier'), notifiedAt: ts('notified_at'), deleteAfter: ts('delete_after'),
+  createdBy: uuid('created_by'), createdAt: ts('created_at').notNull().defaultNow(), updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export const growthBusinessSources = pgTable('growth_business_sources', {
+  id: id(), businessId: uuid('business_id').notNull(), source: text('source').notNull(), sourceRef: text('source_ref').notNull(),
+  sourceVersion: text('source_version'), url: text('url'), license: text('license').notNull(), attribution: text('attribution'),
+  retrievedAt: ts('retrieved_at').notNull(), fields: text('fields').array().notNull().default([]),
+  data: jsonb('data').$type<Record<string, unknown>>().notNull().default({}), createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const growthContacts = pgTable('growth_contacts', {
+  id: id(), businessId: uuid('business_id').notNull(), email: text('email').notNull(), emailDomain: text('email_domain').notNull(),
+  emailType: growthEmailType('email_type').notNull().default('unknown'), isFreeMail: boolean('is_free_mail').notNull().default(false),
+  name: text('name'), roleTitle: text('role_title'), source: growthContactSource('source').notNull(), sourceUrl: text('source_url'),
+  sourceMethod: text('source_method').notNull(), capturedAt: ts('captured_at').notNull(),
+  evidence: jsonb('evidence').$type<ContactEvidence>().notNull().default({}),
+  refusalChecked: boolean('refusal_checked').notNull().default(false), refusalFound: boolean('refusal_found').notNull().default(false),
+  refusalExcerpt: text('refusal_excerpt'), consent: jsonb('consent').$type<{ who: string; when: string; what: string; how: string }>(),
+  status: growthContactStatus('status').notNull().default('new'), eligibility: growthDecision('eligibility'), eligibilityReason: text('eligibility_reason'),
+  lastEvaluatedAt: ts('last_evaluated_at'), lastEvaluationId: uuid('last_evaluation_id'),
+  createdAt: ts('created_at').notNull().defaultNow(), updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export const growthEligibilityEvaluations = pgTable('growth_eligibility_evaluations', {
+  id: id(), contactId: uuid('contact_id').notNull(), businessId: uuid('business_id').notNull(),
+  purpose: text('purpose').$type<'draft' | 'send' | 'periodic' | 'manual'>().notNull(), messageId: uuid('message_id'),
+  jurisdiction: text('jurisdiction').notNull(), recipientType: growthRecipientType('recipient_type').notNull(),
+  contactSource: growthContactSource('contact_source').notNull(), decision: growthDecision('decision').notNull(),
+  ruleId: text('rule_id').notNull(), rulesVersion: text('rules_version').notNull(), basis: text('basis').notNull(),
+  requirements: jsonb('requirements').$type<EligibilityRequirement[]>().notNull().default([]),
+  missingEvidence: text('missing_evidence').array().notNull().default([]), hardBlocks: text('hard_blocks').array().notNull().default([]),
+  classifierConfidence: numeric('classifier_confidence'), evidence: jsonb('evidence').$type<Record<string, unknown>>().notNull().default({}),
+  evaluatedAt: ts('evaluated_at').notNull().defaultNow(),
+});
+
+export const leadScanFacts = pgTable('lead_scan_facts', {
+  id: id(), scanId: uuid('scan_id').notNull(), pageUrl: text('page_url').notNull(), finalUrl: text('final_url'), pageType: text('page_type'),
+  lang: text('lang'), title: text('title'), emails: jsonb('emails').$type<FactMention[]>().notNull().default([]),
+  jsonLd: jsonb('json_ld').$type<unknown[]>().notNull().default([]), text: text('text').notNull().default(''),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const growthLeadScans = pgTable('growth_lead_scans', {
+  id: id(), businessId: uuid('business_id').notNull(), scanId: uuid('scan_id').notNull(),
+  purpose: text('purpose').$type<'qualification' | 'reverify' | 'followup_recheck' | 'manual'>().notNull(),
+  requestedBy: uuid('requested_by'), jobId: uuid('job_id'), requestedAt: ts('requested_at').notNull().defaultNow(), completedAt: ts('completed_at'),
+});
+
+export const growthFindingVerifications = pgTable('growth_finding_verifications', {
+  id: id(), businessId: uuid('business_id').notNull(), findingId: uuid('finding_id').notNull(), scanId: uuid('scan_id').notNull(),
+  method: text('method').$type<'human' | 'rescan'>().notNull(), result: growthVerificationResult('result').notNull(),
+  verifiedBy: uuid('verified_by'), note: text('note'), verifiedAt: ts('verified_at').notNull().defaultNow(),
+});
+
+export const growthQualifications = pgTable('growth_qualifications', {
+  id: id(), businessId: uuid('business_id').notNull(), scanId: uuid('scan_id'), score: integer('score').notNull(), tier: growthTier('tier').notNull(),
+  components: jsonb('components').$type<QualificationComponent[]>().notNull().default([]), excludedReason: text('excluded_reason'),
+  version: text('version').notNull(), summary: text('summary'), aiUsageId: bigint('ai_usage_id', { mode: 'number' }),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const growthCampaigns = pgTable('growth_campaigns', {
+  id: id(), name: text('name').notNull(), channel: text('channel').$type<'email'>().notNull().default('email'),
+  targetCountries: text('target_countries').array().notNull().default([]), targetIndustries: text('target_industries').array().notNull().default([]),
+  languages: text('languages').array().notNull().default([]), templateVariants: jsonb('template_variants').$type<TemplateVariant[]>().notNull().default([]),
+  minScore: integer('min_score').notNull().default(60), minSeverity: severityEnum('min_severity').notNull().default('high'),
+  followUpPolicy: jsonb('follow_up_policy').$type<Partial<FollowUpPolicy>>().notNull().default({}),
+  status: growthCampaignStatus('status').notNull().default('draft'), approvedBy: uuid('approved_by'), approvedAt: ts('approved_at'),
+  createdBy: uuid('created_by'), createdAt: ts('created_at').notNull().defaultNow(), updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export const growthReportLinks = pgTable('growth_report_links', {
+  id: id(), businessId: uuid('business_id').notNull(), scanId: uuid('scan_id').notNull(), tokenHash: text('token_hash').notNull(),
+  expiresAt: ts('expires_at').notNull(), revokedAt: ts('revoked_at'), revokedReason: text('revoked_reason'),
+  viewCount: integer('view_count').notNull().default(0), firstViewedAt: ts('first_viewed_at'), lastViewedAt: ts('last_viewed_at'),
+  createdBy: uuid('created_by'), createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const growthMessages = pgTable('growth_messages', {
+  id: id(), campaignId: uuid('campaign_id'), businessId: uuid('business_id').notNull(), contactId: uuid('contact_id'),
+  parentMessageId: uuid('parent_message_id'), inboxMessageId: uuid('inbox_message_id'), kind: growthMessageKind('kind').notNull(),
+  status: growthMessageStatus('status').notNull().default('draft'), language: text('language').$type<'en' | 'nl' | 'fr' | 'de'>().notNull().default('en'),
+  variant: text('variant'), templateId: text('template_id'), subject: text('subject').notNull().default(''), bodyText: text('body_text').notNull().default(''),
+  bodyHtml: text('body_html'), findingIds: jsonb('finding_ids').$type<string[]>().notNull().default([]), reportLinkId: uuid('report_link_id'),
+  eligibilityEvaluationId: uuid('eligibility_evaluation_id'), generatedBy: text('generated_by').$type<'template' | 'ai' | 'human'>().notNull().default('template'),
+  aiUsageId: bigint('ai_usage_id', { mode: 'number' }), contentSha256: text('content_sha256'), toEmail: text('to_email'), toDomain: text('to_domain'),
+  fromEmail: text('from_email'), recipientTimezone: text('recipient_timezone'), scheduledFor: ts('scheduled_for'),
+  approvalMethod: text('approval_method').$type<'human' | 'autonomous'>(), approvedBy: uuid('approved_by'), approvedAt: ts('approved_at'),
+  provider: text('provider'), providerMessageId: text('provider_message_id'), providerThreadId: text('provider_thread_id'),
+  idempotencyKey: text('idempotency_key').notNull(), unsubscribeTokenHash: text('unsubscribe_token_hash'), attempts: integer('attempts').notNull().default(0),
+  error: text('error'), cancelledReason: text('cancelled_reason'), sentAt: ts('sent_at'), createdBy: uuid('created_by'),
+  createdAt: ts('created_at').notNull().defaultNow(), updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export const growthMessageEvents = pgTable('growth_message_events', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(), messageId: uuid('message_id'), businessId: uuid('business_id'),
+  type: growthMessageEventType('type').notNull(), source: text('source').$type<'provider' | 'dsn' | 'inbox' | 'unsubscribe_link' | 'manual' | 'system'>().notNull(),
+  externalId: text('external_id'), detail: jsonb('detail').$type<Record<string, unknown>>().notNull().default({}),
+  occurredAt: ts('occurred_at').notNull().defaultNow(), createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const growthInboxMessages = pgTable('growth_inbox_messages', {
+  id: id(), provider: text('provider').notNull(), providerMessageId: text('provider_message_id').notNull(), threadId: text('thread_id'),
+  inReplyTo: text('in_reply_to'), references: text('references').array().notNull().default([]), fromEmail: text('from_email').notNull(),
+  fromName: text('from_name'), toEmails: text('to_emails').array().notNull().default([]), subject: text('subject').notNull().default(''),
+  textBody: text('text_body').notNull().default(''), receivedAt: ts('received_at').notNull(),
+  headers: jsonb('headers').$type<Record<string, string>>().notNull().default({}), isAutoReply: boolean('is_auto_reply').notNull().default(false),
+  isDsn: boolean('is_dsn').notNull().default(false), dsn: jsonb('dsn').$type<{ action: string; status: string; finalRecipient: string }>(),
+  classification: growthReplyClass('classification'), classificationConfidence: numeric('classification_confidence'),
+  classificationMethod: growthClassificationMethod('classification_method'), classificationReasons: text('classification_reasons').array().notNull().default([]),
+  classifiedAt: ts('classified_at'), linkedMessageId: uuid('linked_message_id'), businessId: uuid('business_id'), contactId: uuid('contact_id'),
+  handled: boolean('handled').notNull().default(false), handledBy: uuid('handled_by'), handledAt: ts('handled_at'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const growthReplyDrafts = pgTable('growth_reply_drafts', {
+  id: id(), inboxMessageId: uuid('inbox_message_id').notNull(), businessId: uuid('business_id'), subject: text('subject').notNull().default(''),
+  bodyText: text('body_text').notNull().default(''), language: text('language').$type<'en' | 'nl' | 'fr' | 'de'>().notNull().default('en'),
+  generatedBy: text('generated_by').$type<'template' | 'ai' | 'human'>().notNull(), aiUsageId: bigint('ai_usage_id', { mode: 'number' }),
+  status: text('status').$type<'draft' | 'approved' | 'discarded' | 'sent'>().notNull().default('draft'), messageId: uuid('message_id'),
+  createdBy: uuid('created_by'), approvedBy: uuid('approved_by'), approvedAt: ts('approved_at'), createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const growthSuppressions = pgTable('growth_suppressions', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(), kind: growthSuppressionKind('kind').notNull(), hash: text('hash').notNull(),
+  keyVersion: smallint('key_version').notNull(), reason: growthSuppressionReason('reason').notNull(),
+  source: text('source').$type<'unsubscribe_link' | 'inbox' | 'admin' | 'provider' | 'system' | 'scan_optout'>().notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const growthSendLog = pgTable('growth_send_log', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(), messageId: uuid('message_id'), sentAt: ts('sent_at').notNull(),
+  recipientHash: text('recipient_hash').notNull(), domainHash: text('domain_hash').notNull(), keyVersion: smallint('key_version').notNull(),
+  kind: growthMessageKind('kind').notNull(), jurisdiction: text('jurisdiction'), recipientType: growthRecipientType('recipient_type'),
+  contactSource: growthContactSource('contact_source'), decision: growthDecision('decision'), ruleId: text('rule_id'), rulesVersion: text('rules_version'),
+  evaluationId: uuid('evaluation_id'), evaluationSnapshot: jsonb('evaluation_snapshot').$type<Record<string, unknown>>().notNull().default({}),
+  approvalMethod: text('approval_method').$type<'human' | 'autonomous'>(), approvedBy: uuid('approved_by'), approvedAt: ts('approved_at'),
+  templateId: text('template_id'), contentSha256: text('content_sha256'), findingIds: jsonb('finding_ids').$type<string[]>().notNull().default([]),
+  transport: text('transport').notNull(), providerMessageId: text('provider_message_id'), createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export interface GrowthAutonomousAuthorization { typedConfirmation: string; stepUpAt: string; readiness: Array<{ key: string; ok: boolean; value: string }> }
+export const growthSettings = pgTable('growth_settings', {
+  id: smallint('id').primaryKey().default(1), mode: growthMode('mode').notNull().default('supervised'),
+  killSwitch: boolean('kill_switch').notNull().default(false), killSwitchReason: text('kill_switch_reason'),
+  killSwitchChangedAt: ts('kill_switch_changed_at'), killSwitchChangedBy: uuid('kill_switch_changed_by'),
+  config: jsonb('config').$type<Record<string, unknown>>().notNull().default({}),
+  autonomousAuthorizedBy: uuid('autonomous_authorized_by'), autonomousAuthorizedAt: ts('autonomous_authorized_at'),
+  autonomousAuthorization: jsonb('autonomous_authorization').$type<GrowthAutonomousAuthorization>(),
+  version: integer('version').notNull().default(1), updatedBy: uuid('updated_by'), updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export const growthJobs = pgTable('growth_jobs', {
+  id: id(), type: text('type').notNull(), status: growthJobStatus('status').notNull().default('queued'),
+  payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}), result: jsonb('result').$type<Record<string, unknown>>(),
+  idempotencyKey: text('idempotency_key'), priority: smallint('priority').notNull().default(0), attempts: integer('attempts').notNull().default(0),
+  maxAttempts: integer('max_attempts').notNull().default(5), reschedules: integer('reschedules').notNull().default(0),
+  runAfter: ts('run_after').notNull().defaultNow(), lockedBy: text('locked_by'), lockedAt: ts('locked_at'), heartbeatAt: ts('heartbeat_at'),
+  lastError: text('last_error'), businessId: uuid('business_id'), initiatedBy: text('initiated_by').$type<'system' | 'staff'>().notNull().default('system'),
+  createdBy: uuid('created_by'), createdAt: ts('created_at').notNull().defaultNow(), startedAt: ts('started_at'), finishedAt: ts('finished_at'),
+});
+
+export const growthDailyCounters = pgTable('growth_daily_counters', {
+  day: date('day').notNull(), key: text('key').notNull(), count: integer('count').notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.day, t.key] })]);
+
+export const growthRunnerHeartbeats = pgTable('growth_runner_heartbeats', {
+  runnerId: text('runner_id').primaryKey(), startedAt: ts('started_at').notNull().defaultNow(), lastSeenAt: ts('last_seen_at').notNull().defaultNow(),
+  activeJobs: integer('active_jobs').notNull().default(0), handlerTypes: text('handler_types').array().notNull().default([]),
+});
+
+export const growthNotifications = pgTable('growth_notifications', {
+  id: id(), kind: text('kind').notNull(), severity: growthNotificationSeverity('severity').notNull().default('info'),
+  title: text('title').notNull(), body: text('body').notNull(), meta: jsonb('meta').$type<Record<string, unknown>>().notNull().default({}),
+  dedupeKey: text('dedupe_key'), createdAt: ts('created_at').notNull().defaultNow(), readAt: ts('read_at'), readBy: uuid('read_by'),
+});
+
+export const growthAiUsage = pgTable('growth_ai_usage', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(), purpose: growthAiPurpose('purpose').notNull(), model: text('model').notNull(),
+  status: text('status').$type<'reserved' | 'completed' | 'failed' | 'released'>().notNull().default('reserved'),
+  reservedEur: numeric('reserved_eur').notNull(), costEur: numeric('cost_eur'), inputTokens: integer('input_tokens'), outputTokens: integer('output_tokens'),
+  cacheReadTokens: integer('cache_read_tokens'), cacheWriteTokens: integer('cache_write_tokens'), priceVersion: text('price_version'),
+  cacheKey: text('cache_key'), requestId: text('request_id'), businessId: uuid('business_id'), messageId: uuid('message_id'),
+  inboxMessageId: uuid('inbox_message_id'), jobId: uuid('job_id'), error: text('error'), createdAt: ts('created_at').notNull().defaultNow(),
+  completedAt: ts('completed_at'),
+});
+
+export const growthExpenses = pgTable('growth_expenses', {
+  id: id(), kind: text('kind').$type<'manual' | 'metered'>().notNull(), category: growthExpenseCategory('category').notNull(),
+  description: text('description').notNull(), amountCents: integer('amount_cents').notNull(), currency: char('currency', { length: 3 }).notNull().default('EUR'),
+  incurredOn: date('incurred_on').notNull(), periodMonth: date('period_month'), source: text('source'), recordedBy: uuid('recorded_by'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const growthLegalReviews = pgTable('growth_legal_reviews', {
+  jurisdiction: text('jurisdiction').primaryKey(), status: growthLegalReviewStatus('status').notNull().default('pending'),
+  rulesVersion: text('rules_version').notNull(), reviewer: text('reviewer'), reviewedAt: date('reviewed_at'), notes: text('notes'),
+  recordedBy: uuid('recorded_by'), recordedAt: ts('recorded_at').notNull().defaultNow(),
+});
+
+export const growthAdminTotp = pgTable('growth_admin_totp', {
+  userId: uuid('user_id').primaryKey(), secretEnc: text('secret_enc').notNull(), confirmedAt: ts('confirmed_at'),
+  lastUsedStep: bigint('last_used_step', { mode: 'number' }), failedAttempts: integer('failed_attempts').notNull().default(0),
+  lockedUntil: ts('locked_until'), createdAt: ts('created_at').notNull().defaultNow(), updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export const growthAdminRecoveryCodes = pgTable('growth_admin_recovery_codes', {
+  id: id(), userId: uuid('user_id').notNull(), codeHash: text('code_hash').notNull(), usedAt: ts('used_at'), createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const growthAdminSessions = pgTable('growth_admin_sessions', {
+  sessionId: uuid('session_id').primaryKey(), userId: uuid('user_id').notNull(), elevatedAt: ts('elevated_at').notNull(),
+  expiresAt: ts('expires_at').notNull(), stepUpAt: ts('step_up_at'), method: text('method').$type<'totp' | 'recovery_code'>().notNull(),
+  ipHash: text('ip_hash'), createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const growthAttributions = pgTable('growth_attributions', {
+  id: id(), channel: growthChannel('channel').notNull(), businessId: uuid('business_id'), orgId: uuid('org_id'), campaignId: uuid('campaign_id'),
+  messageId: uuid('message_id'), partnerName: text('partner_name'), sourceDetail: text('source_detail'),
+  occurredAt: ts('occurred_at').notNull().defaultNow(), recordedBy: uuid('recorded_by'), note: text('note'), createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const growthCustomers = pgTable('growth_customers', {
+  id: id(), orgId: uuid('org_id'), businessId: uuid('business_id'), name: text('name').notNull(),
+  plan: text('plan').$type<'starter' | 'professional' | 'studio' | 'agency' | 'one_off_report' | 'repair' | 'other'>().notNull(),
+  status: growthCustomerStatus('status').notNull().default('active'), attributionId: uuid('attribution_id'), startedAt: ts('started_at').notNull(),
+  cancelledAt: ts('cancelled_at'), note: text('note'), recordedBy: uuid('recorded_by'),
+  createdAt: ts('created_at').notNull().defaultNow(), updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+export const growthPayments = pgTable('growth_payments', {
+  id: id(), customerId: uuid('customer_id').notNull(), amountCents: integer('amount_cents').notNull(),
+  currency: char('currency', { length: 3 }).notNull().default('EUR'), periodStart: date('period_start'), periodEnd: date('period_end'),
+  method: growthPaymentMethod('method').notNull(), status: growthPaymentStatus('status').notNull().default('pending'), paidAt: ts('paid_at'),
+  reference: text('reference'), recordedBy: uuid('recorded_by'), note: text('note'), createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export type GrowthBusiness = typeof growthBusinesses.$inferSelect;
+export type GrowthContact = typeof growthContacts.$inferSelect;
+export type GrowthMessage = typeof growthMessages.$inferSelect;
+export type GrowthJob = typeof growthJobs.$inferSelect;
+export type GrowthCampaign = typeof growthCampaigns.$inferSelect;
+export type GrowthInboxMessage = typeof growthInboxMessages.$inferSelect;
+export type GrowthSettingsRow = typeof growthSettings.$inferSelect;

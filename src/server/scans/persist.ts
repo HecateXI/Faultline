@@ -123,7 +123,7 @@ export async function persistScanResult(
   opts: { lockedBy?: string } = {},
 ): Promise<PersistSummary> {
   return db.transaction(async (tx: Tx) => {
-    const [current] = await tx.select({ id: schema.scans.id, status: schema.scans.status, lockedBy: schema.scans.lockedBy, orgId: schema.scans.orgId, siteId: schema.scans.siteId })
+    const [current] = await tx.select({ id: schema.scans.id, status: schema.scans.status, lockedBy: schema.scans.lockedBy, orgId: schema.scans.orgId, siteId: schema.scans.siteId, origin: schema.scans.origin })
       .from(schema.scans).where(eq(schema.scans.id, scan.id)).for('update').limit(1);
     if (!current) throw new ScanNotActiveError(scan.id, 'row no longer exists');
     if (current.status !== 'running' && current.status !== 'queued') throw new ScanNotActiveError(scan.id, `status is ${current.status}`);
