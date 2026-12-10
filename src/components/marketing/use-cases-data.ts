@@ -1,8 +1,10 @@
 import type { Category, Confidence, Severity } from '@/engine/types';
 import { BRAND } from '@/lib/brand';
-import type { TraceStep } from './journey-trace';
 
 const N = BRAND.name;
+
+/** One step of an illustrative journey trace. */
+export interface TraceStep { label: string; path: string; note: string; state: 'ok' | 'fault' | 'unreached' }
 
 export interface UseCaseFailure { title: string; detail: string; category: Category; severity: Severity; confidence: Confidence }
 export interface UseCase {
@@ -16,7 +18,8 @@ export interface UseCase {
   metaDescription: string;
   /** One line for the index page. */
   summary: string;
-  journeys: Array<{ name: string; steps: string[]; risk: string }>;
+  /** Critical customer journeys. `faultAt` is the step where the risk shows (default: the last step). */
+  journeys: Array<{ name: string; steps: string[]; risk: string; faultAt?: number }>;
   /** Illustrative examples of what a scan can surface. Not statistics, not real businesses. */
   failures: UseCaseFailure[];
   trace: { title: string; steps: TraceStep[] };
@@ -31,7 +34,7 @@ export const USE_CASES: UseCase[] = [
     metaTitle: 'Website checks for restaurants', metaDescription: `${N} checks a restaurant website the way a hungry customer would: the menu, the opening hours, the booking button, on a phone and on a desktop.`,
     summary: 'Menus that will not open, hours that disagree, booking buttons hidden on phones.',
     journeys: [
-      { name: 'Book a table', steps: ['Home', 'Reservations', 'Booking widget'], risk: 'The widget is loaded from a booking service. If its script fails or the button is covered, the page still looks fine to you.' },
+      { name: 'Book a table', steps: ['Home', 'Reservations', 'Booking widget'], risk: 'The widget comes from a booking service. If the button that opens it is covered or leads nowhere, the page still looks fine to you.' },
       { name: 'Read the menu', steps: ['Home', 'Menu', 'Menu PDF'], risk: 'Menu links are replaced every season. The old file is deleted and the link still points to it.' },
       { name: 'Check you are open', steps: ['Home', 'Contact', 'Opening hours'], risk: 'Hours are typed into the footer, the contact page and a holiday notice, and edited in only one of them.' },
     ],
@@ -39,7 +42,7 @@ export const USE_CASES: UseCase[] = [
       { title: 'The "Menu" link opens a file that no longer exists', detail: 'The link in the main menu answers 404 after last season\'s PDF was removed.', category: 'navigation', severity: 'high', confidence: 'confirmed' },
       { title: 'Sunday hours differ between two pages', detail: 'The footer says closed on Sunday; the contact page lists 12:00 to 15:00.', category: 'consistency', severity: 'high', confidence: 'suspected' },
       { title: '"Reserve" is covered by a newsletter pop-up on phones', detail: 'On a 390-pixel screen the pop-up sits over the button when the page loads.', category: 'mobile', severity: 'critical', confidence: 'confirmed' },
-      { title: 'The booking widget fails to load', detail: 'The script from the booking service is blocked or returns an error, leaving an empty box.', category: 'errors', severity: 'high', confidence: 'confirmed' },
+      { title: 'The menu page is slow to show on a phone', detail: 'The main content appears only after a long wait, while a large photo of the menu loads first.', category: 'performance', severity: 'medium', confidence: 'confirmed' },
     ],
     trace: { title: 'Journey trace · booking a table on a phone', steps: [
       { label: 'Home', path: '/', note: 'Loaded · 200', state: 'ok' },
@@ -62,7 +65,7 @@ export const USE_CASES: UseCase[] = [
     ],
     failures: [
       { title: '"Book now" leads to an error page at the booking engine', detail: 'The external booking address answers 404. Every "Book now" button on the site points to it.', category: 'journeys', severity: 'critical', confidence: 'confirmed' },
-      { title: 'Two different "from" rates for the same room', detail: 'The rooms overview says from €95; the room page says from €109.', category: 'consistency', severity: 'high', confidence: 'suspected' },
+      { title: 'Two different prices for the same room', detail: 'The rooms overview lists the Garden Room at €95 a night; the room’s own page lists it at €109.', category: 'consistency', severity: 'high', confidence: 'suspected' },
       { title: 'The rooms page takes 9 seconds to show on a phone', detail: 'Twenty-four full-size photos are loaded before anything can be read.', category: 'performance', severity: 'medium', confidence: 'confirmed' },
       { title: 'Gallery images fail to display', detail: 'Six photos on the suite page return errors and show as empty frames.', category: 'navigation', severity: 'medium', confidence: 'confirmed' },
     ],
@@ -76,21 +79,21 @@ export const USE_CASES: UseCase[] = [
   },
   {
     slug: 'webshops', name: 'Webshops',
-    headline: 'Every broken step between product and checkout, found before a shopper finds it.',
+    headline: 'From the home page to the buy button, checked before a shopper trips.',
     lead: `${N} browses your shop like a first-time visitor: category, product, a look at the cart and checkout pages. It adds nothing to a basket and pays for nothing.`,
     metaTitle: 'Website checks for webshops', metaDescription: `${N} browses a webshop like a first-time shopper and reports broken product links, missing images, phone layout problems and conflicting prices, with evidence.`,
     summary: 'Dead product links, missing images, prices that disagree, buttons off-screen on phones.',
     journeys: [
       { name: 'Find a product', steps: ['Home', 'Category', 'Product page'], risk: 'Discontinued products stay linked from banners and category pages long after they are removed.' },
       { name: 'Decide to buy', steps: ['Product page', 'Price and delivery', 'Add-to-cart button'], risk: 'A chat bubble or a sticky bar sits on top of the button at phone size.' },
-      { name: 'Trust the shop', steps: ['Footer', 'Delivery and returns', 'Contact'], risk: 'Delivery costs or return periods are stated differently on the product page and the policy page.' },
+      { name: 'Trust the shop', faultAt: 1, steps: ['Footer', 'Delivery and returns', 'Contact'], risk: 'Delivery costs or return periods are stated differently on the product page and the policy page.' },
     ],
     failures: [
       { title: 'The home page banner links to a removed product', detail: 'The main promotion on the home page answers 404.', category: 'navigation', severity: 'high', confidence: 'confirmed' },
       { title: '"Add to cart" is partly off-screen on a phone', detail: 'The product page is wider than the screen, so the button is cut off unless the visitor scrolls sideways.', category: 'mobile', severity: 'critical', confidence: 'confirmed' },
-      { title: 'Free-delivery threshold differs between pages', detail: 'The header bar says free delivery from €40; the delivery page says from €50.', category: 'consistency', severity: 'high', confidence: 'suspected' },
+      { title: 'Free-delivery threshold differs between pages', detail: 'The header bar says free delivery over €40; the delivery page says over €50.', category: 'consistency', severity: 'high', confidence: 'suspected' },
       { title: 'Product images fail to display', detail: 'Three of eight images on a category page return errors.', category: 'navigation', severity: 'medium', confidence: 'confirmed' },
-      { title: 'A script error on product pages', detail: 'The console reports an uncaught error from the reviews widget on every product page.', category: 'errors', severity: 'medium', confidence: 'confirmed' },
+      { title: 'A script error on product pages', detail: 'The browser reports an uncaught error from the reviews widget on every product page. It may or may not affect buyers, so a person should look.', category: 'errors', severity: 'medium', confidence: 'suspected' },
     ],
     trace: { title: 'Journey trace · from home page to product on a phone', steps: [
       { label: 'Home', path: '/', note: 'Loaded · 200', state: 'ok' },
@@ -105,14 +108,14 @@ export const USE_CASES: UseCase[] = [
     headline: 'The timetable, the trial offer and the sign-up button, checked from a phone.',
     lead: `New members look up classes and prices on a phone, often outside your opening hours. ${N} checks that the timetable shows, the prices agree, and the trial button leads somewhere.`,
     metaTitle: 'Website checks for gyms and studios', metaDescription: `${N} checks a gym or studio website like a prospective member: timetable, membership prices and the trial sign-up, on a phone and a desktop.`,
-    summary: 'Timetables that stay empty, membership prices that disagree, trial buttons that lead nowhere.',
+    summary: 'Timetable scripts that crash, membership prices that disagree, trial buttons that lead nowhere.',
     journeys: [
       { name: 'Start a trial', steps: ['Home', 'Memberships', 'Trial sign-up'], risk: 'The sign-up form lives at a membership platform, and the link to it changes when the platform is reconfigured.' },
-      { name: 'Find a class', steps: ['Home', 'Timetable', 'Class detail'], risk: 'The timetable is an embedded widget. When its script fails, the page shows a heading and nothing under it.' },
+      { name: 'Find a class', faultAt: 1, steps: ['Home', 'Timetable', 'Class detail'], risk: 'The timetable is an embedded widget. When its script crashes, visitors see a heading and nothing under it.' },
       { name: 'Compare prices', steps: ['Home', 'Memberships', 'Price table'], risk: 'A promotional price on the home page outlives the promotion.' },
     ],
     failures: [
-      { title: 'The timetable does not load', detail: 'The embedded schedule script returns an error; the timetable area stays empty.', category: 'errors', severity: 'high', confidence: 'confirmed' },
+      { title: 'The timetable page reports a script error', detail: 'The browser reports an uncaught error while the timetable page loads. The schedule may stay empty for visitors, so a person should look.', category: 'errors', severity: 'medium', confidence: 'suspected' },
       { title: 'Two monthly prices for the same membership', detail: 'The home page says €29 a month; the memberships page says €34.', category: 'consistency', severity: 'high', confidence: 'suspected' },
       { title: '"Start free trial" has no destination', detail: 'The button on the home page is a link without an address.', category: 'journeys', severity: 'critical', confidence: 'suspected' },
       { title: 'The price table scrolls sideways on a phone', detail: 'The table is 620 pixels wide on a 390-pixel screen, hiding the last two columns.', category: 'mobile', severity: 'medium', confidence: 'confirmed' },
@@ -155,15 +158,15 @@ export const USE_CASES: UseCase[] = [
     headline: 'Candidates and clients both arrive at your site. Check both doors.',
     lead: `A recruitment site has two journeys that matter: a candidate finding a vacancy and applying, and a company getting in touch. ${N} follows both as far as a visitor can go without filling anything in.`,
     metaTitle: 'Website checks for recruitment agencies', metaDescription: `${N} checks a recruitment website like a candidate and like a client: vacancy links, apply buttons and contact routes, on a phone and a desktop.`,
-    summary: 'Vacancy links that have expired, apply buttons that lead nowhere, job boards that fail to load.',
+    summary: 'Vacancy links that have expired, apply buttons hidden on phones, error messages where a job should be.',
     journeys: [
-      { name: 'Apply for a job', steps: ['Home', 'Vacancies', 'Vacancy', 'Apply'], risk: 'Vacancies close and their pages are removed, but they stay linked from the home page and from other vacancies.' },
+      { name: 'Apply for a job', faultAt: 2, steps: ['Home', 'Vacancies', 'Vacancy', 'Apply'], risk: 'Vacancies close and their pages are removed, but they stay linked from the home page and from other vacancies.' },
       { name: 'Hire through you', steps: ['Home', 'For employers', 'Contact'], risk: 'The employer page was built later and its contact button points at a page that was renamed.' },
       { name: 'Browse on a phone', steps: ['Vacancies', 'Filters', 'Results'], risk: 'Filter panels and cookie banners overlap on small screens and cover the results.' },
     ],
     failures: [
       { title: 'Featured vacancies lead to missing pages', detail: 'Three of the five vacancies featured on the home page answer 404.', category: 'navigation', severity: 'high', confidence: 'confirmed' },
-      { title: 'The job list does not load', detail: 'The vacancy feed from the recruitment system returns an error; the list area is empty.', category: 'errors', severity: 'critical', confidence: 'confirmed' },
+      { title: 'A vacancy page shows a database error', detail: 'Instead of the job description, visitors see a raw “database connection” message.', category: 'errors', severity: 'high', confidence: 'suspected' },
       { title: '"Apply" is covered by the cookie banner on phones', detail: 'On vacancy pages the banner overlaps the apply button until it is dismissed.', category: 'mobile', severity: 'high', confidence: 'confirmed' },
       { title: 'Two different office addresses', detail: 'The footer and the contact page give different street addresses.', category: 'consistency', severity: 'medium', confidence: 'suspected' },
     ],
@@ -189,7 +192,7 @@ export const USE_CASES: UseCase[] = [
     failures: [
       { title: 'A client removed a page that the menu still links to', detail: 'The scan after the edit reports a 404 from the main menu, with the date it first appeared.', category: 'navigation', severity: 'high', confidence: 'confirmed' },
       { title: 'A new chat widget covers the contact button on phones', detail: 'The issue is new since the previous scan, which makes the cause easy to find.', category: 'mobile', severity: 'critical', confidence: 'confirmed' },
-      { title: 'A plugin update introduced a script error', detail: 'The console error appears on every page from one scan to the next.', category: 'errors', severity: 'medium', confidence: 'confirmed' },
+      { title: 'A plugin update introduced a script error', detail: 'A script error appears on every page from one scan to the next. Whether visitors notice it needs a person to look.', category: 'errors', severity: 'medium', confidence: 'suspected' },
       { title: 'An issue you fixed is confirmed resolved', detail: 'A re-test after the fix marks the issue resolved and keeps its history.', category: 'journeys', severity: 'low', confidence: 'confirmed' },
     ],
     trace: { title: 'Journey trace · a client contact route after a content edit', steps: [
@@ -214,8 +217,8 @@ export const USE_CASES: UseCase[] = [
     failures: [
       { title: 'Saturday hours differ between the footer and the contact page', detail: 'The footer says 9:00 to 17:00; the contact page says 9:00 to 13:00.', category: 'consistency', severity: 'high', confidence: 'suspected' },
       { title: '"Book online" leads to an expired booking page', detail: 'The external booking address answers 404.', category: 'journeys', severity: 'critical', confidence: 'confirmed' },
-      { title: 'The map does not load', detail: 'The embedded map request fails, leaving a grey box where directions should be.', category: 'errors', severity: 'medium', confidence: 'confirmed' },
-      { title: 'Text is too small to read on a phone', detail: 'Most text on the price list is under 12 pixels at phone size.', category: 'mobile', severity: 'medium', confidence: 'confirmed' },
+      { title: '“Get directions” leads to a page that no longer exists', detail: 'The link to a route page on another website answers “not found”.', category: 'navigation', severity: 'medium', confidence: 'confirmed' },
+      { title: 'Text is small to read on a phone', detail: 'Much of the text on the price list is smaller than 12 pixels at phone size.', category: 'mobile', severity: 'low', confidence: 'suspected' },
     ],
     trace: { title: 'Journey trace · booking an appointment', steps: [
       { label: 'Home', path: '/', note: 'Loaded · 200', state: 'ok' },

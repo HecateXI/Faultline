@@ -121,7 +121,7 @@ function Diagnosis({ data, token, headline, paragraphs }: { data: ReportData; to
   const confirmed = findings.filter((f) => f.confidence === 'confirmed').length;
   return (
     <section aria-labelledby="diagnosis-title" className="mx-auto mt-10 max-w-content px-gutter md:mt-14">
-      <div className="grid grid-cols-12 gap-x-8 gap-y-8 border-t border-line-strong pt-8 md:pt-10">
+      <div className="grid grid-cols-12 gap-x-4 md:gap-x-8 gap-y-8 border-t border-line-strong pt-8 md:pt-10">
         <div className="col-span-12 flex items-center gap-6 sm:col-span-5 sm:flex-col sm:items-start md:col-span-4">
           <ScoreDial
             score={scan.score} size={196} showWord label="Health score"
@@ -173,7 +173,7 @@ function Tally({ term, value, tone, sub }: { term: ReactNode; value: number; ton
 function FixFirst({ findings, host }: { findings: ReportFinding[]; host: string }) {
   return (
     <section id="fix-first" aria-labelledby="fix-first-title" className="mx-auto mt-16 max-w-content scroll-mt-6 px-gutter md:mt-24">
-      <div className="grid grid-cols-12 gap-x-8 gap-y-5">
+      <div className="grid grid-cols-12 gap-x-4 md:gap-x-8 gap-y-5">
         <div className="col-span-12 lg:col-span-4">
           <h2 id="fix-first-title" className="display-s text-ink">What to fix first</h2>
           <p className="mt-3 max-w-[40ch] text-sm text-ink-2">
@@ -245,7 +245,7 @@ function ScoreBreakdownSection({ data }: { data: ReportData }) {
   const order = [...b.categories].sort((x, y) => y.weight - x.weight);
   return (
     <section id="score" aria-labelledby="score-title" className="mx-auto mt-16 max-w-content scroll-mt-6 px-gutter md:mt-24">
-      <div className="grid grid-cols-12 gap-x-8 gap-y-6 border-t border-line-strong pt-8">
+      <div className="grid grid-cols-12 gap-x-4 md:gap-x-8 gap-y-6 border-t border-line-strong pt-8">
         <div className="col-span-12 lg:col-span-4">
           <h2 id="score-title" className="display-s text-ink">How the score is calculated</h2>
           <p className="mt-3 text-sm text-ink-2">
@@ -351,7 +351,7 @@ function Coverage({ data }: { data: ReportData }) {
   const viewports = (limits.viewports?.length ? limits.viewports : ['desktop', 'mobile']) as Viewport[];
   return (
     <section aria-label="Coverage" className="mx-auto mt-16 max-w-content px-gutter md:mt-24">
-      <div className="grid grid-cols-12 gap-x-8 gap-y-14 border-t border-line-strong pt-8">
+      <div className="grid grid-cols-12 gap-x-4 md:gap-x-8 gap-y-14 border-t border-line-strong pt-8">
         <div id="not-tested" className="col-span-12 scroll-mt-6 lg:col-span-6">
           <h2 className="display-s text-ink">Not tested <span className="numeral text-ink-3">{untested.length}</span></h2>
           <p className="mt-3 text-sm text-ink-2">Checks we could not run on this visit. They are not a pass and not a fail, and they do not change the score.</p>
@@ -438,11 +438,11 @@ function KeepWatching({ host }: { host: string }) {
   const alertsPlanned = PLANNED_FEATURES.some((f) => /alert/i.test(f));
   return (
     <section aria-labelledby="watch-title" data-theme="dark" className="fl-no-print mt-20 border-y border-line bg-bg md:mt-28">
-      <div className="mx-auto grid max-w-content grid-cols-12 gap-x-8 gap-y-8 px-gutter py-14 md:py-20">
+      <div className="mx-auto grid max-w-content grid-cols-12 gap-x-4 md:gap-x-8 gap-y-8 px-gutter py-14 md:py-20">
         <div className="col-span-12 lg:col-span-7">
           <h2 id="watch-title" className="display-m text-ink">This was one visit.</h2>
           <p className="lede mt-5 max-w-[46ch]">
-            Websites change: a plugin update, a moved page, a new cookie banner. On a paid plan, {BRAND.name} visits <span className="mono break-all text-ink">{host}</span> again on a schedule and keeps every report, so you can see when something broke.
+            Websites change: a plugin update, a moved page, a new cookie banner. On a paid plan, {BRAND.name} visits <span className={cn('mono text-ink', host.length > 26 ? 'break-all' : 'whitespace-nowrap')}>{host}</span> again on a schedule and keeps a history of the reports, so you can see when something broke.
           </p>
         </div>
         <div className="col-span-12 flex flex-col justify-end lg:col-span-5 lg:col-start-8 xl:col-span-4 xl:col-start-9">
@@ -454,7 +454,6 @@ function KeepWatching({ host }: { host: string }) {
           <p className="mt-2 text-xs text-ink-3">Prices per month, excluding VAT.{alertsPlanned && ' Email alerts are planned, not available yet.'}</p>
           <div className="mt-6 flex flex-wrap gap-3">
             <ButtonLink href="/pricing" variant="accent" size="lg" iconRight={<IconArrowRight size={16} />}>See plans</ButtonLink>
-            <ButtonLink href="/signup" variant="secondary" size="lg">Create a free account</ButtonLink>
           </div>
         </div>
       </div>

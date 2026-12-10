@@ -229,7 +229,7 @@ export function LiveScan({ token, host, initial, queuedAt, startedAt, serverNow,
             <span className={cn('live-dot', resolving && 'fl-live-dot-done')} aria-hidden="true" />
             <span className="font-[560] text-ink">{resolving ? 'Scan finished' : view.status === 'queued' ? 'In the queue' : 'Live scan'}</span>
             <span aria-hidden="true" className="text-ink-3">·</span>
-            <span className="diag text-ink-2" aria-label={`${view.status === 'queued' ? 'Waiting' : 'Running'} for ${elapsed}`}>{elapsed}</span>
+            <span className="diag text-ink-2"><span className="sr-only">{view.status === 'queued' ? 'Waiting for ' : 'Running for '}</span>{elapsed}</span>
           </p>
           <h1 id="live-title" className="display-m mt-5 text-ink" tabIndex={-1}>
             <span key={phase} className="fl-live-headline block">{headline}</span>
@@ -310,9 +310,10 @@ function PagesPanel({ nodes, current, visited, planned, maxPages, queued, host, 
             <li key={n.path} className="fl-node" data-state={state} data-depth={n.depth} style={{ '--depth': n.depth } as CSSProperties}>
               <span className="fl-node-mark" aria-hidden="true" />
               <span className="mono min-w-0 flex-1 truncate text-sm text-ink" title={n.path}>{n.path}</span>
-              <span className="flex shrink-0 items-center gap-1.5" aria-label={`${n.desktop ? 'Opened' : 'Not yet opened'} on desktop, ${n.mobile ? 'opened' : 'not yet opened'} on phone`}>
+              <span className="flex shrink-0 items-center gap-1.5">
                 <IconDesktop size={15} className={n.desktop ? 'text-ink' : 'text-ink-3 opacity-40'} />
                 <IconMobile size={15} className={n.mobile ? 'text-ink' : 'text-ink-3 opacity-40'} />
+                <span className="sr-only">{`${n.desktop ? 'Opened' : 'Not yet opened'} on desktop, ${n.mobile ? 'opened' : 'not yet opened'} on phone`}</span>
               </span>
               <span className="diag w-12 shrink-0 text-right">
                 {n.failed ? <span className="text-critical-ink">failed</span> : n.errorStatus !== null ? <span className="text-critical-ink">{n.errorStatus}</span> : isCurrent ? <span className="text-accent-ink">open</span> : null}

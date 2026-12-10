@@ -95,7 +95,7 @@ export function TerminalState({ scan, product }: { scan: ReportScan; product: bo
       </p>
       <h1 id="report-title" tabIndex={-1} className="display-l mt-4 max-w-[18ch] text-balance text-ink outline-none">{c.title}</h1>
       <FractureDivider at={0.38} slip={6} tone="strong" className="mt-10 max-w-[44rem]" />
-      <div className="mt-10 grid grid-cols-12 gap-x-8 gap-y-10">
+      <div className="mt-10 grid grid-cols-12 gap-x-4 md:gap-x-8 gap-y-10">
         <div className="col-span-12 md:col-span-7">
           <p className="lede max-w-[46ch]">{c.lede}</p>
           {scan.error && kind === 'blocked' && (

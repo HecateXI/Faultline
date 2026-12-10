@@ -1,0 +1,150 @@
+/* ------------------------------------------------------------------ journey selector */
+
+.jBtn {
+  min-height: 2.75rem; padding: 0 1rem;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  font-size: 0.9375rem; font-weight: 560; color: var(--text-2);
+  transition: background-color var(--dur-quick) var(--ease-standard), color var(--dur-quick), border-color var(--dur-quick);
+}
+.jBtn:hover { color: var(--text); border-color: var(--text-2); }
+.jBtn[aria-pressed='true'] { background: var(--text); border-color: var(--text); color: var(--bg); }
+.jBtn:focus-visible, .toggle button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.toggle { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 2px; }
+.toggle button { min-height: 2.5rem; padding: 0 0.75rem; border-radius: 2px; font-size: 0.8125rem; font-weight: 560; color: var(--text-2); }
+@media (max-width: 767px) { .toggle button { min-height: 2.75rem; } }
+.toggle button[aria-pressed='true'] { background: var(--surface-3); color: var(--text); }
+
+/* ------------------------------------------------------------------ the path */
+
+.path {
+  --node: 2.75rem;
+  --g: 1.5rem;
+  --slip: 12px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 2.25rem;
+}
+@media (min-width: 768px) {
+  .path { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); column-gap: var(--g); }
+}
+
+.step {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--node) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 1rem;
+  animation: step-in var(--dur-slow) var(--ease-reconstruct) both;
+  animation-delay: calc(var(--i) * 110ms);
+}
+@media (min-width: 768px) {
+  .step { grid-template-columns: minmax(0, 1fr); row-gap: 1rem; align-items: start; }
+}
+@keyframes step-in { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+
+.node {
+  position: relative; z-index: 1;
+  display: grid; place-items: center;
+  width: var(--node); height: var(--node);
+  border: 2px solid var(--text); border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-family: var(--font-mono); font-size: 0.75rem; color: var(--text);
+  transition: border-color var(--dur-base) var(--ease-standard), color var(--dur-base);
+}
+.stepName { font-family: var(--font-display); font-stretch: 112%; font-weight: 600; font-size: 1.25rem; line-height: 1.2; letter-spacing: -0.015em; color: var(--text); }
+@media (min-width: 1024px) { .stepName { font-size: 1.5rem; } }
+
+/* connector into this step: vertical on phones, horizontal from md */
+.seg {
+  position: absolute;
+  display: flex; flex-direction: column;
+  left: calc(var(--node) / 2 - 1px);
+  width: 2px;
+  bottom: calc(100% - 0.25rem);
+  height: calc(2.25rem + 0.5rem);
+}
+.seg > span { flex: 1; background: var(--text); }
+@media (min-width: 768px) {
+  .seg {
+    flex-direction: row;
+    top: calc(var(--node) / 2 - 1px); bottom: auto;
+    left: calc(-100% - var(--g) + var(--node) + 0.375rem);
+    right: calc(100% + 0.375rem);
+    width: auto; height: 2px;
+  }
+}
+
+/* the fracture */
+.path[data-broken] .segBroken > span:first-child { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+.path[data-broken] .segBroken > span:last-child,
+.path[data-broken] [data-fault] > .node,
+.path[data-broken] [data-fault] > .stepName,
+.path[data-broken] [data-after] > .node,
+.path[data-broken] [data-after] > .stepName,
+.path[data-broken] [data-after] > .seg {
+  animation: slip-y var(--dur-scene) var(--ease-fracture) both;
+  animation-delay: calc(var(--n) * 110ms + 260ms);
+}
+@media (min-width: 768px) {
+  .path[data-broken] .segBroken > span:last-child,
+  .path[data-broken] [data-fault] > .node,
+  .path[data-broken] [data-fault] > .stepName,
+  .path[data-broken] [data-after] > .node,
+  .path[data-broken] [data-after] > .stepName,
+  .path[data-broken] [data-after] > .seg { animation-name: slip-x; }
+}
+/* phones: the path runs down, so the slip is sideways; wider: the path runs across, so the slip is down */
+@keyframes slip-y { from { transform: none; } to { transform: translateX(var(--slip)); } }
+@keyframes slip-x { from { transform: none; } to { transform: translateY(var(--slip)); } }
+
+.path[data-broken] .segBroken { gap: 0; }
+.path[data-broken] .segBroken::after {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: 14px; height: 2px; margin: -1px 0 0 -7px;
+  background: var(--critical);
+  transform: rotate(-62deg) scaleX(0);
+  animation: crack var(--dur-slow) var(--ease-fracture) both;
+  animation-delay: calc(var(--n) * 110ms + 200ms);
+}
+@media (min-width: 768px) { .path[data-broken] .segBroken::after { transform: rotate(-62deg) scaleX(0); width: 22px; margin-left: -11px; } }
+@keyframes crack { to { transform: rotate(-62deg) scaleX(1); } }
+.path[data-broken] .segBroken > span:last-child { background: transparent; border-left: 2px dashed var(--text-3); }
+@media (min-width: 768px) { .path[data-broken] .segBroken > span:last-child { border-left: 0; border-top: 2px dashed var(--text-3); } }
+.path[data-broken] .segBroken > span:first-child { margin-bottom: 4px; }
+@media (min-width: 768px) { .path[data-broken] .segBroken > span:first-child { margin: 0 6px 0 0; } }
+
+.path[data-broken] [data-fault] > .node { border-color: var(--critical); color: var(--critical-text); background: var(--critical-soft); }
+.path[data-broken] [data-after] > .node { border-style: dashed; border-color: var(--text-3); color: var(--text-3); }
+.path[data-broken] [data-after] > .stepName { color: var(--text-3); }
+.path[data-broken] [data-after] > .seg > span { background: transparent; border-left: 2px dashed var(--text-3); }
+@media (min-width: 768px) { .path[data-broken] [data-after] > .seg > span { border-left: 0; border-top: 2px dashed var(--text-3); } }
+
+/* ------------------------------------------------------------------ index rows */
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem 2rem;
+  padding: 1.75rem 0;
+  border-top: 1px solid var(--border);
+  transition: background-color var(--dur-quick) var(--ease-standard);
+}
+@media (min-width: 1024px) { .row { grid-template-columns: 4rem minmax(0, 5fr) minmax(0, 5fr) 9rem; align-items: center; padding: 2rem 0; } }
+.row:focus-within { outline: 2px solid var(--focus); outline-offset: 4px; }
+.rowLink::after { content: ''; position: absolute; inset: 0; }
+.rowLink:focus-visible { outline: none; }
+.mini { display: flex; align-items: center; height: 1.5rem; }
+.miniNode { width: 0.625rem; height: 0.625rem; border: 1.5px solid var(--text-2); border-radius: 1px; flex: none; transition: transform var(--dur-slow) var(--ease-fracture), border-color var(--dur-base); }
+.miniSeg { flex: 1; height: 1.5px; background: var(--text-3); transition: transform var(--dur-slow) var(--ease-fracture); }
+.row:hover .miniNode[data-after], .row:hover .miniSeg[data-after], .row:focus-within .miniNode[data-after], .row:focus-within .miniSeg[data-after] { transform: translateY(5px); }
+.row:hover .miniNode[data-fault], .row:focus-within .miniNode[data-fault] { border-color: var(--critical); transform: translateY(5px); }
+.row:hover .miniName { transform: translateX(6px); }
+.miniName { display: inline-block; transition: transform var(--dur-base) var(--ease-settle); }
+
+@media (prefers-reduced-motion: reduce) {
+  .step, .path[data-broken] *, .path[data-broken] .segBroken::after { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+  .miniNode, .miniSeg, .miniName { transition: none; }
+}

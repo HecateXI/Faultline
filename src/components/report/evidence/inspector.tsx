@@ -210,7 +210,7 @@ export function ShotViewport({ shot, src, path, large = false, eager = false }: 
         aria-label={`Screenshot of ${path} on ${where}${shot.mark ? ', with the problem area outlined' : ''}. Arrow keys move, plus and minus zoom, 0 resets.`}
         aria-roledescription="zoomable image"
         className={cn('fl-shot rounded-md border border-line', shot.viewport === 'mobile' && shot.kind === 'page' && !large && 'mx-auto max-w-[19rem]')}
-        style={{ aspectRatio: String(aspect) }}
+        style={{ aspectRatio: String(aspect), ...(large ? { maxWidth: `calc((100dvh - 13rem) * ${aspect.toFixed(4)})`, marginInline: 'auto' } : null) }}
         data-vp={shot.kind === 'element' ? 'element' : shot.viewport}
         data-zoomed={zoomed ? '' : undefined} data-dragging={dragging ? '' : undefined} data-anim={animate ? '' : undefined}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endPointer} onPointerCancel={endPointer}

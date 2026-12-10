@@ -40,3 +40,12 @@ export function homeLd() {
     ],
   };
 }
+
+/** FAQPage for a list of questions shown in full on the page (answers are plain text). */
+export function faqLd(items: Array<{ q: string; a: string }>) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: items.map((it) => ({ '@type': 'Question', name: it.q, acceptedAnswer: { '@type': 'Answer', text: it.a } })),
+  };
+}

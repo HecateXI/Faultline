@@ -12,7 +12,7 @@ import type { ArtifactInfo, ReportAccess, ReportFinding, ReportPage } from '@/se
 import { EvidenceInspector } from './evidence/inspector';
 import { EvidenceRecords, PageLink } from './evidence/records';
 import { shotsForFinding } from './evidence/shots';
-import { categoryLabel, DIFFICULTY_HINT, DIFFICULTY_LABEL, shortUrl, viewportWords } from './format';
+import { categoryLabel, DIFFICULTY_HINT, DIFFICULTY_LABEL, pageLabel, shortUrl, viewportWords } from './format';
 
 export const findingAnchor = (f: Pick<ReportFinding, 'position'>) => `finding-${f.position}`;
 export const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -20,15 +20,16 @@ export const pad2 = (n: number) => String(n).padStart(2, '0');
 export function FindingEntry({ finding: f, host, pages, artifacts, access, print = false }: { finding: ReportFinding; host: string; pages: ReportPage[]; artifacts: Record<string, ArtifactInfo>; access: ReportAccess; print?: boolean }) {
   const Icon = CATEGORY_ICON[f.category as Category];
   const shots = shotsForFinding(f, pages, artifacts);
-  const path = shortUrl(f.pageUrl, host) || host;
+  const path = pageLabel(f.pageUrl, host) || host;
   const hasRecords = f.evidence.some((e) => e.kind !== 'screenshot');
   const vp = viewportWords(f.viewport);
   return (
     <article id={findingAnchor(f)} aria-labelledby={`${findingAnchor(f)}-t`} className="fl-finding scroll-mt-6 border-t border-line-strong py-8 md:py-10" data-severity={f.severity} data-confidence={f.confidence}>
-      <header className="fl-finding-head grid grid-cols-[2.75rem_1fr] gap-x-4 md:grid-cols-[4rem_1fr] md:gap-x-6">
-        <span className="numeral pt-0.5 text-2xl leading-none text-ink-3 md:text-3xl" aria-hidden="true">{pad2(f.position)}</span>
+      <header className="fl-finding-head grid grid-cols-1 md:grid-cols-[4rem_1fr] md:gap-x-6">
+        <span className="numeral hidden pt-0.5 text-3xl leading-none text-ink-3 md:block" aria-hidden="true">{pad2(f.position)}</span>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <span className="numeral mr-1 text-2xl leading-none text-ink-3 md:hidden" aria-hidden="true">{pad2(f.position)}</span>
             <SeverityBadge severity={f.severity} />
             <ConfidenceBadge confidence={f.confidence} />
             <span className="inline-flex items-center gap-1.5 text-xs text-ink-2">{Icon && <Icon size={14} className="text-ink-3" />}{categoryLabel(f.category)}</span>

@@ -1,13 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Container, PageHero, SpecSheet } from '@/components/marketing/layout';
+import { Frame } from '@/components/marketing/layout';
+import { Gate } from '@/components/marketing/security/gate';
+import s from '@/components/marketing/security/security.module.css';
 import { SITE, pageMeta } from '@/components/marketing/site';
 import { cn } from '@/lib/cn';
 import { FREE_SCAN_LIMITS, FREE_SCAN_RATE, PLANS } from '@/lib/plans';
 
 export const metadata: Metadata = pageMeta({
   title: 'Security',
-  description: `How ${SITE.name} isolates and limits its scanner, keeps each customer's data separate, and handles the data a scan produces. What is in place today, and what is planned.`,
+  description: `How ${SITE.name} fences in its scanner, keeps each customer's data separate, and handles the data a scan produces. What is in place today, and what is planned.`,
   path: '/security',
 });
 
@@ -74,69 +76,81 @@ const GROUPS: Array<{ id: string; title: string; intro: string; items: Item[] }>
   },
 ];
 
-function StatusTag({ status }: { status: Status }) {
-  return (
-    <span className={cn('mono inline-flex h-5 items-center gap-1.5 rounded-xs border px-1.5 text-2xs uppercase tracking-[0.06em]', status === 'In place' ? 'border-transparent bg-pass-soft text-pass-ink' : 'border-dashed border-line-strong text-ink-3')}>
-      <span aria-hidden="true" className={cn('size-1.5 rounded-full', status === 'In place' ? 'bg-pass' : 'border border-current')} />{status}
-    </span>
-  );
-}
-
 export default function SecurityPage() {
   const all = GROUPS.flatMap((g) => g.items);
+  const inPlace = all.filter((i) => i.status === 'In place').length;
+  const planned = all.length - inPlace;
   return (
     <>
-      <PageHero
-        eyebrow="Security"
-        title="What is in place, and what is not yet."
-        lead={`${SITE.name} visits other people's websites and stores what it finds, so it has to be careful in two directions. This page lists the measures that exist in the product today and marks the ones that are planned. It is a description, not a certification.`}
-        aside={<SpecSheet title="On this page" rows={[
-          { k: 'In place', v: String(all.filter((i) => i.status === 'In place').length) },
-          { k: 'Planned', v: String(all.filter((i) => i.status === 'Planned').length) },
-          { k: 'Certifications', v: 'none claimed' },
-          { k: 'Report a problem', v: <Link href="/contact" className="text-accent-ink underline underline-offset-4">contact</Link> },
-        ]} />}
-      />
-      <div className="border-t border-line bg-surface">
-        <Container className="py-14 lg:py-20">
-          <div className="grid gap-x-6 gap-y-10 lg:grid-cols-12">
-            <nav aria-label="Security sections" className="lg:col-span-3">
-              <div className="lg:sticky lg:top-24">
-                <p className="eyebrow">Sections</p>
-                <ol className="mt-4 flex flex-wrap gap-x-5 gap-y-1 lg:block lg:space-y-1">
-                  {GROUPS.map((g, i) => (
-                    <li key={g.id}><a href={`#${g.id}`} className="inline-flex gap-2 py-1 text-sm text-ink-2 transition-colors hover:text-ink"><span className="mono tabular text-2xs leading-5 text-ink-3">{String(i + 1).padStart(2, '0')}</span>{g.title}</a></li>
-                  ))}
-                </ol>
-              </div>
-            </nav>
-            <div className="space-y-16 lg:col-span-8 lg:col-start-5">
-              {GROUPS.map((g, i) => (
-                <section key={g.id} id={g.id} aria-labelledby={`${g.id}-title`} className="scroll-mt-24">
-                  <p className="mono text-2xs text-ink-3">{String(i + 1).padStart(2, '0')}</p>
-                  <h2 id={`${g.id}-title`} className="mt-1.5 text-xl font-semibold tracking-[-0.025em] text-ink">{g.title}</h2>
-                  <p className="mt-2 max-w-[36rem] text-[0.9375rem] leading-6 text-ink-2">{g.intro}</p>
-                  <ul className="mt-6 divide-y divide-line border-y border-line">
-                    {g.items.map((it) => (
-                      <li key={it.title} className="grid gap-x-6 gap-y-1.5 py-4 sm:grid-cols-[7rem_1fr]">
-                        <div className="sm:pt-0.5"><StatusTag status={it.status} /></div>
-                        <div>
-                          <h3 className={cn('text-[0.9375rem] font-medium', it.status === 'Planned' ? 'text-ink-2' : 'text-ink')}>{it.title}</h3>
-                          <p className="mt-0.5 max-w-[38rem] text-sm leading-6 text-ink-2">{it.body}</p>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
-              <section aria-labelledby="disclose-title" className="rounded-lg border border-line p-5 lg:p-6">
-                <h2 id="disclose-title" className="text-md font-semibold text-ink">Found a vulnerability in {SITE.name}?</h2>
-                <p className="mt-1.5 max-w-[38rem] text-sm leading-6 text-ink-2">Please tell us through the <Link href="/contact" className="text-accent-ink underline underline-offset-4">contact form</Link> and say so in the first line. Describe the problem without exploit details; we reply to arrange a safe way to share them. Please do not test against other customers&apos; data or degrade the service.</p>
-              </section>
-            </div>
+      <Frame as="header" className="pb-14 pt-16 md:pt-24 lg:pb-20">
+        <div className="grid grid-cols-1 gap-x-10 gap-y-10 lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            <h1 className="display-l max-w-[13ch] text-ink">What is in place, and what is not yet.</h1>
+            <p className="lede mt-7 max-w-[36rem]">
+              {SITE.name} visits other people’s websites and stores what it finds, so it has to be careful in two directions. This page lists the measures that exist in the product today and marks the ones that are planned. It is a description, not a certification.
+            </p>
           </div>
-        </Container>
-      </div>
+          <dl className="grid grid-cols-2 self-end border-t border-line-strong lg:col-span-4 lg:col-start-9">
+            <div className="py-4 pr-4"><dt className="text-sm text-ink-2">In place</dt><dd className="numeral mt-1 text-4xl text-ink">{inPlace}</dd></div>
+            <div className="border-l border-line py-4 pl-5"><dt className="text-sm text-ink-2">Planned</dt><dd className="numeral mt-1 text-4xl text-ink-3">{planned}</dd></div>
+            <div className="col-span-2 border-t border-line py-3 text-sm text-ink-2">Certifications claimed: none.</div>
+          </dl>
+        </div>
+      </Frame>
+
+      <section aria-labelledby="gate-title" className="border-y border-line bg-surface">
+        <Frame className="py-16 md:py-24">
+          <div className="grid grid-cols-1 gap-x-10 gap-y-5 lg:grid-cols-12">
+            <h2 id="gate-title" className="display-m max-w-[14ch] text-ink lg:col-span-6">The scanner only goes where the public goes.</h2>
+            <p className="body-lg max-w-[32rem] lg:col-span-5 lg:col-start-8 lg:pt-2">
+              Anyone can type an address into the scan field, so every address is checked before the browser may connect, and again for every request it makes. These are real verdicts from that check.
+            </p>
+          </div>
+          <div className="mt-12"><Gate /></div>
+        </Frame>
+      </section>
+
+      <Frame className="grid grid-cols-1 gap-x-10 gap-y-10 py-section lg:grid-cols-12">
+        <nav aria-label="Security sections" className="lg:col-span-3">
+          <ol className="border-t border-line-strong lg:sticky lg:top-24">
+            {GROUPS.map((g, i) => (
+              <li key={g.id} className="border-b border-line">
+                <a href={`#${g.id}`} className="group grid min-h-12 grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-2 py-2 text-md text-ink-2 hover:text-ink">
+                  <span className="numeral text-sm text-ink-3" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="font-[560] transition-transform duration-(--dur-base) ease-settle group-hover:translate-x-1">{g.title}</span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+        <div className="min-w-0 space-y-20 lg:col-span-8 lg:col-start-5">
+          {GROUPS.map((g, i) => (
+            <section key={g.id} id={g.id} aria-labelledby={`${g.id}-title`} className="scroll-mt-24">
+              <h2 id={`${g.id}-title`} className="display-s flex items-baseline gap-4 text-ink">
+                <span className="numeral text-xl text-ink-3" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>{g.title}
+              </h2>
+              <p className="mt-3 max-w-[38rem] text-md leading-7 text-ink-2">{g.intro}</p>
+              <ul className="mt-6 border-t border-line-strong">
+                {g.items.map((it) => (
+                  <li key={it.title} className="grid grid-cols-1 gap-x-6 gap-y-2 border-b border-line py-5 sm:grid-cols-[7rem_minmax(0,1fr)]">
+                    <div className="sm:pt-0.5"><span className={s.tag} data-s={it.status === 'In place' ? 'in' : 'planned'}>{it.status}</span></div>
+                    <div>
+                      <h3 className={cn('text-md font-[600]', it.status === 'Planned' ? 'text-ink-2' : 'text-ink')}>{it.title}</h3>
+                      <p className="mt-1 max-w-[40rem] text-sm leading-6 text-ink-2">{it.body}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+          <section aria-labelledby="disclose-title" className="border-l-2 border-ink pl-5">
+            <h2 id="disclose-title" className="title text-xl text-ink">Found a vulnerability in {SITE.name}?</h2>
+            <p className="mt-2 max-w-[40rem] text-md leading-7 text-ink-2">
+              Tell us through the <Link href="/contact" className="link">contact form</Link> and say so in the first line. Describe the problem without exploit details; we reply to arrange a safe way to share them. Please do not test against other customers’ data or degrade the service.
+            </p>
+          </section>
+        </div>
+      </Frame>
     </>
   );
 }

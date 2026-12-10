@@ -121,6 +121,7 @@ dialog.fl-dialog::backdrop { background: color-mix(in oklab, var(--inverse) 55%,
   .fl-avoid-break { break-inside: avoid; }
   .fl-finding { break-inside: auto; }
   .fl-finding-head, .fl-evidence-frame { break-inside: avoid; }
+  .fl-finding-head, .fl-report h2, .fl-report h3, .fl-report h4 { break-after: avoid; }
   .fl-shot-mark { box-shadow: none; }
   .fl-report, .fl-report[data-theme] { --bg: #fff; }
   .fl-shot[data-vp="mobile"] { max-width: 11rem; margin-inline: 0; }

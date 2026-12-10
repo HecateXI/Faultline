@@ -8,7 +8,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { IconCopy, IconExport, IconRescan } from '@/components/icons';
-import { Button, ButtonLink } from '@/components/ui/button';
+import { Button, buttonClass } from '@/components/ui/button';
 import { AnimatedNumber } from '@/components/ui/motion';
 import { cn } from '@/lib/cn';
 
@@ -27,9 +27,10 @@ export function ReportActions({ token, pdfHref, className }: { token: string | n
         Print or save as PDF
       </Button>
       {pdfHref && (
-        <ButtonLink href={pdfHref} prefetch={false} variant="secondary" size="lg" icon={<IconExport size={16} />} className="md:h-9">
-          Download PDF
-        </ButtonLink>
+        // A plain download link: the router must not fetch the route handler as a page (that would render the PDF twice).
+        <a href={pdfHref} download className={buttonClass('secondary', 'lg', 'md:h-9')}>
+          <IconExport size={16} />Download PDF
+        </a>
       )}
       {token && (
         <Button variant="ghost" size="lg" onClick={copy} icon={<IconCopy size={16} />} className="md:h-9" aria-live="polite">
