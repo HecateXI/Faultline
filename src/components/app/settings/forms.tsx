@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Field, inputClass, Select } from '@/components/ui/form';
 import { cn } from '@/lib/cn';
 import type { ActionState, FormAction } from '../action-state';
-import { ActionForm, fieldError, FormMessage, SubmitButton } from '../action-form';
+import { ActionForm, fieldError, FormMessage, SubmitButton, useKeptForm } from '../action-form';
 import { CopyButton } from '../copy-button';
 
 const input = cn(inputClass, 'max-lg:h-11 max-lg:text-md');
@@ -150,12 +150,11 @@ export function LogoForm({ action, hasLogo, version }: { action: FormAction; has
 
 export function InviteForm({ action, disabled, seatsNote }: { action: FormAction<{ link: string; expiresAt: string }>; disabled: boolean; seatsNote: string }) {
   const [state, formAction, pending] = useActionState<ActionState<{ link: string; expiresAt: string }>, FormData>(action, null);
-  const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => { if (state?.ok) ref.current?.reset(); }, [state]);
+  const kept = useKeptForm(state, { resetOnSuccess: true });
   const link = state?.ok ? state.data : null;
   return (
     <div>
-      <form ref={ref} action={formAction} className="flex flex-wrap items-end gap-3">
+      <form ref={kept.ref} onSubmit={kept.onSubmit} action={formAction} className="flex flex-wrap items-end gap-3">
         <Field label="Role" htmlFor="inv-role">
           <Select id="inv-role" name="role" defaultValue="member" disabled={disabled} className="w-40 max-lg:h-11 max-lg:text-md">
             <option value="admin">Admin</option><option value="member">Member</option><option value="viewer">Viewer</option>

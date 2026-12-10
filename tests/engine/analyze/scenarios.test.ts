@@ -70,12 +70,22 @@ describe('fixture-shaped scenarios', () => {
     expect(r.score.score).toBeLessThanOrEqual(79); // confirmed high
   });
 
-  it('mobile salon: the covered booking button is the first thing to fix', () => {
+  it('mobile salon: the booking button under the cookie banner and the sideways scrolling are the first things to fix', () => {
     const r = analyze(salon());
-    expect(r.findings[0]).toMatchObject({ checkKey: 'mobile.cta_obstructed', severity: 'critical', confidence: 'confirmed', rank: 0 });
-    expect(findingsOf(r, 'mobile.horizontal_overflow')[0]).toMatchObject({ severity: 'high' });
-    expect(r.score.score).toBeLessThanOrEqual(59);
+    // A cookie banner can be dismissed, so the covered booking button is high, not critical.
+    expect(r.findings.slice(0, 2).map((f) => [f.checkKey, f.severity, f.confidence]).sort()).toEqual([
+      ['mobile.cta_obstructed', 'high', 'confirmed'], ['mobile.horizontal_overflow', 'high', 'confirmed'],
+    ]);
+    expect(r.score.score).toBeLessThanOrEqual(79);
     expect(r.score.categories.find((c) => c.category === 'mobile')!.deductions.map((d) => d.checkKey)).toEqual(['mobile.cta_obstructed', 'mobile.horizontal_overflow']);
+  });
+
+  it('a booking button under an element that stays (a sticky bar) is critical and ranks first', () => {
+    const s = salon();
+    pageAt(s, '/').views.mobile!.interactive.find((c) => c.selector === 'a.book')!.obstruction = { bySelector: 'div.sticky-bar', byText: 'Free delivery over 50 EUR', byPosition: 'fixed', coveredPoints: 4, testedPoints: 5 };
+    const r = analyze(s);
+    expect(r.findings[0]).toMatchObject({ checkKey: 'mobile.cta_obstructed', severity: 'critical', confidence: 'confirmed', rank: 0 });
+    expect(r.score.score).toBeLessThanOrEqual(59);
   });
 
   it('inconsistent restaurant: every difference is suspected and the score is not capped', () => {

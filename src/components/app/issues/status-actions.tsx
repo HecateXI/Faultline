@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/form';
 import { cn } from '@/lib/cn';
 import type { ActionState, FormAction } from '../action-state';
-import { FormMessage } from '../action-form';
+import { FormMessage, useKeptForm } from '../action-form';
 
 export function IssueStatusActions({ issueId, status, statusAction, retestAction, runningScanId, siteArchived, compact = false }: {
   issueId: string; status: 'open' | 'resolved' | 'ignored'; statusAction: FormAction; retestAction: FormAction<{ scanId: string }>;
@@ -18,6 +18,7 @@ export function IssueStatusActions({ issueId, status, statusAction, retestAction
 }) {
   const [state, act, pending] = useActionState<ActionState, FormData>(statusAction, null);
   const [rState, retest, rPending] = useActionState<ActionState<{ scanId: string }>, FormData>(retestAction, null);
+  const kept = useKeptForm(state);
   const scanId = rState?.ok ? rState.data?.scanId : null;
   const size = compact ? 'sm' : 'md';
   return (
@@ -34,7 +35,7 @@ export function IssueStatusActions({ issueId, status, statusAction, retestAction
               <summary className={cn('inline-flex cursor-pointer list-none items-center rounded-md px-3 font-[560] text-ink-2 hover:bg-surface-2 hover:text-ink max-lg:h-11 [&::-webkit-details-marker]:hidden', compact ? 'h-7 text-xs' : 'h-8 text-sm')}>
                 <span className="group-open:hidden">Ignore…</span><span className="hidden group-open:inline">Cancel</span>
               </summary>
-              <form action={act} className="app-pop mt-2 w-[min(28rem,calc(100vw-3rem))] space-y-2">
+              <form ref={kept.ref} onSubmit={kept.onSubmit} action={act} className="app-pop mt-2 w-[min(28rem,calc(100vw-3rem))] space-y-2">
                 <input type="hidden" name="issueId" value={issueId} />
                 <input type="hidden" name="status" value="ignored" />
                 <label htmlFor={`reason-${issueId}`} className="block text-xs font-[560] text-ink">Why can it be ignored?</label>

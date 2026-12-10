@@ -63,7 +63,7 @@ function titleFor(key: A11yKey, ruleId: string, nodes: number, help: string, pag
     case 'a11y.form_labels': return `${plural(nodes, 'form field')}${onPages} ${have(nodes)} no label for screen readers`;
     case 'a11y.document': return ruleId === 'document-title'
       ? `${pages > 1 ? `${pages} pages have` : 'A page has'} no title`
-      : `${pages > 1 ? `${pages} pages do` : 'A page does'} not declare its language correctly`;
+      : pages > 1 ? `${pages} pages do not declare their language correctly` : 'A page does not declare its language correctly';
     default: return `Automated checks flagged ${plural(nodes, 'element')}${onPages}: ${clip(help, 80).replace(/\.$/, '')}`;
   }
 }

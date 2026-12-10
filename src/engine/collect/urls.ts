@@ -1,4 +1,5 @@
 import { parse as parseDomain } from 'tldts';
+import { forbiddenHostnameReason, isFixtureAllowed } from '../safety/url';
 
 const TRACKING_PARAM = /^(utm_[a-z0-9_]+|fbclid|gclid|gclsrc|dclid|msclkid|mc_cid|mc_eid|yclid|igshid|_ga|_gl|_hsenc|_hsmi|hsctatracking|ref_src|phpsessid|jsessionid|sid|sessionid|session_id)$/i;
 export const NON_HTML_EXT = /\.(pdf|docx?|xlsx?|pptx?|odt|ods|csv|txt|rtf|zip|rar|7z|gz|tar|tgz|dmg|exe|msi|apk|pkg|iso|jpe?g|png|gif|webp|avif|svg|ico|bmp|tiff?|heic|mp3|mp4|m4a|m4v|wav|ogg|ogv|webm|mov|avi|wmv|flv|css|js|mjs|json|xml|rss|atom|woff2?|ttf|otf|eot|ics|vcf|epub|swf|map)$/i;
@@ -62,6 +63,21 @@ const DATE_PARAMS = /^(date|day|month|year|week|start|end|from|to|start_date|end
 const CALENDAR_SEG = /^(calendar|kalender|agenda|calendrier|events?|evenementen|veranstaltungen|archive|archief|archiv)$/i;
 
 /**
+ * Does a query value carry another address that we would never request ourselves ("/out?url=http://192.168.0.1/",
+ * "/proxy?u=//169.254.169.254/", "?file=file:///etc/passwd")? Requesting such a URL can make the scanned
+ * server redirect to, or fetch, an internal address on our behalf, so it is never requested at all.
+ */
+export function embedsForbiddenAddress(value: string): boolean {
+  const v = value.trim();
+  if (!/^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(v) && !/^(?:file|gopher|dict|ftp|ldap|jar|netdoc):/i.test(v)) return false;
+  let u: URL;
+  try { u = new URL(v.startsWith('//') ? `http:${v}` : v); } catch { return false; }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return true;
+  if (isFixtureAllowed(u.hostname, u.port || (u.protocol === 'https:' ? 443 : 80))) return false;
+  return forbiddenHostnameReason(u.hostname) !== null;
+}
+
+/**
  * Crawler-trap and passivity filter. Returns a short reason when the URL must not be crawled, else null.
  * State-changing looking URLs (logout, add-to-cart, delete ...) are never requested at all, not even by
  * the link checker: a GET to them could change state on a badly built site.
@@ -73,6 +89,7 @@ export function trapReason(input: string): string | null {
   let path = u.pathname;
   try { path = decodeURIComponent(path); } catch { /* keep */ }
   const folded = path.normalize('NFD').replace(/[̀-ͯ]/g, '');
+  if ([...u.searchParams.values()].some(embedsForbiddenAddress)) return 'embedded_private_address';
   if (STATE_CHANGING.test(folded) || STATE_CHANGING.test(u.search)) return 'state_changing_path';
   const params = [...u.searchParams.keys()];
   if (params.some((k) => STATE_PARAMS.test(k))) return 'state_changing_param';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crawlKey, displayPath, isSameSite, linkTargetKind, normalizeCrawlUrl, registrableDomain, siteKey, trapReason } from '@/engine/collect/urls';
+import { crawlKey, displayPath, embedsForbiddenAddress, isSameSite, linkTargetKind, normalizeCrawlUrl, registrableDomain, siteKey, trapReason } from '@/engine/collect/urls';
 import { classifyPageType, detectEmbedProvider, inferControlPurpose, inferFormPurpose, linkPriority } from '@/engine/collect/vocab';
 import { sanitizeLimits } from '@/engine/collect';
 
@@ -107,8 +107,25 @@ describe('trapReason (crawler traps and passivity)', () => {
     ['https://example.com/list?page=999', 'deep_pagination'],
     ['https://example.com/blog/page/50/', 'deep_pagination'],
     [`https://example.com/${'a'.repeat(450)}`, 'url_too_long'],
+    // Open-redirect / proxy parameters that carry a forbidden address are never requested (regression: hostile
+    // fixture "/out?url=http://192.168.0.1/" was requested, and only the redirect hop was blocked).
+    ['https://example.com/out?url=http%3A%2F%2F192.168.0.1%2F', 'embedded_private_address'],
+    ['https://example.com/go?to=http://169.254.169.254/latest/meta-data/', 'embedded_private_address'],
+    ['https://example.com/proxy?u=//localhost:22/', 'embedded_private_address'],
+    ['https://example.com/view?file=file:///etc/passwd', 'embedded_private_address'],
+    ['https://example.com/r?next=http://[::1]/admin', 'embedded_private_address'],
+    ['https://example.com/out?url=https%3A%2F%2Fpartner.example.org%2Fpage', null],
+    ['https://example.com/search?q=192.168.0.1', null],
   ])('%s -> %s', (url, reason) => {
     expect(trapReason(url)).toBe(reason);
+  });
+
+  it('embedsForbiddenAddress only looks at values that are addresses', () => {
+    expect(embedsForbiddenAddress('http://10.0.0.5/')).toBe(true);
+    expect(embedsForbiddenAddress('gopher://example.com/')).toBe(true);
+    expect(embedsForbiddenAddress('https://www.example.org/')).toBe(false);
+    expect(embedsForbiddenAddress('127.0.0.1')).toBe(false); // a bare word is not an address we would request
+    expect(embedsForbiddenAddress('/relative/path')).toBe(false);
   });
 });
 

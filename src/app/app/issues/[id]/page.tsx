@@ -35,7 +35,8 @@ export default async function IssuePage({ params }: { params: Promise<{ id: stri
     <>
       <PageTitle
         crumbs={[{ href: '/app/issues', label: 'Issues' }, { href: `/app/sites/${site.id}?tab=issues`, label: site.name }]}
-        title={<span className="block max-w-[34em] text-balance">{issue.title}</span>}
+        title={<span className="block max-w-[40em] text-balance">{issue.title}</span>}
+        compact={issue.title.length > 56}
         badges={<>
           <SeverityBadge severity={issue.severity} />
           <ConfidenceBadge confidence={issue.confidence} />

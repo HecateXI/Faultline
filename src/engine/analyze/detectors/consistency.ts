@@ -5,7 +5,7 @@
  */
 import type { CheckResult, Detector, Evidence, FactMention, FindingDraft, OpeningHoursMention, PageSnapshot, PriceMention } from '../../types';
 import {
-  WHO, clean, clip, cmpStr, compact, getCtx, isKeyPage, levenshtein, listUrls, mkCheck, pageShot, placeOf, plural, q, uniq, type Ctx,
+  WHO, clean, clip, cmpStr, compact, getCtx, isKeyPage, levenshtein, listPlaces, listUrls, mkCheck, pageShot, placeOf, plural, q, uniq, upperFirst, type Ctx,
 } from '../util';
 
 /* ------------------------------------------------------------------ shared helpers */
@@ -348,6 +348,34 @@ function gatherEmails(ctx: Ctx): Fact[] {
   return out;
 }
 
+/** "Email", "E-mail:", "Mail", "Courriel"... directly in front of the address: the generic label, naming no department or branch. */
+const GENERIC_EMAIL_LABEL = /(?:^|[\s(|•·,.;])(?:e-?mail|mail|courriel|e-?mailadres|adresse e-?mail)\s*:?\s*$/i;
+
+/** Addresses that are shown right after a generic "Email" label, with the pages where they are. */
+function genericallyLabelledEmails(ctx: Ctx, visible: Fact[]): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const p of ctx.loaded) {
+    const text = clean(p.text).toLowerCase();
+    for (const key of uniq(visible.filter((f) => f.page === p).map((f) => f.key))) {
+      for (let i = text.indexOf(key); i >= 0; i = text.indexOf(key, i + 1)) {
+        if (!GENERIC_EMAIL_LABEL.test(text.slice(Math.max(0, i - 24), i))) continue;
+        const set = out.get(key) ?? new Set<string>(); set.add(p.url); out.set(key, set);
+        break;
+      }
+    }
+  }
+  return out;
+}
+function emailLabelContext(ctx: Ctx, key: string, pageUrl: string): string {
+  const p = ctx.loaded.find((x) => x.url === pageUrl);
+  const text = clean(p?.text);
+  const i = text.toLowerCase().indexOf(key);
+  return i < 0 ? key : text.slice(Math.max(0, i - 60), i + key.length).trim();
+}
+function listPlacesByUrl(ctx: Ctx, urls: string[]): string {
+  return listPlaces(urls.map((u) => ctx.loaded.find((x) => x.url === u)).filter((x): x is PageSnapshot => !!x));
+}
+
 function emailNear(a: string, b: string): boolean {
   const [la = '', da = ''] = a.split('@'); const [lb = '', db = ''] = b.split('@');
   if (la === lb && da !== db) { const d = levenshtein(da, db, 2); return d >= 1 && d <= 2; }
@@ -454,6 +482,39 @@ function emailCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } 
     });
   }
 
+  /* two different addresses, each presented simply as "Email", on different pages and never together */
+  const labelled = genericallyLabelledEmails(ctx, visible);
+  const shownOn = new Map<string, Set<string>>();
+  for (const f of visible) { const set = shownOn.get(f.key) ?? new Set<string>(); set.add(f.page.url); shownOn.set(f.key, set); }
+  const nearKeys = new Set(pairs.flatMap(([a, b]) => [a.key, b.key]));
+  const generic: Array<[string, string]> = [];
+  const addrs = Array.from(labelled.keys()).sort();
+  for (let i = 0; i < addrs.length; i++) for (let j = i + 1; j < addrs.length; j++) {
+    const a = addrs[i]!, b = addrs[j]!;
+    if (a.split('@')[1] !== b.split('@')[1] || (regionKeys.has(a) && regionKeys.has(b)) || (nearKeys.has(a) && nearKeys.has(b))) continue;
+    const pa = shownOn.get(a) ?? new Set<string>(), pb = shownOn.get(b) ?? new Set<string>();
+    if ([...pa].some((u) => pb.has(u))) continue; // listed side by side: deliberately different mailboxes
+    generic.push([a, b]);
+  }
+  if (generic.length) {
+    // The address on the contact page is the reference; the finding points at the page with the other one.
+    const onContact = (k: string) => Array.from(shownOn.get(k) ?? []).some((u) => ctx.pageType(u) === 'contact');
+    const [a, b] = onContact(generic[0]![1]) && !onContact(generic[0]![0]) ? [generic[0]![1], generic[0]![0]] : generic[0]!;
+    const where = (k: string) => listPlacesByUrl(ctx, Array.from(labelled.get(k) ?? []));
+    const firstPage = (k: string) => Array.from(labelled.get(k) ?? [])[0]!;
+    findings.push({
+      ...common, fingerprintParts: ['consistency.email', 'generic_label'], severity: 'low',
+      impact: 'If one of the mailboxes is no longer read, customers who use it may wait for an answer that never comes.',
+      title: 'Two different email addresses are each given as "the" email address',
+      explanation: `${q(a, 40)} (on ${where(a)}) and ${q(b, 40)} (on ${where(b)}) are both presented simply as "Email", and never appear together on one page. A visitor cannot tell whether they are two mailboxes or one old address. If both are read, there is nothing to fix; if one is old or unmonitored, messages sent to it may be missed. Please check.`,
+      recommendation: `If both addresses are in use, label them (for example "Reservations" and "General questions"); if one is old, replace it everywhere with the current one. ${WHO.editor}.`,
+      pageUrl: firstPage(b), viewport: 'both',
+      evidence: [{ kind: 'comparison', label: 'Email address given as "Email"', values: [a, b].map((k) => ({ value: k, sourceUrl: firstPage(k), context: clip(emailLabelContext(ctx, k, firstPage(k)), 200) })) }],
+      reproSteps: [`Open ${firstPage(a)} and note the email address: ${a}.`, `Open ${firstPage(b)} and note the email address: ${b}.`, 'Check that both mailboxes are read.'],
+      affectedCount: uniq([...(shownOn.get(a) ?? []), ...(shownOn.get(b) ?? [])]).length,
+    });
+  }
+
   const details = { distinctVisibleAddresses: visibleKeys.size, structuredDataAddresses: uniq(structured.map((f) => f.key)).length, conflicts: findings.length };
   let check: CheckResult;
   if (ctx.loaded.length === 0) check = mkCheck('consistency.email', 'untested', 'No page loaded, so email addresses could not be compared.');
@@ -538,6 +599,23 @@ export function normHours(v: string): string {
 }
 
 interface HoursSet { page: PageSnapshot; mention: OpeningHoursMention; days: Record<string, string> }
+interface Schedule { sets: HoursSet[]; days: Record<string, string> }
+
+/** Words that say "these are opening hours" without saying whose. */
+const HOURS_WORDS = /^(opening|openings?uren|openingstijden|uren|hours?|times?|open|we|are|our|onze|ons|nos|notre|unsere|unser|heures?|horaires?|d|ouverture|offnungszeiten|zeiten|geoffnet|structured|data|the|de|het|la|le|les|der|die|das|of|van|du|des|and|en|et|und)$/;
+/**
+ * Name tokens a schedule is labelled with: the heading of a visible block when that heading is an "opening
+ * hours" heading ("Opening hours Gent" -> gent), or the business name of a structured-data block.
+ */
+function scheduleLabel(sc: Schedule): Set<string> {
+  const out = new Set<string>();
+  for (const x of sc.sets) {
+    const ctxText = fold(clean(x.mention.context));
+    if (x.mention.source !== 'jsonld' && !/opening|openingsuren|openingstijden|hours|heures|horaires|offnungszeiten/.test(ctxText)) continue;
+    for (const t of ctxText.replace(/[^a-z0-9]+/g, ' ').split(' ')) if (t.length >= 2 && !/^\d+$/.test(t) && !HOURS_WORDS.test(t)) out.add(t);
+  }
+  return out;
+}
 
 function hoursCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } {
   const sets: HoursSet[] = [];
@@ -559,25 +637,48 @@ function hoursCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } 
       sets.push({ page: p, mention: m, days });
     }
   }
-  // A conflict needs two sets from different pages, or structured data vs visible text. Two different visible
-  // blocks on the same page are usually different departments or seasons and are left alone.
-  const comparable = (a: HoursSet, b: HoursSet) => a.page !== b.page || a.mention.source !== b.mention.source;
+  // Blocks that agree on every weekday they share describe one schedule (a footer that leaves out Sunday and a
+  // contact table that lists it are the same schedule).
+  const schedules: Schedule[] = [];
+  for (const x of sets) {
+    const into = schedules.find((sc) => Object.entries(x.days).every(([d, v]) => sc.days[d] === undefined || sc.days[d] === v));
+    if (into) { into.sets.push(x); for (const [d, v] of Object.entries(x.days)) into.days[d] ??= v; }
+    else schedules.push({ sets: [x], days: { ...x.days } });
+  }
+  // Two different schedules only contradict each other when they are alternatives for the same thing. They are
+  // parallel schedules (two branches, two departments) when they are always shown together, or when each is
+  // labelled with its own name ("Opening hours Gent" / "Opening hours Brugge", or two named businesses in
+  // structured data).
+  const parallel = (a: Schedule, b: Schedule) => {
+    const pa = new Set(a.sets.map((x) => x.page.url)), pb = new Set(b.sets.map((x) => x.page.url));
+    if (pa.size === pb.size && [...pa].every((u) => pb.has(u))) return true;
+    const la = scheduleLabel(a), lb = scheduleLabel(b);
+    return la.size > 0 && lb.size > 0 && [...la].some((t) => !lb.has(t)) && [...lb].some((t) => !la.has(t));
+  };
+  const involved = new Map<string, Set<Schedule>>();
+  for (let i = 0; i < schedules.length; i++) for (let j = i + 1; j < schedules.length; j++) {
+    const a = schedules[i]!, b = schedules[j]!;
+    if (parallel(a, b)) continue;
+    for (const day of DAY_ORDER) {
+      if (a.days[day] === undefined || b.days[day] === undefined || a.days[day] === b.days[day]) continue;
+      const set = involved.get(day) ?? new Set<Schedule>(); set.add(a); set.add(b); involved.set(day, set);
+    }
+  }
   const conflicts: Array<{ day: string; values: Array<{ value: string; sets: HoursSet[] }> }> = [];
   for (const day of DAY_ORDER) {
-    const withDay = sets.filter((s) => s.days[day] !== undefined);
-    let conflict = false;
-    for (let i = 0; i < withDay.length && !conflict; i++) for (let j = i + 1; j < withDay.length; j++) {
-      if (withDay[i]!.days[day] !== withDay[j]!.days[day] && comparable(withDay[i]!, withDay[j]!)) { conflict = true; break; }
-    }
-    if (!conflict) continue;
+    const scs = involved.get(day);
+    if (!scs) continue;
     const byValue = new Map<string, HoursSet[]>();
-    for (const s of withDay) byValue.set(s.days[day]!, [...(byValue.get(s.days[day]!) ?? []), s]);
+    for (const sc of scs) for (const x of sc.sets) if (x.days[day] !== undefined) byValue.set(x.days[day]!, [...(byValue.get(x.days[day]!) ?? []), x]);
+    if (byValue.size < 2) continue;
     conflicts.push({ day, values: Array.from(byValue.entries()).map(([value, ss]) => ({ value, sets: ss })).sort((a, b) => b.sets.length - a.sets.length || cmpStr(a.value, b.value)) });
   }
   const findings: FindingDraft[] = [];
   if (conflicts.length) {
     const first = conflicts[0]!;
     const describe = (s: HoursSet) => s.mention.source === 'jsonld' ? 'the structured data for search engines' : placeOf(s.page);
+    /** The block shown for a value: visible text before structured data, so the evidence points at a page people see. */
+    const rep = (v: { sets: HoursSet[] }) => v.sets.find((x) => x.mention.source !== 'jsonld') ?? v.sets[0]!;
     const pages = uniq(conflicts.flatMap((c) => c.values.flatMap((v) => v.sets.map((s) => s.page.url))));
     const dayList = conflicts.map((c) => DAY_NAME[c.day]!);
     const pretty = (v: string) => v === 'closed' ? 'closed' : v;
@@ -585,24 +686,24 @@ function hoursCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[] } 
       checkKey: 'consistency.opening_hours', category: 'consistency', fingerprintParts: ['consistency.opening_hours', 'differs'],
       severity: 'medium', confidence: 'suspected',
       title: `Your opening hours for ${dayList.length > 2 ? `${dayList.length} days` : dayList.join(' and ')} differ between pages`,
-      explanation: `We found different ${DAY_NAME[first.day]} opening hours: ${first.values.slice(0, 3).map((v) => `${describe(v.sets[0]!)} says ${pretty(v.value)}`).join(', while ')}.${conflicts.length > 1 ? ` ${conflicts.length - 1 === 1 ? 'One more day differs' : `${conflicts.length - 1} more days differ`} too (${dayList.slice(1).join(', ')}).` : ''} We cannot tell which is correct, so please check.`,
+      explanation: `We found different ${DAY_NAME[first.day]} opening hours: ${first.values.slice(0, 3).map((v) => `${describe(rep(v))} says ${pretty(v.value)}`).join(', while ')}.${conflicts.length > 1 ? ` ${conflicts.length - 1 === 1 ? 'One more day differs' : `${conflicts.length - 1} more days differ`} too (${dayList.slice(1).join(', ')}).` : ''} We cannot tell which is correct, so please check.`,
       impact: 'Customers may arrive when you are closed or not call when you are open. Search engines and maps may also show the wrong hours.',
       recommendation: `Decide which hours are current and update every page that lists them${sets.some((s) => s.mention.source === 'jsonld') ? ', including the structured data read by search engines (often in an SEO plugin or the theme settings)' : ''}. Keep the hours in one place (for example the footer) where possible. ${WHO.editor}.`,
-      difficulty: 'easy', pageUrl: first.values[first.values.length - 1]!.sets[0]!.page.url, viewport: 'both',
+      difficulty: 'easy', pageUrl: rep(first.values[first.values.length - 1]!).page.url, viewport: 'both',
       evidence: compact<Evidence>([
         ...conflicts.slice(0, 4).map((c): Evidence => ({
           kind: 'comparison', label: `${DAY_NAME[c.day]} opening hours`,
           values: c.values.slice(0, 4).map((v) => {
-            const s = v.sets[0]!;
+            const s = rep(v);
             const also = uniq(v.sets.slice(1).map((x) => x.page.url)).filter((u) => u !== s.page.url);
             return { value: pretty(v.value), sourceUrl: s.page.url, context: clip(`${s.mention.source === 'jsonld' ? 'Structured data: ' : ''}${clean(s.mention.raw)}${also.length ? ` (also on ${listUrls(also, 2)})` : ''}`, 240) };
           }),
         })),
-        ...uniq(first.values.map((v) => v.sets[0]!.page)).slice(0, 2).map((p) => pageShot(p, undefined, 'Page that lists opening hours')),
+        ...uniq(first.values.map((v) => rep(v).page)).slice(0, 2).map((p) => pageShot(p, undefined, 'Page that lists opening hours')),
       ]),
-      reproSteps: [...first.values.slice(0, 3).map((v) => v.sets[0]!.mention.source === 'jsonld'
-        ? `Open https://search.google.com/test/rich-results with ${v.sets[0]!.page.url} and look at openingHours: ${DAY_NAME[first.day]} ${pretty(v.value)}.`
-        : `Open ${v.sets[0]!.page.url} and read the ${DAY_NAME[first.day]} hours: ${pretty(v.value)}.`), 'Compare the hours.'],
+      reproSteps: [...first.values.slice(0, 3).map((v) => rep(v).mention.source === 'jsonld'
+        ? `Open https://search.google.com/test/rich-results with ${rep(v).page.url} and look at openingHours: ${DAY_NAME[first.day]} ${pretty(v.value)}.`
+        : `Open ${rep(v).page.url} and read the ${DAY_NAME[first.day]} hours: ${pretty(v.value)}.`), 'Compare the hours.'],
       affectedCount: pages.length,
     });
   }
@@ -740,6 +841,30 @@ function copyrightCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraft[
 /* ------------------------------------------------------------------ placeholder content */
 
 interface PlaceholderRule { id: string; re: RegExp; label: string; keyPagesOnly?: boolean }
+
+/** Words of the classic "Lorem ipsum" filler text. */
+const LOREM_WORDS = new Set(('lorem ipsum dolor sit amet consectetur consectetuer adipiscing adipisicing elit sed do eiusmod tempor incididunt ut labore et '
+  + 'dolore magna aliqua enim ad minim veniam quis nostrud exercitation ullamco laboris nisi aliquip ex ea commodo consequat duis aute irure in '
+  + 'reprehenderit voluptate velit esse cillum eu fugiat nulla pariatur excepteur sint occaecat cupidatat non proident sunt culpa qui officia '
+  + 'deserunt mollit anim id est laborum vestibulum ante primis faucibus orci luctus ultrices posuere cubilia curae donec pellentesque habitant '
+  + 'morbi tristique senectus netus malesuada fames ac turpis egestas integer nec odio praesent libero sagittis mauris massa vitae nunc '
+  + 'mattis nibh at lectus tincidunt vel aliquam erat volutpat maecenas quam etiam suscipit vivamus elementum semper nisl lacinia sem').split(' '));
+/** Text that talks ABOUT lorem ipsum (a design blog, a glossary) rather than being left-over filler. */
+const LOREM_DISCUSSED = /lorem ipsum (?:is|was|text|generator|placeholder|filler|dummy)\b|(?:what is|called|known as|such as|like|the|use|using) ["'“‘]?lorem ipsum/i;
+/**
+ * Left-over filler, not a mention: a run of at least 12 consecutive "Lorem ipsum" words in the visible text,
+ * on a page that does not discuss lorem ipsum as a topic.
+ */
+export function hasLoremFiller(text: string): boolean {
+  const t = clean(text);
+  if (LOREM_DISCUSSED.test(t)) return false;
+  let run = 0;
+  for (const w of t.toLowerCase().split(/[^a-z]+/)) {
+    if (!w) continue;
+    if (LOREM_WORDS.has(w)) { if (++run >= 12) return true; } else run = 0;
+  }
+  return false;
+}
 const PLACEHOLDER_RULES: PlaceholderRule[] = [
   { id: 'lorem_ipsum', re: /\blorem ipsum\b|\bdolor sit amet\b|\bconsectetur adipiscing elit\b/i, label: '"Lorem ipsum" dummy text' },
   { id: 'coming_soon', re: /\b(coming soon|under construction|binnenkort beschikbaar|in opbouw|bient[ôo]t disponible|en construction|demn[äa]chst verf[üu]gbar|im aufbau)\b/i, label: '"Coming soon" or "under construction" notice', keyPagesOnly: true },
@@ -770,13 +895,17 @@ function placeholderCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraf
       return s ? { p, s } : null;
     }).filter((x): x is { p: PageSnapshot; s: string } => !!x);
     if (!hits.length) continue;
-    const top = hits.find((h) => h.p === ctx.home) ?? hits.find((h) => isKeyPage(h.p)) ?? hits[0]!;
+    // Paragraphs of "Lorem ipsum" filler are unmistakable; every other phrase match stays suspected.
+    const filler = rule.id === 'lorem_ipsum' ? hits.filter((h) => hasLoremFiller(h.p.text)) : [];
+    const top = filler[0] ?? hits.find((h) => h.p === ctx.home) ?? hits.find((h) => isKeyPage(h.p)) ?? hits[0]!;
     const important = hits.some((h) => h.p === ctx.home || isKeyPage(h.p));
     findings.push({
       checkKey: 'consistency.placeholder_content', category: 'consistency', fingerprintParts: ['consistency.placeholder_content', rule.id],
-      severity: important ? 'medium' : 'low', confidence: 'suspected',
+      severity: important ? 'medium' : 'low', confidence: filler.length ? 'confirmed' : 'suspected',
       title: `${rule.label} is visible on ${hits.length === 1 ? placeOf(top.p) : plural(hits.length, 'page')}`,
-      explanation: `We found ${rule.label.charAt(0).toLowerCase()}${rule.label.slice(1)} in the visible text of ${listUrls(hits.map((h) => h.p.url))}: ${q(top.s, 120)}. This usually means a page template was published before its content was finished. We match a list of known phrases, so please check whether it is intended.`,
+      explanation: filler.length
+        ? `${upperFirst(placeOf(top.p))}${filler.length > 1 ? ` and ${plural(filler.length - 1, 'other page')}` : ''} ${filler.length > 1 ? 'show' : 'shows'} whole passages of "Lorem ipsum" filler text to visitors, for example ${q(top.s, 120)}. This is the dummy Latin text that page templates and designers use before the real text is written, so the page was published before its content was finished.`
+        : `We found ${rule.label.charAt(0).toLowerCase()}${rule.label.slice(1)} in the visible text of ${listUrls(hits.map((h) => h.p.url))}: ${q(top.s, 120)}. This usually means a page template was published before its content was finished. We match a list of known phrases, so please check whether it is intended.`,
       impact: 'Leftover placeholder text makes a site look unfinished and can make visitors doubt that the business is active.',
       recommendation: `Replace the placeholder text with real content, or hide the section until it is ready. ${WHO.editor}.`,
       difficulty: 'easy', pageUrl: top.p.url, viewport: 'both',
@@ -831,7 +960,7 @@ function placeholderCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraf
   const details = { pagesSearched: ctx.loaded.length, placeholderKinds: findings.map((f) => f.fingerprintParts[1]) };
   return {
     check: findings.length
-      ? mkCheck('consistency.placeholder_content', 'suspected', `${plural(findings.length, 'kind')} of leftover placeholder content found.`, details)
+      ? mkCheck('consistency.placeholder_content', findings.some((f) => f.confidence === 'confirmed') ? 'failed' : 'suspected', `${plural(findings.length, 'kind')} of leftover placeholder content found.`, details)
       : mkCheck('consistency.placeholder_content', 'passed', `No known placeholder phrases or example contact details were found on ${plural(ctx.loaded.length, 'page')}.`, details),
     findings,
   };

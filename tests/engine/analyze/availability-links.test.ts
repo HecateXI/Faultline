@@ -41,12 +41,34 @@ describe('availability', () => {
     expect(fs[1]!.reproSteps[0]).toBe(`Open ${url('/')}.`);
   });
 
-  it('a missing key page (404 booking page) is reported once, critical, under availability, not as a broken link', () => {
+  it('a missing key page (404 booking page) reached through a link is reported once, as a broken link (high), naming the page', () => {
+    // Regression (unreachable-contact-shop): every "Contact" link led to a 404 contact page, which was reported
+    // under availability instead of as the broken link it is. The journey checks report the consequence separately.
     const s = cleanSite();
-    s.pages.push(page('/book', { status: 404, views: {} }));
+    s.pages.push(page('/book', { status: 404, views: {}, pageType: 'booking' }));
     const r = analyze(s);
-    expect(only(r, 'availability.pages_load')).toMatchObject({ severity: 'critical', pageUrl: url('/book') });
-    expect(findingsOf(r, 'links.internal_broken')).toHaveLength(0);
+    expect(findingsOf(r, 'availability.pages_load')).toHaveLength(0);
+    const f = only(r, 'links.internal_broken');
+    expect(f).toMatchObject({ severity: 'high', confidence: 'confirmed' });
+    expect(f.explanation).toContain('This is the address of your booking page');
+  });
+
+  it('a link target that does not answer at all (connection refused) is suspected, not confirmed', () => {
+    const s = cleanSite();
+    pageAt(s, '/about').links.push(link('http://partner.example/portal', { text: 'Customer portal', internal: false, selector: 'footer a.portal', inNav: true }));
+    s.linkChecks.push(linkCheck('http://partner.example/portal', { kind: 'external', internal: false, status: null, ok: false, error: 'net::ERR_CONNECTION_REFUSED' }));
+    const r = analyze(s);
+    expect(check(r, 'links.external_broken').status).toBe('suspected');
+    expect(only(r, 'links.external_broken')).toMatchObject({ confidence: 'suspected', title: "The link 'Customer portal' did not respond when we tried it" });
+  });
+
+  it('a page whose loading timed out is a suspected finding, never "shows an error (200)"', () => {
+    const s = cleanSite();
+    s.pages.push(page('/slow-gallery', { status: 200, navError: 'timeout: the page did not finish loading in time', views: {} }));
+    const r = analyze(s);
+    const f = only(r, 'availability.pages_load');
+    expect(f).toMatchObject({ confidence: 'suspected', severity: 'medium', title: 'The page clean-bakery.test/slow-gallery did not finish loading when we tried' });
+    expect(check(r, 'availability.pages_load').status).toBe('suspected');
   });
 
   it('a missing ordinary page reached through a link is reported as a broken link instead', () => {
@@ -58,6 +80,14 @@ describe('availability', () => {
     expect(check(r, 'availability.pages_load').status).toBe('passed');
     expect(check(r, 'availability.pages_load').details).toMatchObject({ missingPagesReportedAsBrokenLinks: 1 });
     expect(only(r, 'links.internal_broken')).toMatchObject({ confidence: 'confirmed', title: "The link 'News' leads to a page that does not exist" });
+  });
+
+  it('regression (realistic-multilingual): an article whose title mentions 404 is not a "not found" page', () => {
+    const s = cleanSite();
+    s.pages.push(page('/en/blog/what-a-404-page-should-say', { title: 'What a 404 page should say — Kanaal Translations', text: `A good "Page not found" page helps visitors. ${'Explain what happened and link to the home page. '.repeat(30)}` }));
+    s.pages.push(page('/old', { title: '404 - Page not found | Kanaal Translations', text: 'Sorry, this page does not exist.' }));
+    const r = analyze(s);
+    expect(findingsOf(r, 'availability.pages_load').map((f) => f.pageUrl)).toEqual([url('/old')]);
   });
 
   it('a 200 page that only says "page not found" is a suspected soft 404', () => {

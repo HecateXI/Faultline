@@ -30,11 +30,17 @@ const SEVS: Severity[] = ['critical', 'high', 'medium', 'low'];
 const SEV_TEXT: Record<Severity, string> = { critical: 'text-critical', high: 'text-high', medium: 'text-medium', low: 'text-low' };
 const DAY = 864e5;
 
-export function windowFor(sites: StratumSite[], now: number): { start: number; end: number } {
+/**
+ * Time window: from a little before the first reading to now, at least one day and at most 90 days. A workspace
+ * that started monitoring today gets a one-day axis in hours rather than a week of empty baseline.
+ */
+export function windowFor(sites: StratumSite[], now: number): { start: number; end: number; first: number } {
   const first = Math.min(...sites.flatMap((s) => s.history.map((h) => Date.parse(h.at))), now);
-  const span = Math.max(7 * DAY, Math.min(90 * DAY, (now - first) * 1.12));
-  return { start: now - span, end: now };
+  const age = now - first;
+  const span = age < 0.8 * DAY ? DAY : Math.max(7 * DAY, Math.min(90 * DAY, age * 1.12));
+  return { start: now - span, end: now, first };
 }
+const hhmm = (t: number) => new Date(t).toISOString().slice(11, 16);
 
 function Trace({ site, win, index }: { site: StratumSite; win: { start: number; end: number }; index: number }) {
   const xOf = (t: number) => Math.max(0, Math.min(VW, ((t - win.start) / (win.end - win.start)) * VW));
@@ -99,19 +105,22 @@ function summary(site: StratumSite, now: number): string {
 export function HealthStrata({ sites, now }: { sites: StratumSite[]; now: number }) {
   const win = windowFor(sites, now);
   const days = Math.round((win.end - win.start) / DAY);
-  const ticks = [0.25, 0.5, 0.75].map((f) => ({ f, at: new Date(win.start + f * (win.end - win.start)).toISOString() }));
+  const hours = win.end - win.start <= DAY;
+  const tickLabel = (t: number) => (hours ? hhmm(t) : shortDate(new Date(t).toISOString()));
+  const ticks = [0.25, 0.5, 0.75].map((f) => ({ f, t: win.start + f * (win.end - win.start) }));
+  const young = sites.some((s) => s.history.length > 0) && now - win.first < 3 * DAY;
   return (
     <div>
       <div className="hidden grid-cols-[minmax(0,220px)_minmax(0,1fr)_150px] gap-6 border-b border-line-strong pb-1.5 md:grid" aria-hidden="true">
         <span className="text-2xs font-[560] text-ink-3">Site</span>
         <div className="relative h-4">
-          <span className="diag absolute left-0 text-ink-3">{shortDate(new Date(win.start).toISOString())}</span>
-          {ticks.map((t) => <span key={t.f} className="diag absolute -translate-x-1/2 text-ink-3" style={{ left: `${t.f * 100}%` }}>{shortDate(t.at)}</span>)}
+          <span className="diag absolute left-0 text-ink-3">{tickLabel(win.start)}</span>
+          {ticks.map((t) => <span key={t.f} className="diag absolute -translate-x-1/2 text-ink-3" style={{ left: `${t.f * 100}%` }}>{tickLabel(t.t)}</span>)}
           <span className="diag absolute right-0 text-ink-3">now</span>
         </div>
         <span className="text-right text-2xs font-[560] text-ink-3">Health · open issues</span>
       </div>
-      <p className="sr-only">Health of each site over the last {days} days, one row per site.</p>
+      <p className="sr-only">Health of each site over the last {hours ? '24 hours' : `${days} days`}, one row per site.</p>
       <ol className="divide-y divide-line">
         {sites.map((s, i) => {
           const tone = scoreTone(s.lastScore);
@@ -153,8 +162,13 @@ export function HealthStrata({ sites, now }: { sites: StratumSite[]; now: number
         <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-[2px] bg-critical" />got worse since the previous scan</span>
         <span className="flex items-center gap-1.5"><span className="inline-block w-4 border-t border-dotted border-ink-3" />last known reading</span>
         <span className="flex items-center gap-1.5"><span className="inline-block w-4 border-t border-dashed border-untested" />no data</span>
-        <span>{plural(days, 'day')} shown</span>
+        <span>{hours ? 'last 24 hours, UTC' : `${plural(days, 'day')} shown`}</span>
       </p>
+      {young && (
+        <p className="mt-3 max-w-[70ch] text-xs text-ink-2">
+          Monitoring started {timeAgo(new Date(win.first).toISOString(), now)}. Each scan adds a reading to its site&apos;s stratum; with a weekly or daily schedule the strata fill in by themselves and show what changed between scans.
+        </p>
+      )}
     </div>
   );
 }

@@ -203,6 +203,15 @@ describe('prices', () => {
     expect(out[0]).toMatchObject({ raw: '€ 35,00', context: 'Knippen dames € 35,00' });
   });
 
+  it('a table row names its item by the row header, not by the section heading (regression: restaurant lunch menu)', () => {
+    const out = extractPrices([
+      { text: 'Lunch menu Starter and main course of the week EUR 21', heading: 'Set menus', label: 'Lunch menu' },
+      { text: 'Sourdough loaf EUR 3.80 EUR 5.90', heading: 'Prices per loaf', label: 'Sourdough loaf' },
+    ]);
+    expect(out.map((p) => [p.label, p.amount])).toEqual([['Lunch menu', 21], ['Sourdough loaf', 3.8], ['Sourdough loaf', 5.9]]);
+    expect(out[0]!.context).toBe('Lunch menu Starter and main course of the week EUR 21');
+  });
+
   it('falls back to line-based extraction with the nearest preceding short line as heading', () => {
     expect(extractPricesFromText(['Menu', 'Soep van de dag', '€ 6,50', 'Croque monsieur € 9'])).toEqual([
       expect.objectContaining({ label: 'Soep van de dag', amount: 6.5 }), expect.objectContaining({ label: 'Croque monsieur', amount: 9 }),

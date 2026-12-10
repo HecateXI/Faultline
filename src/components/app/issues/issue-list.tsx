@@ -39,7 +39,7 @@ export function IssueList({ items, now, showSite = true, actions }: {
                   <span className="block text-sm font-[600] leading-5 text-ink"><span className="sr-only">{SEV_WORD[it.severity]}: </span>{it.title}</span>
                   <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-2xs text-ink-3">
                     {showSite && it.siteName && <span className="font-[560] text-ink-2">{it.siteName}</span>}
-                    {it.pageUrl && <span className="mono max-w-[26ch] truncate">{pathOf(it.pageUrl)}</span>}
+                    {it.pageUrl && (pathOf(it.pageUrl) === '/' ? <span>home page</span> : <span className="mono max-w-[26ch] truncate">{pathOf(it.pageUrl)}</span>)}
                     <span className="inline-flex items-center gap-1">{Icon && <Icon size={12} />}{categoryLabel(it.category)}</span>
                     {it.status !== 'open' && <Badge tone={it.status === 'resolved' ? 'pass' : 'outline'}>{it.status === 'resolved' ? 'Resolved' : 'Ignored'}</Badge>}
                     {it.recurrences > 0 && <span className="text-high-ink">came back {it.recurrences === 1 ? 'once' : `${it.recurrences}×`}</span>}

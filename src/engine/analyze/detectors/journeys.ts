@@ -6,6 +6,8 @@ import {
 import { mailtoProblem, telProblem } from './links';
 
 const FORM_PURPOSES: FormPurpose[] = ['contact', 'quote', 'booking', 'checkout'];
+/** Field types for which a browser sends the form when Enter is pressed (HTML "implicit submission"). */
+const IMPLICIT_SUBMIT_TYPES = new Set(['text', 'search', 'url', 'tel', 'email', 'password', 'date', 'month', 'week', 'time', 'datetime-local', 'number']);
 const CONTACT_WORDS = /\bcontact|get in touch|reach us|enquir|inquir|kontakt/i;
 const PURPOSE_GOAL: Record<string, string> = { booking: 'book', quote: 'ask for a quote', checkout: 'pay', contact: 'get in touch' };
 
@@ -14,7 +16,8 @@ function hasContactMethod(p: PageSnapshot): { phones: number; emails: number; li
     phones: p.facts.phones.length,
     emails: p.facts.emails.length,
     links: p.links.filter((l) => (l.kind === 'tel' && !telProblem(l.rawHref ?? l.href)) || (l.kind === 'mailto' && !mailtoProblem(l.rawHref ?? l.href))).length,
-    forms: p.forms.filter((f) => FORM_PURPOSES.includes(f.purpose) || !!f.embeddedProvider).length,
+    // A form only counts as a way to get in touch when a visitor can send it (or it is an embedded form tool).
+    forms: p.forms.filter((f) => !!f.embeddedProvider || (FORM_PURPOSES.includes(f.purpose) && f.hasSubmitControl)).length,
   };
 }
 const total = (m: { phones: number; emails: number; links: number; forms: number }) => m.phones + m.emails + m.links + m.forms;
@@ -272,11 +275,18 @@ function formChecks(ctx: Ctx, checks: CheckResult[], findings: FindingDraft[]) {
     const name = `${f.purpose} form`;
     const fieldNote = `Fields: ${clip(f.fields.map((x) => x.label || x.name || x.type).join(', '), 160) || 'none detected'}`;
     if (!f.hasSubmitControl && !f.embeddedProvider) {
+      // Browsers only send a form with the Enter key when it has exactly one text-like field. With no button or
+      // other clickable control in the form at all (the collector looks for script-driven "send" controls too)
+      // and zero or several text-like fields, a visitor has no way to send it: confirmed.
+      const enterFields = f.fields.filter((x) => IMPLICIT_SUBMIT_TYPES.has(x.type.toLowerCase())).length;
+      const certain = enterFields !== 1 && f.fields.length >= 2;
       own.push({
         checkKey: 'journeys.form_integrity', category: 'journeys', fingerprintParts: ['journeys.form_integrity', 'no_submit', f.purpose, pathOf(p.url)],
-        severity: 'high', confidence: 'suspected',
+        severity: 'high', confidence: certain ? 'confirmed' : 'suspected',
         title: `The ${name} on ${placeOf(p)} has no send button`,
-        explanation: `We found a ${name} with ${plural(f.fields.length, 'field')} but could not detect any button to send it. Some forms send in unusual ways our scanner cannot see, so please check it by eye. We did not submit anything.`,
+        explanation: certain
+          ? `We found a ${name} with ${plural(f.fields.length, 'field')} (${clip(f.fields.map((x) => x.label || x.name || x.type).join(', '), 120)}) but no button or other control to send it, and a form like this cannot be sent with the Enter key either. A visitor who fills it in has no way to send it. We did not submit anything.`
+          : `We found a ${name} with ${plural(f.fields.length, 'field')} but could not detect any button to send it. ${enterFields === 1 ? 'A visitor could still send it by pressing Enter in the field, but few people know that. ' : ''}Some forms send in unusual ways our scanner cannot see, so please check it by eye. We did not submit anything.`,
         impact: 'If visitors fill in the form and then find no way to send it, the enquiry is lost and they may not try another route.',
         recommendation: `Open the form and check a clearly labelled send button is visible on both phone and computer. If it is missing, add it back in the form settings. ${WHO.editor}.`,
         difficulty: 'easy', pageUrl: p.url, viewport: 'both',

@@ -41,16 +41,16 @@ export function FixFirstList({ items, now }: { items: FixFirstItem[]; now: numbe
                     <span className="sr-only">{SEV_WORD[it.severity]}: </span>{it.title}
                   </span>
                 </span>
-                {it.impact && <span className="mt-1 line-clamp-2 block pl-[22px] text-sm leading-5 text-ink-2">{it.impact}</span>}
+                {it.impact && <span className="mt-1 line-clamp-2 pl-[22px] text-sm leading-5 text-ink-2">{it.impact}</span>}
                 <span className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 pl-[22px] text-2xs text-ink-3">
                   <span className="font-[560] text-ink-2">{it.siteName}</span>
-                  {it.pageUrl && <span className="mono max-w-[22ch] truncate">{pathOf(it.pageUrl)}</span>}
+                  {it.pageUrl && (pathOf(it.pageUrl) === '/' ? <span>home page</span> : <span className="mono max-w-[22ch] truncate">{pathOf(it.pageUrl)}</span>)}
                   <span className="inline-flex items-center gap-1">{Icon && <Icon size={12} />}{categoryLabel(it.category)}</span>
                   <span>last seen {timeAgo(it.lastSeenAt, now)}</span>
                 </span>
               </span>
               <span className="flex flex-col items-end gap-1.5">
-                <ConfidenceBadge confidence={it.confidence} className="hidden sm:inline-flex" />
+                <span className="hidden sm:block"><ConfidenceBadge confidence={it.confidence} /></span>
                 <IconArrowRight size={14} className="text-ink-3 transition-transform duration-(--dur-quick) group-hover:translate-x-0.5" />
               </span>
               <span className="col-start-2 col-end-4 mt-1 pl-[22px] text-2xs text-ink-3"><span className="sr-only">Why it is here: </span>{whyFirst(it)}</span>
@@ -106,15 +106,19 @@ export function ChangesList({ items, now }: { items: ChangeItem[]; now: number }
 /** A measured allowance: hairline track, ink fill, turning amber near the limit and red at it. */
 export function UsageMeter({ label, used, limit, hint }: { label: string; used: number; limit: number; hint?: string }) {
   const f = limit > 0 ? Math.min(1, used / limit) : 1;
-  const tone = used >= limit ? 'bg-critical' : f >= 0.8 ? 'bg-medium' : 'bg-ink';
+  // An allowance is not a finding: no severity colours. Near the limit the fill brightens to ink and a word says so.
+  const full = used >= limit;
   return (
     <div className="py-2.5">
       <div className="flex items-baseline justify-between gap-3 text-sm">
         <span className="text-ink-2">{label}</span>
-        <span className="tabular text-ink"><span className="font-[600]">{used}</span><span className="text-ink-3"> of {limit}</span></span>
+        <span className="tabular text-ink">
+          {full && <span className="mr-2 text-2xs font-[560] text-ink-2">Limit reached</span>}
+          <span className="font-[600]">{used}</span><span className="text-ink-3"> of {limit}</span>
+        </span>
       </div>
       <div className="relative mt-2 h-[3px] bg-surface-3" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used} aria-valuetext={`${used} of ${limit}`}>
-        <div className={cn('app-meter-fill absolute inset-y-0 left-0', tone)} style={{ width: `${f * 100}%` }} />
+        <div className={cn('app-meter-fill absolute inset-y-0 left-0', f >= 0.8 ? 'bg-ink' : 'bg-ink-2')} style={{ width: `${f * 100}%` }} />
       </div>
       {hint && <p className="mt-1.5 text-2xs text-ink-3">{hint}</p>}
     </div>
@@ -143,11 +147,12 @@ export function HealthSummary({ sites, open }: { sites: SiteHealth[]; open: Reco
   for (const s of sites) bands[scoreTone(s.lastScore)]++;
   const openTotal = SEVS.reduce((n, s) => n + open[s], 0);
   return (
-    <dl className="grid grid-cols-2 gap-px overflow-hidden border-y border-line-strong bg-line sm:grid-cols-4">
+    <dl className="app-stats grid grid-cols-2 overflow-hidden border-y border-line-strong sm:grid-cols-3 lg:grid-cols-5">
       <Stat term="Healthy" value={bands.pass} of={sites.length} tone="bg-pass" />
-      <Stat term="Need attention" value={bands.medium + bands.high} of={sites.length} tone="bg-medium" />
+      <Stat term="Needs attention" value={bands.medium} of={sites.length} tone="bg-medium" />
+      <Stat term="At risk" value={bands.high} of={sites.length} tone="bg-high" />
       <Stat term="Failing customers" value={bands.critical} of={sites.length} tone="bg-critical" />
-      <div className="bg-bg px-3 py-3 sm:px-4">
+      <div className="col-span-2 px-3 py-3 sm:col-span-2 sm:px-4 lg:col-span-1">
         <dt className="text-2xs font-[560] text-ink-3">Open issues</dt>
         <dd className="mt-1 flex items-baseline gap-3">
           <span className="numeral text-2xl leading-none text-ink">{openTotal}</span>
@@ -164,7 +169,7 @@ export function HealthSummary({ sites, open }: { sites: SiteHealth[]; open: Reco
 
 function Stat({ term, value, of, tone }: { term: string; value: number; of: number; tone: string }) {
   return (
-    <div className="bg-bg px-3 py-3 sm:px-4">
+    <div className="px-3 py-3 sm:px-4">
       <dt className="flex items-center gap-1.5 text-2xs font-[560] text-ink-3"><span className={cn('size-1.5', tone)} aria-hidden="true" />{term}</dt>
       <dd className="mt-1 flex items-baseline gap-1.5"><span className="numeral text-2xl leading-none text-ink">{value}</span><span className="text-2xs text-ink-3">of {of} {of === 1 ? 'site' : 'sites'}</span></dd>
     </div>

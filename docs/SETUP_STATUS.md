@@ -74,4 +74,6 @@ None right now.
 
 - 2026-12-10: founder named the product **Nullora** and chose **nullora.io** as the preferred domain (not purchased).
 
+- 2026-12-10: founder compared Nullora with Nulora (nulora.io/.net/getnulora.com already registered in 2026) and confirmed **Nullora**.
+
 Nothing else external has been created, purchased, deployed or contacted.

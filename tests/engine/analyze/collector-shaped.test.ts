@@ -25,12 +25,12 @@ describe('obstruction: one banner over many controls', () => {
     return s;
   }
 
-  it('the main button gets its own critical finding; the other covered links are folded into one finding per banner', () => {
+  it('the main button gets its own finding; the other covered links are folded into one finding per banner (one step lower: a cookie banner can be dismissed)', () => {
     const r = analyze(bannerSite());
     const fs = findingsOf(r, 'mobile.cta_obstructed');
     expect(fs).toHaveLength(2);
-    expect(fs[0]).toMatchObject({ severity: 'critical', confidence: 'confirmed', title: "'Book now' is covered by the cookie banner on phones", rank: 0 });
-    expect(fs[1]).toMatchObject({ severity: 'high', confidence: 'confirmed', affectedCount: 2 });
+    expect(fs[0]).toMatchObject({ severity: 'high', confidence: 'confirmed', title: "'Book now' is covered by the cookie banner on phones", rank: 0 });
+    expect(fs[1]).toMatchObject({ severity: 'medium', confidence: 'confirmed', affectedCount: 2 });
     expect(fs[1]!.title).toBe("'09 123 45 67' and 'hello@clean-bakery.test' are covered by the cookie banner on phones");
     expect(fs[1]!.fingerprintParts).toEqual(['mobile.cta_obstructed', 'covered_controls', 'the cookie banner']);
     // Element screenshot of a covered control, the covering element, then each covered control.
@@ -168,11 +168,13 @@ describe('availability: missing key pages and broken call-to-action targets', ()
     s.pages.push(svc, page('/quote', { pageType: 'contact', status: 404, discoveredFrom: svc.url, depth: 2, views: {} }));
     return s;
   }
-  it('a missing key page says "not found" (not "server error") and points at the button finding', () => {
+  it('a missing key page is a broken link that says "does not exist" (not "server error") and points at the button finding', () => {
     const r = analyze(quoteSite());
-    const f = only(r, 'availability.pages_load');
-    expect(f).toMatchObject({ severity: 'critical', confidence: 'confirmed', title: 'Your contact page is missing ("not found", 404)' });
+    expect(findingsOf(r, 'availability.pages_load')).toHaveLength(0);
+    const f = only(r, 'links.internal_broken');
+    expect(f).toMatchObject({ severity: 'high', confidence: 'confirmed', title: "The link 'Get a quote' leads to a page that does not exist" });
     expect(f.explanation).toContain("'Get a quote' button leads");
+    expect(f.explanation).toContain('This is the address of your contact page');
     expect(f.recommendation).not.toMatch(/server error/);
     expect(only(r, 'journeys.primary_cta_works')).toMatchObject({ severity: 'critical', confidence: 'confirmed' });
     expect(r.score.score).toBeLessThanOrEqual(59);

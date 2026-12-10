@@ -65,66 +65,102 @@
 }
 
 /* =====================================================================================================
- * Workspace layer (Liquid Aurora, restrained). The app is a tool: glass only on floating controls (navigation
- * bars, menus, the command palette, action bars), one faint field of light behind the health instrument, and
- * quiet, precise feedback everywhere else. Built from tokens only, so it follows both themes and any retuning
- * of the palette. Text never sits on an effect that lowers its contrast below 4.5:1 (glass is at least 78 %
- * opaque surface; the light field stays under 10 % tint).
+ * Workspace layer (Liquid Aurora, restrained). The app is a tool: glass only on floating controls (bottom bar,
+ * top bar, menus, the command palette) and on a few action surfaces; one still field of light behind the
+ * whole workspace (no loop: an app is open all day), a brighter pool behind the health instrument, and quiet,
+ * precise feedback everywhere else.
+ * It reads the Liquid Aurora material variables (--lg-*, --aurora-*, globals.css) and falls back to the base
+ * tokens when they are missing, so it follows both themes and any retuning of the palette.
+ * Contrast: glass carrying text is at least 78 % opaque surface; the light field stays under 10 % tint, which
+ * keeps text-3 above 4.5:1 in both themes (checked on the rendered pages).
  * ===================================================================================================== */
 :root, [data-theme] {
   --app-glass: color-mix(in oklab, var(--surface) 80%, transparent);
-  --app-glass-strong: color-mix(in oklab, var(--surface) 90%, transparent);
-  --app-glass-edge: color-mix(in oklab, var(--border-strong) 70%, transparent);
-  --app-glass-spec: color-mix(in oklab, var(--surface) 92%, var(--accent) 8%);
-  --app-glass-shadow: 0 18px 40px -22px color-mix(in oklab, var(--text) 32%, transparent), 0 2px 6px -3px color-mix(in oklab, var(--text) 16%, transparent);
+  --app-glass-strong: color-mix(in oklab, var(--surface) 92%, transparent);
+  --app-glass-edge: var(--lg-hairline, color-mix(in oklab, var(--border-strong) 70%, transparent));
+  --app-glass-spec: var(--lg-rim-hi, color-mix(in oklab, var(--surface) 92%, var(--accent) 8%));
+  --app-glass-low: var(--lg-rim-lo, transparent);
+  --app-glass-sheen: var(--lg-sheen, transparent);
+  --app-glass-inner: var(--lg-inner, transparent);
+  --app-glass-shadow: var(--lg-drop, 0 18px 40px -22px color-mix(in oklab, var(--text) 32%, transparent));
+  --app-light-a: var(--aurora-a, var(--accent));
+  --app-light-b: var(--aurora-b, var(--pass));
+  --app-light-c: var(--aurora-c, var(--accent));
 }
 [data-theme="dark"] {
   --app-glass: color-mix(in oklab, var(--surface) 78%, transparent);
-  --app-glass-strong: color-mix(in oklab, var(--surface) 88%, transparent);
-  --app-glass-spec: color-mix(in oklab, var(--text) 14%, transparent);
-  --app-glass-shadow: 0 22px 48px -20px rgb(0 0 0 / 0.7), 0 2px 8px -3px rgb(0 0 0 / 0.5);
+  --app-glass-strong: color-mix(in oklab, var(--surface) 90%, transparent);
 }
 
-/* Glass surface: translucent body, a specular top edge, a hairline rim and a soft contact shadow. */
-.app-glass, .app-glass-card {
-  background: var(--app-glass);
+/* The material: tinted body with light entering from the top edge, a lit rim, a darker lower rim, a hairline, a
+   little thickness (internal shadow) and a drop shadow tinted by the environment. */
+.app-glass, .app-glass-card, .app-menu, .app-bottombar, .app-dialog.app-palette {
+  background: linear-gradient(180deg, var(--app-glass-sheen), transparent 46%), var(--app-glass-strong);
   border: 1px solid var(--app-glass-edge);
-  box-shadow: inset 0 1px 0 var(--app-glass-spec), var(--app-glass-shadow);
+  box-shadow: inset 0 1px 0 var(--app-glass-spec), inset 0 -1px 0 var(--app-glass-low), inset 0 -12px 22px -18px var(--app-glass-inner), var(--app-glass-shadow);
 }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .app-glass, .app-glass-card { -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); }
+  .app-glass, .app-menu, .app-bottombar, .app-dialog.app-palette {
+    background: linear-gradient(180deg, var(--app-glass-sheen), transparent 46%), var(--app-glass);
+    -webkit-backdrop-filter: blur(22px) saturate(var(--lg-saturate, 1.5)) brightness(var(--lg-brightness, 1));
+    backdrop-filter: blur(22px) saturate(var(--lg-saturate, 1.5)) brightness(var(--lg-brightness, 1));
+  }
+  .app-glass-card { -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); }
 }
-/* Cards inside the page sit on the page itself: less blur, less shadow. */
-.app-glass-card { box-shadow: inset 0 1px 0 var(--app-glass-spec), 0 1px 2px color-mix(in oklab, var(--text) 6%, transparent); }
+/* Cards sit on the page itself: no drop shadow, only the rim and a contact line. */
+.app-glass-card { box-shadow: inset 0 1px 0 var(--app-glass-spec), inset 0 -1px 0 var(--app-glass-low), 0 1px 2px color-mix(in oklab, var(--text) 6%, transparent); }
 @media (prefers-reduced-transparency: reduce) {
-  .app-glass, .app-glass-card { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .app-glass, .app-glass-card, .app-menu, .app-bottombar, .app-dialog.app-palette, .app-topbar { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  .app-glass, .app-glass-card, .app-menu, .app-bottombar, .app-dialog.app-palette { background: var(--surface); border-color: var(--border-strong); }
 }
 
-/* A faint field of light behind the health instrument: two soft lights (beam and pass), drifting very slowly. */
+/* The field of light behind the workspace: three soft lights from above the top edge (key, secondary, a breath
+   of violet), fixed to the viewport so content scrolls through it. Still: it changes only with the theme. */
+.app-shell { position: relative; isolation: isolate; }
+.app-shell::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(58% 44% at 74% -10%, color-mix(in oklab, var(--app-light-a) 11%, transparent), transparent 70%),
+    radial-gradient(42% 36% at 28% -14%, color-mix(in oklab, var(--app-light-b) 7%, transparent), transparent 72%),
+    radial-gradient(36% 46% at 104% 46%, color-mix(in oklab, var(--app-light-c) 5%, transparent), transparent 70%);
+  transition: opacity var(--dur-slow) var(--ease-standard);
+}
+[data-theme="light"] .app-shell::before { opacity: 0.85; }
+.app-shell::after {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image: var(--grain-noise, none); background-size: 180px 180px; opacity: 0.045; mix-blend-mode: overlay;
+}
+[data-theme="light"] .app-shell::after { opacity: 0.05; mix-blend-mode: multiply; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .app-shell::before, .app-shell::after { display: none; } }
+
+/* A brighter pool of light behind the health instrument. Faded at both ends, so it reads as light, not a box. */
 .app-aurora-field { position: relative; isolation: isolate; }
 .app-aurora-field::before {
-  content: ""; position: absolute; z-index: -1; inset: -56px 0 auto 0; height: 340px; pointer-events: none;
+  content: ""; position: absolute; z-index: -1; inset: -72px 0 auto 0; height: 420px; pointer-events: none;
   background:
-    radial-gradient(48% 90% at 18% 0%, color-mix(in oklab, var(--accent) 9%, transparent), transparent 72%),
-    radial-gradient(36% 70% at 78% 6%, color-mix(in oklab, var(--pass) 6%, transparent), transparent 70%);
-  -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent);
-  mask-image: linear-gradient(180deg, #000 30%, transparent);
+    radial-gradient(42% 60% at 16% 46%, color-mix(in oklab, var(--app-light-a) 10%, transparent), transparent 72%),
+    radial-gradient(30% 50% at 70% 40%, color-mix(in oklab, var(--app-light-b) 7%, transparent), transparent 70%),
+    radial-gradient(24% 40% at 92% 60%, color-mix(in oklab, var(--app-light-c) 5%, transparent), transparent 70%);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 26%, #000 52%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 26%, #000 52%, transparent);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .app-aurora-field::before { animation: app-drift 38s var(--ease-settle) infinite alternate; }
-}
-@keyframes app-drift { from { transform: translate3d(-2%, 0, 0); } to { transform: translate3d(3%, 8px, 0); } }
+
+/* Stat cells separated by hairlines drawn as offset shadows (clipped at the outer edges), so the light shows through. */
+.app-stats > * { box-shadow: 1px 1px 0 var(--border); }
 
 /* ---------- shell ---------- */
-.app-rail { background: color-mix(in oklab, var(--bg) 60%, var(--surface)); }
-.app-topbar, .app-bottombar { background: var(--app-glass-strong); }
+.app-rail { background: color-mix(in oklab, var(--bg) 55%, var(--surface)); }
+.app-rail::after { content: ""; position: absolute; top: 0; right: -1px; bottom: 0; width: 1px; pointer-events: none;
+  background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--app-light-a) 40%, var(--border)) 18%, var(--border) 50%, transparent); }
+.app-topbar { background: var(--app-glass-strong); box-shadow: inset 0 -1px 0 var(--app-glass-edge); }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .app-topbar, .app-bottombar { background: var(--app-glass); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
+  .app-topbar { background: var(--app-glass); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); }
 }
-.app-bottombar { border: 1px solid var(--app-glass-edge); box-shadow: inset 0 1px 0 var(--app-glass-spec), var(--app-glass-shadow); }
-.app-topbar { box-shadow: inset 0 -1px 0 var(--app-glass-edge); }
 .app-nav-link { transition: background-color var(--dur-quick) var(--ease-standard), color var(--dur-quick) var(--ease-standard); }
-.app-nav-link[aria-current="page"]::before { transform-origin: 50% 50%; }
+.app-nav-link[aria-current="page"] { background: color-mix(in oklab, var(--surface-2) 80%, transparent); box-shadow: inset 0 1px 0 var(--app-glass-spec); }
+.app-nav-link[aria-current="page"]::before { transform-origin: 50% 50%; box-shadow: 0 0 10px var(--beam-glow); }
 @media (prefers-reduced-motion: no-preference) {
   .app-nav-link[aria-current="page"]::before { animation: app-indicator var(--dur-base) var(--ease-reconstruct) both; }
   .app-subnav-link[aria-current="page"]::after { animation: app-indicator-x var(--dur-base) var(--ease-reconstruct) both; }
@@ -135,20 +171,12 @@
 .app-subnav-link[aria-current="page"] { box-shadow: none; }
 .app-subnav-link[aria-current="page"]::after { content: ""; position: absolute; left: 0.625rem; right: 0.625rem; bottom: -1px; height: 2px; background: var(--text); }
 .app-tab[aria-current="page"] { color: var(--text); }
-.app-tab[aria-current="page"]::after { background: var(--accent); left: 30%; right: 30%; border-radius: 2px; }
+.app-tab[aria-current="page"]::after { background: var(--accent); left: 30%; right: 30%; border-radius: 2px; box-shadow: 0 0 10px var(--beam-glow); }
 
 /* Menus and the palette are glass surfaces that stretch open from their origin. */
-.app-menu { background: var(--app-glass-strong); border: 1px solid var(--app-glass-edge); box-shadow: inset 0 1px 0 var(--app-glass-spec), var(--shadow-lg); }
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .app-menu { background: var(--app-glass); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6); }
-}
-.app-dialog.app-palette { background: var(--app-glass-strong); border-color: var(--app-glass-edge); box-shadow: inset 0 1px 0 var(--app-glass-spec), var(--shadow-lg); }
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .app-dialog.app-palette { background: var(--app-glass); -webkit-backdrop-filter: blur(26px) saturate(1.7); backdrop-filter: blur(26px) saturate(1.7); }
-}
 @media (prefers-reduced-motion: no-preference) {
-  .app-pop { animation: app-stretch var(--dur-base) var(--ease-reconstruct) both; }
-  .app-dialog[open] { animation: app-stretch 260ms var(--ease-reconstruct) both; transform-origin: 50% 0; }
+  .app-pop { animation: app-stretch var(--dur-base) var(--ease-liquid, var(--ease-reconstruct)) both; }
+  .app-dialog[open] { animation: app-stretch 280ms var(--ease-liquid, var(--ease-reconstruct)) both; transform-origin: 50% 0; }
 }
 @keyframes app-stretch {
   from { opacity: 0; transform: translateY(-4px) scale(0.97, 0.9); filter: blur(2px); }

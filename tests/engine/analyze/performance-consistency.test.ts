@@ -155,6 +155,68 @@ describe('consistency: phone and email', () => {
   });
 });
 
+describe('consistency: opening hours of several branches (regression: realistic-wordpress) vs a real contradiction (restaurant)', () => {
+  const GENT = { mon: '08:00-18:00', tue: '08:00-18:00', wed: '08:00-18:00', thu: '08:00-18:00', fri: '08:00-18:00', sat: '09:00-12:00' };
+  const BRUGGE = { mon: '08:30-17:00', tue: '08:30-17:00', wed: '08:30-17:00', thu: '08:30-17:00', fri: '08:30-15:00' };
+
+  it('two branch schedules shown together in every footer are parallel schedules, not a conflict', () => {
+    const s = cleanSite();
+    for (const p of s.pages) p.facts.openingHours = [hours(GENT, { context: 'Phone: +32 9 233 41 10' }), hours(BRUGGE, { context: 'Phone: +32 50 44 12 90' })];
+    pageAt(s, '/').facts.openingHours.push(hours(GENT, { source: 'jsonld', context: 'Structured data (Glashelder Gent)' }), hours(BRUGGE, { source: 'jsonld', context: 'Structured data (Glashelder Brugge)' }));
+    expect(check(analyze(s), 'consistency.opening_hours').status).toBe('passed');
+  });
+
+  it('branch schedules on separate branch pages, each under its own name, are not a conflict either', () => {
+    const s = cleanSite();
+    for (const p of s.pages) p.facts.openingHours = [];
+    pageAt(s, '/about').facts.openingHours = [hours(GENT, { context: 'Opening hours Gent' })];
+    pageAt(s, '/contact').facts.openingHours = [hours(BRUGGE, { context: 'Opening hours Brugge' })];
+    expect(check(analyze(s), 'consistency.opening_hours').status).toBe('passed');
+  });
+
+  it('a footer schedule on every page and a different table on one page conflict; the evidence points at the visible table', () => {
+    const s = cleanSite();
+    const footer = { mon: 'closed', tue: '12:00-22:00', sun: '12:00-22:00' };
+    for (const p of s.pages) p.facts.openingHours = [hours(footer, { context: 'Opening hours' })];
+    pageAt(s, '/').facts.openingHours.push(hours({ mon: '12:00-22:00', tue: '12:00-22:00', sun: '12:00-22:00' }, { source: 'jsonld', context: 'Structured data (Brasserie)' }));
+    pageAt(s, '/contact').facts.openingHours.push(hours({ mon: '12:00-22:00', tue: '12:00-22:00', sun: '12:00-22:00' }, { context: 'Opening hours' }));
+    const r = analyze(s);
+    expect(check(r, 'consistency.opening_hours').status).toBe('suspected');
+    const f = only(r, 'consistency.opening_hours');
+    expect(f).toMatchObject({ confidence: 'suspected', title: 'Your opening hours for Monday differ between pages', pageUrl: url('/contact') });
+    expect(comparison(f).values.map((v) => [v.value, v.sourceUrl])).toEqual([['closed', url('/')], ['12:00-22:00', url('/contact')]]);
+  });
+});
+
+describe('consistency: two addresses each given simply as "Email" (regression: restaurant)', () => {
+  const withEmails = (home: string, contact: string, homeLabel = 'Email', contactLabel = 'Email') => {
+    const s = cleanSite();
+    for (const p of s.pages) { p.facts.emails = []; p.jsonLd = []; }
+    pageAt(s, '/').facts.emails = [mention(home, home, { source: 'link', selector: 'dd > a', context: home })];
+    pageAt(s, '/').text += ` Questions? ${homeLabel} ${home}`;
+    pageAt(s, '/contact').facts.emails = [mention(contact, contact, { source: 'link', selector: 'dd:nth-of-type(3) > a', context: contact })];
+    pageAt(s, '/contact').text += ` Phone +32 9 123 45 67 ${contactLabel} ${contact}`;
+    return s;
+  };
+  it('info@ on one page and contact@ on another, both labelled "Email", never together: suspected low', () => {
+    const r = analyze(withEmails('info@brasserie.example', 'contact@brasserie.example'));
+    expect(check(r, 'consistency.email').status).toBe('suspected');
+    const f = only(r, 'consistency.email');
+    expect(f).toMatchObject({ confidence: 'suspected', severity: 'low', pageUrl: url('/') }); // the contact page's address is the reference
+    expect(f.explanation).toMatch(/If both are read, there is nothing to fix/);
+  });
+  it('addresses labelled with their purpose or branch ("Email Gent:", "Bookings:") are not compared', () => {
+    expect(check(analyze(withEmails('gent@shop.example', 'brugge@shop.example', 'Email Gent:', 'Email Brugge:')), 'consistency.email').status).toBe('passed');
+    expect(check(analyze(withEmails('info@shop.example', 'bookings@shop.example', 'General questions:', 'Bookings:')), 'consistency.email').status).toBe('passed');
+  });
+  it('addresses at different domains, or shown side by side, are not compared', () => {
+    expect(check(analyze(withEmails('info@shop.example', 'shop@gmail.example')), 'consistency.email').status).toBe('passed');
+    const s = withEmails('info@brasserie.example', 'contact@brasserie.example');
+    pageAt(s, '/contact').facts.emails.push(mention('info@brasserie.example', 'info@brasserie.example', { source: 'link', selector: 'p > a', context: 'info@brasserie.example' }));
+    expect(check(analyze(s), 'consistency.email').status).toBe('passed');
+  });
+});
+
 describe('consistency: address, hours, prices, copyright, placeholders', () => {
   it.each([
     ['Kerkstraat 12, 9000 Gent', 'Kerkstraat 14, 9000 Gent', true],
@@ -249,6 +311,22 @@ describe('consistency: address, hours, prices, copyright, placeholders', () => {
     const fs = findingsOf(r, 'consistency.placeholder_content');
     expect(fs.map((f) => [f.fingerprintParts[1], f.severity, f.confidence]).sort()).toEqual([['example_contact', 'medium', 'suspected'], ['lorem_ipsum', 'medium', 'suspected']]);
     expect(check(r, 'consistency.email').status).toBe('passed'); // placeholders are not compared as real addresses
+  });
+
+  it('regression (restaurant /about): paragraphs of lorem ipsum filler are confirmed and fail the check', () => {
+    const s = cleanSite();
+    pageAt(s, '/about').text += ' Lorem ipsum dolor sit amet Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.';
+    const r = analyze(s);
+    expect(check(r, 'consistency.placeholder_content').status).toBe('failed');
+    const f = only(r, 'consistency.placeholder_content');
+    expect(f).toMatchObject({ confidence: 'confirmed', pageUrl: url('/about') });
+    expect(f.explanation).toMatch(/whole passages of "Lorem ipsum" filler/);
+  });
+
+  it('a page that discusses lorem ipsum (a design blog) stays suspected', () => {
+    const s = cleanSite();
+    pageAt(s, '/about').text += ' What is lorem ipsum? Designers use the text "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua" as a placeholder.';
+    expect(only(analyze(s), 'consistency.placeholder_content').confidence).toBe('suspected');
   });
 
   it('"coming soon" on a blog page is not flagged; on the home page it is', () => {

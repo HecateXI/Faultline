@@ -1,4 +1,4 @@
-import type { CheckResult, ControlPurpose, Detector, Evidence, FindingDraft, InteractiveRef, PageSnapshot, Severity, ViewSnapshot, Viewport } from '../../types';
+import type { CheckResult, ControlPurpose, Detector, Evidence, FindingDraft, InteractiveRef, PageSnapshot, Rect, Severity, ViewSnapshot, Viewport } from '../../types';
 import {
   WHO, capFindings, clean, clip, cmpStr, compact, controlShot, every, getCtx, listPlaces, listUrls, mkCheck, pageShot, placeOf, plural, q, uniq, upperFirst, verb, worst, type Ctx,
 } from '../util';
@@ -7,7 +7,7 @@ const CRITICAL_PURPOSES: ControlPurpose[] = ['booking', 'checkout', 'quote', 'co
 const PURPOSE_GOAL: Record<string, string> = { booking: 'book', quote: 'ask for a quote', checkout: 'pay', contact: 'get in touch', call: 'call you', email: 'email you', menu: 'open the menu' };
 
 /** Describe the covering element in words a site owner recognises, e.g. "a fixed banner containing the text 'We use cookies…'". */
-export function describeCover(o: NonNullable<InteractiveRef['obstruction']>): { short: string; long: string } {
+export function describeCover(o: NonNullable<InteractiveRef['obstruction']>): { short: string; long: string; dismissible: boolean } {
   const text = clean(o.byText);
   const sel = o.bySelector.toLowerCase();
   const hay = `${text} ${sel}`.toLowerCase();
@@ -21,7 +21,8 @@ export function describeCover(o: NonNullable<InteractiveRef['obstruction']>): { 
   else { short = pos ? `a ${pos}element` : 'another element'; noun = 'element'; }
   const article = /^[aeiou]/.test(`${pos}${noun}`) ? 'an' : 'a';
   const long = text ? `${article} ${pos}${noun} containing the text ${q(text, 70)}` : `${article} ${pos}${noun} with no text (${clip(o.bySelector, 60)})`;
-  return { short, long };
+  // Cookie banners and pop-ups go away once the visitor answers them; headers, bars and widgets stay.
+  return { short, long, dismissible: noun === 'banner' || noun === 'pop-up' };
 }
 
 function coverageWords(o: NonNullable<InteractiveRef['obstruction']>): string {
@@ -30,6 +31,24 @@ function coverageWords(o: NonNullable<InteractiveRef['obstruction']>): string {
 }
 
 interface CoveredHit { p: PageSnapshot; c: InteractiveRef }
+
+const contains = (a: Rect, b: Rect) => a.x <= b.x + 0.5 && a.y <= b.y + 0.5 && a.x + a.width >= b.x + b.width - 0.5 && a.y + a.height >= b.y + b.height - 0.5;
+/**
+ * WCAG 2.5.8 (target size, minimum) with its spacing exception: an undersized target fails only when a 24 px
+ * diameter circle centred on it intersects another target, or the 24 px circle of another undersized target.
+ * Nested controls (a link inside a clickable card) are not counted as neighbours.
+ */
+export function crowdedTarget(c: InteractiveRef, all: InteractiveRef[]): boolean {
+  const cx = c.rect.x + c.rect.width / 2, cy = c.rect.y + c.rect.height / 2;
+  for (const o of all) {
+    if (o === c || !o.visible || o.rect.width <= 0 || o.rect.height <= 0) continue;
+    if (o.selector === c.selector || contains(o.rect, c.rect) || contains(c.rect, o.rect)) continue;
+    const nx = Math.max(o.rect.x, Math.min(cx, o.rect.x + o.rect.width)), ny = Math.max(o.rect.y, Math.min(cy, o.rect.y + o.rect.height));
+    if (Math.hypot(nx - cx, ny - cy) < 12) return true;
+    if (o.smallTapTarget && Math.hypot(o.rect.x + o.rect.width / 2 - cx, o.rect.y + o.rect.height / 2 - cy) < 24) return true;
+  }
+  return false;
+}
 
 /**
  * Covered controls. Main call-to-action buttons get one finding each (grouped across pages by purpose and
@@ -73,17 +92,24 @@ function obstructionCheck(ctx: Ctx, viewport: Viewport, key: 'mobile.cta_obstruc
     const pagesOn = uniq(hits.map((x) => x.p.url));
     const text = clean(c.text);
     const name = text ? q(text) : `The ${c.purpose === 'other' ? 'main' : c.purpose} button`;
-    const severity: Severity = CRITICAL_PURPOSES.includes(c.purpose) ? 'critical' : c.purpose !== 'other' ? 'high' : 'medium';
+    // A banner the visitor can dismiss blocks the button until they answer it: a real obstacle on a first visit,
+    // but not a dead end, so it is one step below an element that stays on top of the button.
+    const base: Severity = CRITICAL_PURPOSES.includes(c.purpose) ? 'critical' : c.purpose !== 'other' ? 'high' : 'medium';
+    const severity: Severity = cover.dismissible ? (base === 'critical' ? 'high' : 'medium') : base;
     own.push({
       checkKey: key, category, fingerprintParts: [key, c.purpose, text],
       severity, confidence: 'confirmed',
       title: `${name} is covered by ${cover.short} on ${device}`,
-      explanation: `On ${screen} we scrolled ${name} into view on ${listPlaces(hits.map((x) => x.p))} and asked the browser what sits on top of it: ${cover.long} covers ${coverageWords(o)} of the button. This was tested as the page looks right after loading, before any banner is dismissed.`,
-      impact: `A visitor who tries to ${PURPOSE_GOAL[c.purpose] ?? 'use this button'} taps the covering element instead. Some will dismiss it and try again; others will assume the button is broken and leave.`,
+      explanation: `On ${screen} we scrolled ${name} into view on ${listPlaces(hits.map((x) => x.p))} and asked the browser what sits on top of it: ${cover.long} covers ${coverageWords(o)} of the button. This was tested as the page looks right after loading, ${cover.dismissible ? `as a first-time visitor sees it: the button stays covered until the visitor accepts or closes ${cover.short}.` : 'and the covering element stays in place while the page is used.'}`,
+      impact: cover.dismissible
+        ? `A first-time visitor who tries to ${PURPOSE_GOAL[c.purpose] ?? 'use this button'} taps ${cover.short} instead and has to deal with it first. Most will, but some will give up, especially if they do not notice why the button does not respond.`
+        : `A visitor who tries to ${PURPOSE_GOAL[c.purpose] ?? 'use this button'} taps the covering element instead. Some will find a way around it; others will assume the button is broken and leave.`,
       recommendation: fixFor(cover.short, 'the button'),
       difficulty: 'moderate', pageUrl: p.url, viewport,
       evidence: compact<Evidence>([
         controlShot(p, viewport, c, `${name} with ${cover.short} on top (${viewport} view)`),
+        // The close-up shows only what is on top; the page view with the button's position marked shows where it is.
+        c.elementScreenshot ? pageShot(p, viewport, `Where ${name} sits on the page (outlined), as the page looks on first load`, c.rect) : null,
         { kind: 'element', selector: c.selector, pageUrl: p.url, note: `The covered button: ${clip(text, 80) || '(no text)'}` },
         { kind: 'element', selector: o.bySelector, pageUrl: p.url, note: `Covering element (${clip(o.byPosition, 30) || 'position unknown'}): ${clip(o.byText, 120) || '(no text)'}; covers ${o.coveredPoints}/${o.testedPoints} tested points.` },
       ]),
@@ -108,9 +134,9 @@ function obstructionCheck(ctx: Ctx, viewport: Viewport, key: 'mobile.cta_obstruc
     own.push({
       checkKey: key, category, fingerprintParts: [key, 'covered_controls', coverShort],
       // Only controls with a purpose (menu, call, email...) reach this bucket; main buttons are reported above.
-      severity: 'high', confidence: 'confirmed',
+      severity: cover.dismissible ? 'medium' : 'high', confidence: 'confirmed',
       title: `${named} ${controls.length === 1 ? 'is' : 'are'} covered by ${cover.short} on ${device}`,
-      explanation: `On ${screen} we scrolled each control into view on ${listPlaces(hits.map((x) => x.p))} and asked the browser what sits on top of it: ${cover.long} covers ${controls.length === 1 ? coverageWords(first.c.obstruction!) : `${plural(controls.length, 'control')}`} (${named}). This was tested as the page looks right after loading, before any banner is dismissed.`,
+      explanation: `On ${screen} we scrolled each control into view on ${listPlaces(hits.map((x) => x.p))} and asked the browser what sits on top of it: ${cover.long} covers ${controls.length === 1 ? coverageWords(first.c.obstruction!) : `${plural(controls.length, 'control')}`} (${named}). This was tested as the page looks right after loading${cover.dismissible ? `, as a first-time visitor sees it, before ${cover.short} is accepted or closed` : ''}.`,
       impact: `Visitors who try to ${goals.length ? goals.join(' or ') : 'use these links'} tap the covering element instead, and may assume the site is broken.`,
       recommendation: fixFor(cover.short, controls.length === 1 ? 'the link' : 'these links', controls.length > 1),
       difficulty: 'moderate', pageUrl: first.p.url, viewport,
@@ -239,21 +265,25 @@ export const mobileDetector: Detector = {
     /* ---- tap targets */
     if (mviews.length === 0) checks.push(mkCheck('mobile.tap_targets', 'untested', `${none}, so button sizes could not be measured.`));
     else {
-      let total = 0;
+      let total = 0, spaced = 0;
       const small: Array<{ p: PageSnapshot; c: InteractiveRef; important: boolean }> = [];
       for (const { p, v } of mviews) {
         const nav = new Set(p.links.filter((l) => l.inNav).map((l) => l.selector));
-        for (const c of v.interactive) {
-          if (!c.visible) continue;
+        const visible = v.interactive.filter((c) => c.visible);
+        for (const c of visible) {
           total++;
-          if (c.smallTapTarget) small.push({ p, c, important: c.isPrimaryCta || c.purpose === 'menu' || nav.has(c.selector) });
+          if (!c.smallTapTarget) continue;
+          // WCAG 2.5.8 spacing exception: an undersized target passes when a 24 px circle centred on it touches
+          // no other target (and no other undersized target's circle). Breadcrumbs and spaced-out text links pass.
+          if (!crowdedTarget(c, visible)) { spaced++; continue; }
+          small.push({ p, c, important: c.isPrimaryCta || c.purpose === 'menu' || nav.has(c.selector) });
         }
       }
       const important = small.filter((x) => x.important);
       const ratio = total ? small.length / total : 0;
-      const details = { controls: total, small: small.length, smallShare: Math.round(ratio * 100) / 100, smallMainButtonsOrMenu: important.length };
+      const details = { controls: total, small: small.length, smallButWellSpaced: spaced, smallShare: Math.round(ratio * 100) / 100, smallMainButtonsOrMenu: important.length };
       if (total === 0) checks.push(mkCheck('mobile.tap_targets', 'not_applicable', 'No buttons or links were found to measure.'));
-      else if (important.length === 0 && ratio <= 0.3) checks.push(mkCheck('mobile.tap_targets', 'passed', small.length ? `${small.length} of ${total} buttons and links are smaller than 24 x 24 px, none of them main buttons or menu items.` : `${every(total, 'button or link', 'buttons and links')} measured ${verb(total, 'is', 'are')} at least 24 x 24 px.`, details));
+      else if (important.length === 0 && ratio <= 0.3) checks.push(mkCheck('mobile.tap_targets', 'passed', small.length ? `${small.length} of ${total} buttons and links are smaller than 24 x 24 px and too close to others, none of them main buttons or menu items.` : `${every(total, 'button or link', 'buttons and links')} measured ${verb(total, 'is', 'are')} at least 24 x 24 px or ${verb(total, 'has', 'have')} enough space around ${total === 1 ? 'it' : 'them'} (WCAG 2.5.8).`, details));
       else {
         const sample = (important.length ? important : small);
         const distinct = Array.from(new Map(sample.map((x) => [clean(x.c.text).toLowerCase() || x.c.selector, x])).values()).slice(0, 5);
@@ -263,7 +293,7 @@ export const mobileDetector: Detector = {
           checkKey: 'mobile.tap_targets', category: 'mobile', fingerprintParts: ['mobile.tap_targets'],
           severity: cta ? 'medium' : 'low', confidence: 'confirmed',
           title: important.length ? `Some ${cta ? 'main buttons' : 'menu links'} are too small to tap comfortably on phones` : 'Many links and buttons are too small to tap comfortably on phones',
-          explanation: `At phone size, ${small.length} of ${total} buttons and links measure less than 24 x 24 px, the minimum recommended for touch${important.length ? `, including ${distinct.map((x) => q(x.c.text || x.c.selector, 30)).join(', ')}` : ''}.`,
+          explanation: `At phone size, ${small.length} of ${total} buttons and links measure less than 24 x 24 px and sit so close to other links that a fingertip easily hits the wrong one (the WCAG 2.2 target-size rule)${important.length ? `, including ${distinct.map((x) => q(x.c.text || x.c.selector, 30)).join(', ')}` : ''}. Small links with enough space around them are not counted.`,
           impact: 'Small targets lead to mis-taps and frustration, especially for people with larger fingers or reduced dexterity.',
           recommendation: `Increase the size or padding of these controls so each is at least 24 x 24 px (44 px is more comfortable). ${WHO.developer}.`,
           difficulty: 'moderate', pageUrl: first.p.url, viewport: 'mobile',
@@ -275,7 +305,7 @@ export const mobileDetector: Detector = {
           reproSteps: [`Open ${first.p.url} on a phone.`, `Try to tap ${q(first.c.text || 'the small links')} with your thumb.`, 'Notice how precisely you have to aim.'],
           affectedCount: small.length,
         });
-        checks.push(mkCheck('mobile.tap_targets', 'failed', `${small.length} of ${total} buttons and links are smaller than 24 x 24 px${important.length ? `, including ${plural(important.length, 'main button or menu item')}` : ''}.`, details));
+        checks.push(mkCheck('mobile.tap_targets', 'failed', `${small.length} of ${total} buttons and links are smaller than 24 x 24 px and too close to other links${important.length ? `, including ${plural(important.length, 'main button or menu item')}` : ''}.`, details));
       }
     }
 

@@ -83,8 +83,9 @@ export function SiteMap({ pages, siteId, host }: { pages: SitePage[]; siteId: st
         <span>Lines show where a page sits in the address structure, not every link.</span>
       </p>
 
-      {/* desktop map */}
-      <div className="app-map relative hidden max-h-[560px] overflow-auto rounded-lg border border-line md:block">
+      {/* desktop map, with the chosen page's details beside it (below it on tablets) */}
+      <div className="hidden md:block lg:flex lg:items-start lg:gap-8">
+      <div className="app-map relative max-h-[560px] min-w-0 max-w-full overflow-auto rounded-lg border border-line lg:w-fit">
         <div className="relative" style={{ width: W, height: H }}>
           <svg className="pointer-events-none absolute inset-0" width={W} height={H} aria-hidden="true" focusable="false">
             {nodes.map((n, i) => {
@@ -116,8 +117,9 @@ export function SiteMap({ pages, siteId, host }: { pages: SitePage[]; siteId: st
           })}
         </div>
       </div>
-      <div className="mt-3 hidden min-h-[4.5rem] md:block" aria-live="polite">
-        {sel ? <PageDetail n={sel} siteId={siteId} /> : <p className="pt-2 text-xs text-ink-3">Choose a page to see its address, title, result and problems.</p>}
+      <div className="mt-3 min-h-[4.5rem] lg:sticky lg:top-6 lg:mt-0 lg:w-72 lg:shrink-0" aria-live="polite">
+        {sel ? <PageDetail n={sel} siteId={siteId} /> : <MapLegend />}
+      </div>
       </div>
 
       {/* phones: indented list */}
@@ -137,12 +139,26 @@ export function SiteMap({ pages, siteId, host }: { pages: SitePage[]; siteId: st
   );
 }
 
+function MapLegend() {
+  return (
+    <div className="border-t border-line pt-3 text-xs text-ink-3">
+      <p className="text-ink-2">Choose a page to see its address, title, result and problems.</p>
+      <ul className="mt-3 space-y-1.5">
+        <li className="flex items-center gap-2"><span className="size-2 shrink-0 bg-critical" aria-hidden="true" />Colour: the most severe problem on the page</li>
+        <li className="flex items-center gap-2"><span className="size-2 shrink-0 bg-ink-3/50" aria-hidden="true" />No problem found there</li>
+        <li className="flex items-center gap-2"><span className="size-2 shrink-0 border border-critical" aria-hidden="true" />Dashed outline: could not be opened or answered with an error</li>
+        <li className="flex items-center gap-2"><span className="tabular w-2 shrink-0 text-center text-ink-2" aria-hidden="true">3</span>Number of problems on the page</li>
+      </ul>
+    </div>
+  );
+}
+
 function PageDetail({ n, siteId }: { n: Node; siteId: string }) {
   return (
-    <div className="app-pop grid gap-x-8 gap-y-2 border-t border-line pt-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+    <div className="app-pop grid gap-x-8 gap-y-2 border-t border-line pt-3 sm:grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-1">
       <div className="min-w-0">
         <p className="mono truncate text-sm text-ink">{n.path}</p>
-        <p className="mt-0.5 truncate text-xs text-ink-2">{n.page.title ? `“${n.page.title}”` : 'No page title'}{n.page.pageType && n.page.pageType !== 'other' ? ` · ${n.page.pageType} page` : ''} · {n.page.depth === 0 ? 'start page' : `${n.page.depth} ${n.page.depth === 1 ? 'click' : 'clicks'} from the start page`}</p>
+        <p className="mt-0.5 text-xs text-ink-2 sm:truncate lg:whitespace-normal">{n.page.title ? `“${n.page.title}”` : 'No page title'}{n.page.pageType && n.page.pageType !== 'other' ? ` · ${n.page.pageType} page` : ''} · {n.page.depth === 0 ? 'start page' : `${n.page.depth} ${n.page.depth === 1 ? 'click' : 'clicks'} from the start page`}</p>
         <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           <span className={n.broken ? 'text-critical-ink' : 'text-ink-2'}>{n.page.error ? 'Could not be opened' : n.page.statusCode ? `HTTP ${n.page.statusCode}` : 'No status recorded'}</span>
           {SEVS.filter((s) => n.page.issues[s] > 0).map((s) => (
@@ -152,7 +168,7 @@ function PageDetail({ n, siteId }: { n: Node; siteId: string }) {
         </p>
       </div>
       {n.total > 0 && (
-        <Link href={`/app/issues?site=${siteId}&page=${encodeURIComponent(n.page.url)}&status=all`} className="link inline-flex min-h-8 items-center gap-1 self-center text-xs">
+        <Link href={`/app/issues?site=${siteId}&page=${encodeURIComponent(n.page.url)}&status=all`} className="link inline-flex min-h-8 items-center gap-1 self-center text-xs lg:self-start">
           Issues on this page<IconArrowRight size={12} />
         </Link>
       )}

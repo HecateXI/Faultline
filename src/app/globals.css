@@ -1,109 +1,206 @@
 @import "tailwindcss";
 /* Fonts are self-hosted OFL files from npm @fontsource-variable, loaded with next/font/local in
-   src/app/layout.tsx (preload + metric-adjusted fallbacks). They arrive here as --font-archivo,
-   --font-instrument and --font-martian. Width axes matter: font-stretch is part of the identity. */
+   src/app/layout.tsx (preload + metric-adjusted fallbacks). They arrive here as --font-mona (display),
+   --font-instrument (text) and --font-martian (diagnostics). Width and weight axes are part of the identity. */
 
 /*
- * Faultline design tokens: "Controlled Fracture". Rules: docs/DESIGN_SYSTEM.md. Living reference: /styleguide.
+ * Nullora design tokens: "Liquid Aurora". Concept and rules: docs/LIQUID_AURORA.md (binding), practical
+ * rulebook: docs/DESIGN_SYSTEM.md, living reference: /styleguide.
  * Never hard-code colours in components; use these variables or the Tailwind utilities generated below.
- * Light ("Paper") and dark ("Graphite") are designed separately, not inverted.
+ * Light ("Pearl") and dark ("Nocturne") are art-directed separately, never inverted.
+ *
+ * Every utility name of the previous system still works (bg-bg, bg-surface*, border-line*, text-ink*, bg-inverse,
+ * text-inverse-ink, accent*, severity colours with -soft/-ink, untested, type sizes). New families:
+ *   --aurora-*  the energy field (the stage and the poster read them; sections may override with data-aurora)
+ *   --lg-*      Liquid Glass material layers (.lg + .lg-clear/.lg-frost/.lg-smoke/.lg-iris/.lg-optical)
+ *   --glow-*    glow budgets for illumination behind interactive surfaces
  */
 :root, [data-theme="light"] {
   color-scheme: light;
-  /* Paper: warm off-white, graphite ink */
-  --bg: #f2efe9;
-  --surface: #faf8f4;
-  --surface-2: #eae6de;
-  --surface-3: #e0dbd1;
-  --border: #dad4c9;
-  --border-strong: #beb7aa;
-  --text: #131416;
-  --text-2: #44464b;
-  --text-3: #5e5e5b;
-  --inverse: #131416;
-  --inverse-text: #f2efe9;
-  /* Beam cyan: inspection, the one primary action, focus, live. Fill carries graphite text. */
-  --accent: #19dcea;
-  --accent-soft: #d2f3f4;
-  --accent-text: #00687a;
-  --accent-on: #04181b;
-  --focus: #00687a;
-  /* Steel: cool metallic neutrals with a faint sheen. Sparingly. */
-  --steel: #8a929c;
-  --steel-2: #b4bbc3;
-  --steel-3: #d6dbe0;
-  --sheen: linear-gradient(118deg, #c9cfd6 0%, #9ba3ad 38%, #e4e8ec 52%, #a7aeb7 70%, #cdd2d8 100%);
+  /* ---------- Pearl: pearl white, clear glass, silver reflections, restrained cyan and emerald ---------- */
+  --bg: #f3f6f6;
+  --bg-deep: #e6eef0;          /* poster horizon: where light pools */
+  --surface: #fbfdfd;
+  --surface-2: #e9eff0;
+  --surface-3: #dde6e8;
+  --border: #d3dddf;
+  --border-strong: #7c8f95;    /* 3.1:1 on bg: control boundaries */
+  --text: #08161a;             /* 17:1 */
+  --text-2: #33464c;           /* 9.1:1 */
+  --text-3: #4f6267;           /* 5.9:1 on bg, 5.1:1 on surface-3 */
+  --inverse: #08161a;
+  --inverse-text: #f3f6f6;
+  /* Accent: turquoise. Fill carries ink text; never text on pearl. */
+  --accent: #1fd6c6;
+  --accent-soft: #d3f5f1;
+  --accent-text: #006b63;      /* 5.9:1 on bg, 5.5:1 on accent-soft */
+  --accent-on: #02201d;        /* 9.4:1 on accent */
+  --focus: #006b63;
+  --focus-glow: rgb(31 214 198 / 0.28);
+  /* Silver (was steel): cool metallic neutrals for instrument chrome and glass edges. Sparingly. */
+  --steel: #8b9aa0;
+  --steel-2: #b7c3c7;
+  --steel-3: #d9e1e3;
+  --sheen: linear-gradient(118deg, #cfd8db 0%, #a3b1b6 38%, #f1f5f6 52%, #aebbc0 70%, #d4dcdf 100%);
   /* Severity (findings only; never decorative). Glyph colour / soft background / text on soft. */
-  --critical: #c4281c;   --critical-soft: #f7e1dc;  --critical-text: #a01c12;  --critical-on: #ffffff;
-  --high: #c2570c;       --high-soft: #f6e5d3;      --high-text: #8f4108;
-  --medium: #a27700;     --medium-soft: #f2e9c9;    --medium-text: #6c5100;
-  --low: #747c87;        --low-soft: #e7e7e4;       --low-text: #4a515b;
-  --pass: #2c7e43;       --pass-soft: #ddeddb;      --pass-text: #1e6332;
-  --untested: #7b7e86;   --untested-soft: #ebe8e2;
+  --critical: #c4281c;   --critical-soft: #f8e1dd;  --critical-text: #a01c12;  --critical-on: #ffffff;
+  --high: #c2570c;       --high-soft: #f7e6d5;      --high-text: #8f4108;
+  --medium: #a27700;     --medium-soft: #f3eacb;    --medium-text: #6c5100;
+  --low: #6c7882;        --low-soft: #e6ebec;       --low-text: #44525b;
+  --pass: #23804a;       --pass-soft: #dcefe3;      --pass-text: #1b6639;
+  --untested: #66737c;   --untested-soft: #e9eeef;
+  /* Aurora field (Pearl): pale spectral light on pearl, restrained cyan/emerald, a breath of violet.
+     a = key (turquoise), b = secondary (emerald), c = accent light (violet), d = specular (silver-ice). */
+  --aurora-a: #19c9bc;
+  --aurora-b: #13b98a;
+  --aurora-c: #8a7cf4;
+  --aurora-d: #a9dcff;
+  --aurora-iris: #f2a7d6;
+  --aurora-intensity: 0.55;    /* stage multiplier; light keeps the field airy */
+  --aurora-floor: 0.70;        /* minimum field luminance behind text (keeps ink-3 >= 4.5:1) */
   /* Diagnostics only (canvas/SVG inside diagnostic animations): beam dispersion and fracture edges */
-  --spectral-1: #ff3d6e; --spectral-2: #ffb23d; --spectral-3: #b6f03c; --spectral-4: #19dcea; --spectral-5: #5b6cff;
+  --spectral-1: #ff3d6e; --spectral-2: #ffb23d; --spectral-3: #7be0a8; --spectral-4: #19c9bc; --spectral-5: #7a6cf2;
   --spectral: linear-gradient(90deg, var(--spectral-1), var(--spectral-2), var(--spectral-3), var(--spectral-4), var(--spectral-5));
-  --fracture: #131416;          /* crack core on paper: a graphite hairline */
+  --iridescent: linear-gradient(115deg, #b9f3ec 0%, #c9d8ff 30%, #f3d3ef 52%, #d9f6e4 74%, #bdeff6 100%);
+  --fracture: #08161a;
   --fracture-hot: var(--critical);
   --beam: var(--accent);
-  --beam-glow: rgb(25 220 234 / 0.28);
-  --field-ink: rgb(19 20 22 / 0.72);  /* particle colour for the Fault Field */
-  --shadow-sm: 0 1px 2px rgb(19 20 22 / 0.06);
-  --shadow-md: 0 6px 18px -6px rgb(19 20 22 / 0.14), 0 1px 2px rgb(19 20 22 / 0.06);
-  --shadow-lg: 0 28px 56px -16px rgb(19 20 22 / 0.24), 0 2px 6px rgb(19 20 22 / 0.06);
-  --grid-line: rgb(19 20 22 / 0.07);
+  --beam-glow: rgb(31 214 198 / 0.30);
+  --field-ink: rgb(8 22 26 / 0.72);
+  /* Depth: soft spectral shadows (teal-tinted key, violet-tinted fill) instead of grey */
+  --shadow-sm: 0 1px 2px rgb(20 60 70 / 0.08);
+  --shadow-md: 0 10px 24px -10px rgb(24 80 92 / 0.20), 0 2px 6px -2px rgb(60 50 120 / 0.08);
+  --shadow-lg: 0 32px 64px -24px rgb(24 80 92 / 0.28), 0 12px 24px -16px rgb(90 70 170 / 0.12), 0 2px 6px rgb(20 50 60 / 0.06);
+  --grid-line: rgb(8 22 26 / 0.07);
+  --glow-accent: rgb(31 214 198 / 0.22);
+  --glow-soft: rgb(120 200 210 / 0.18);
+  /* ---------- Liquid Glass layers (Pearl) ---------- */
+  --lg-tint-clear: rgb(255 255 255 / 0.18);
+  --lg-tint-frost: rgb(250 253 253 / 0.62);
+  --lg-tint-smoke: rgb(10 22 27 / 0.82);
+  --lg-tint-optical: rgb(255 255 255 / 0.06);
+  --lg-ink-smoke: #f1f6f6;     /* text on smoked glass (9.9:1 worst case) */
+  --lg-sheen: rgb(255 255 255 / 0.70);      /* light entering from the top edge */
+  --lg-rim-hi: rgb(255 255 255 / 0.95);
+  --lg-rim-lo: rgb(110 135 145 / 0.22);
+  --lg-hairline: rgb(60 90 100 / 0.14);
+  --lg-inner: rgb(60 100 115 / 0.16);       /* internal shadow (thickness) */
+  --lg-inner-hi: rgb(255 255 255 / 0.85);
+  --lg-spec: rgb(255 255 255 / 0.90);       /* specular highlight */
+  --lg-edge: linear-gradient(140deg, rgb(255 255 255 / 1) 0%, rgb(255 255 255 / 0.35) 22%, rgb(170 195 205 / 0.25) 55%, rgb(255 255 255 / 0.85) 100%);
+  --lg-edge-iris: conic-gradient(from var(--lg-angle, 210deg), #8cefe4, #a8c4ff, #f0b7e6, #b5f0cf, #9fe4f5, #8cefe4);
+  --lg-drop: 0 18px 40px -20px rgb(24 80 92 / 0.30), 0 6px 14px -8px rgb(90 70 170 / 0.10);
+  --lg-blur-frost: 22px;
+  --lg-blur-clear: 5px;
+  --lg-saturate: 1.5;
+  --lg-brightness: 1.04;
+  --scope-glow: radial-gradient(120% 80% at 80% 0%, rgb(31 214 198 / 0.10), transparent 60%);
+  /* Display weight compensation: dark ink on pearl reads lighter, so Pearl runs +20 */
+  --display-wght: 20;
   /* Motion (mirrors src/lib/motion.ts) */
-  --dur-instant: 80ms; --dur-quick: 140ms; --dur-base: 220ms; --dur-slow: 420ms; --dur-scene: 900ms; --dur-epic: 1600ms;
+  --dur-instant: 80ms; --dur-quick: 140ms; --dur-base: 220ms; --dur-slow: 420ms; --dur-liquid: 520ms; --dur-scene: 900ms; --dur-wave: 1100ms; --dur-epic: 1600ms;
 }
 :root[data-theme="dark"], [data-theme="dark"] {
   color-scheme: dark;
-  /* Graphite: an instrument at night. Warm paper-white ink, cool graphite surfaces, brighter beam. */
-  --bg: #0e0f11;
-  --surface: #141518;
-  --surface-2: #1b1c20;
-  --surface-3: #232529;
-  --border: #272a2f;
-  --border-strong: #3a3d44;
-  --text: #edeae3;
-  --text-2: #aaa7a0;
-  --text-3: #908e89;
-  --inverse: #edeae3;
-  --inverse-text: #0e0f11;
-  --accent: #2ee6f3;
-  --accent-soft: #0a2a2e;
-  --accent-text: #66eef7;
-  --accent-on: #031417;
-  --focus: #2ee6f3;
-  --steel: #9aa2ac;
-  --steel-2: #5d646d;
-  --steel-3: #2d3238;
-  --sheen: linear-gradient(118deg, #3a4048 0%, #5f6872 38%, #9aa3ad 52%, #4b525b 70%, #353a41 100%);
-  --critical: #ff5d50;   --critical-soft: #2e1411;  --critical-text: #ff978d;  --critical-on: #1a0503;
-  --high: #ff8d45;       --high-soft: #2d1a0c;      --high-text: #ffb680;
-  --medium: #edbe46;     --medium-soft: #29210b;    --medium-text: #f3d27d;
-  --low: #8e96a1;        --low-soft: #1b1d21;       --low-text: #bac0c8;
-  --pass: #4fc776;       --pass-soft: #0f2419;      --pass-text: #82dda2;
-  --untested: #858a95;   --untested-soft: #17191c;
-  --spectral-4: #2ee6f3;
+  /* ---------- Nocturne: deep obsidian lit by a flowing energy field ---------- */
+  --bg: #05080b;
+  --bg-deep: #020305;          /* poster vignette */
+  --surface: #0a1014;
+  --surface-2: #10181d;
+  --surface-3: #172127;
+  --border: #1c272e;
+  --border-strong: #52656f;    /* 3.3:1 on bg */
+  --text: #eaf2f2;             /* 17.7:1 */
+  --text-2: #b3c0c3;           /* 10.6:1 */
+  --text-3: #93a2a6;           /* 7.3:1 on bg, 5.9:1 on surface-3 */
+  --inverse: #eaf2f2;
+  --inverse-text: #05080b;
+  --accent: #3ee8d6;
+  --accent-soft: #0a2826;
+  --accent-text: #7af0e3;      /* 14.7:1 */
+  --accent-on: #021c19;        /* 11.6:1 on accent */
+  --focus: #5df0e0;
+  --focus-glow: rgb(62 232 214 / 0.30);
+  --steel: #95a4aa;
+  --steel-2: #5a6a71;
+  --steel-3: #26323a;
+  --sheen: linear-gradient(118deg, #2c3a42 0%, #5c6e77 38%, #a9bcc3 52%, #47565e 70%, #2a363d 100%);
+  --critical: #ff6a5c;   --critical-soft: #2c1210;  --critical-text: #ff9f94;  --critical-on: #1a0503;
+  --high: #ff9447;       --high-soft: #2b1909;      --high-text: #ffbb85;
+  --medium: #f0c34a;     --medium-soft: #272008;    --medium-text: #f5d684;
+  --low: #8d9aa3;        --low-soft: #141b20;       --low-text: #bcc6cc;
+  --pass: #46d98a;       --pass-soft: #0b2418;      --pass-text: #86e6b1;
+  --untested: #85919a;   --untested-soft: #11181c;
+  /* Aurora field (Nocturne): turquoise key, spectral emerald, restrained violet, ice specular */
+  --aurora-a: #2fe3d0;
+  --aurora-b: #2ee59a;
+  --aurora-c: #7b6cff;
+  --aurora-d: #a5f3ff;
+  --aurora-iris: #ff9ed8;
+  --aurora-intensity: 1;
+  --aurora-floor: 0;           /* dark uses a ceiling instead: see --aurora-ceiling */
+  --aurora-ceiling: 0.06;      /* max field luminance behind body text (keeps ink-2 >= 4.5:1) */
+  --spectral-1: #ff5d7e; --spectral-2: #ffbd5a; --spectral-3: #7cf0b0; --spectral-4: #3ee8d6; --spectral-5: #8a7bff;
   --spectral: linear-gradient(90deg, var(--spectral-1), var(--spectral-2), var(--spectral-3), var(--spectral-4), var(--spectral-5));
-  --fracture: #edeae3;
+  --iridescent: linear-gradient(115deg, #3ee8d6 0%, #6f8bff 32%, #d58cff 52%, #46e6a0 76%, #3ee8d6 100%);
+  --fracture: #eaf2f2;
   --fracture-hot: var(--critical);
   --beam: var(--accent);
-  --beam-glow: rgb(46 230 243 / 0.32);
-  --field-ink: rgb(237 234 227 / 0.7);
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.45);
-  --shadow-md: 0 8px 22px -8px rgb(0 0 0 / 0.7), 0 1px 2px rgb(0 0 0 / 0.45);
-  --shadow-lg: 0 30px 60px -14px rgb(0 0 0 / 0.75), 0 2px 6px rgb(0 0 0 / 0.45);
-  --grid-line: rgb(237 234 227 / 0.06);
+  --beam-glow: rgb(62 232 214 / 0.34);
+  --field-ink: rgb(234 242 242 / 0.7);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.5);
+  --shadow-md: 0 12px 28px -12px rgb(0 0 0 / 0.8), 0 2px 6px -2px rgb(0 0 0 / 0.5);
+  --shadow-lg: 0 36px 72px -24px rgb(0 0 0 / 0.85), 0 0 48px -20px rgb(47 227 208 / 0.12), 0 2px 6px rgb(0 0 0 / 0.5);
+  --grid-line: rgb(234 242 242 / 0.06);
+  --glow-accent: rgb(62 232 214 / 0.26);
+  --glow-soft: rgb(47 227 208 / 0.10);
+  --lg-tint-clear: rgb(255 255 255 / 0.035);
+  --lg-tint-frost: rgb(11 18 23 / 0.60);
+  --lg-tint-smoke: rgb(2 5 7 / 0.74);
+  --lg-tint-optical: rgb(255 255 255 / 0.015);
+  --lg-ink-smoke: #eaf2f2;
+  --lg-sheen: rgb(200 255 248 / 0.07);
+  --lg-rim-hi: rgb(220 255 250 / 0.32);
+  --lg-rim-lo: rgb(0 0 0 / 0.55);
+  --lg-hairline: rgb(190 240 235 / 0.10);
+  --lg-inner: rgb(0 0 0 / 0.55);
+  --lg-inner-hi: rgb(160 255 240 / 0.10);
+  --lg-spec: rgb(215 255 250 / 0.30);
+  --lg-edge: linear-gradient(140deg, rgb(225 255 252 / 0.55) 0%, rgb(160 240 230 / 0.10) 26%, rgb(120 110 255 / 0.06) 58%, rgb(170 255 240 / 0.30) 100%);
+  --lg-edge-iris: conic-gradient(from var(--lg-angle, 210deg), #3ee8d6, #5f7dff, #c77dff, #ff9ed8, #46e6a0, #3ee8d6);
+  --lg-drop: 0 24px 48px -24px rgb(0 0 0 / 0.9), 0 0 36px -18px rgb(47 227 208 / 0.16);
+  --lg-blur-frost: 24px;
+  --lg-blur-clear: 6px;
+  --lg-saturate: 1.7;
+  --lg-brightness: 1.1;
+  --scope-glow: radial-gradient(120% 80% at 80% 0%, rgb(47 227 208 / 0.08), transparent 60%), radial-gradient(90% 70% at 0% 100%, rgb(123 108 255 / 0.06), transparent 60%);
+  --display-wght: 0;
 }
 
-/* Scoped themes: any element with data-theme gets that theme's variables, so a Graphite act can sit inside a
-   Paper page (and the style guide can show both side by side). */
-:where([data-theme]):not(:root) { background-color: var(--bg); color: var(--text); }
+/* Section palettes. A section with data-aurora="<name>" retints the stage's field while it is the active
+   section (the stage reads the four --aurora-* variables from the element). Values are per theme. */
+[data-aurora="scan"] { --aurora-a: #3ee8f0; --aurora-b: #2fe3d0; --aurora-c: #6f8bff; --aurora-d: #c8fbff; }
+[data-aurora="fault"] { --aurora-a: #2fe3d0; --aurora-b: #ff9447; --aurora-c: #9b6cff; --aurora-d: #ffd2c4; }
+[data-aurora="evidence"] { --aurora-a: #6f8bff; --aurora-b: #2fe3d0; --aurora-c: #c77dff; --aurora-d: #dfe6ff; }
+[data-aurora="monitor"] { --aurora-a: #2ee59a; --aurora-b: #2fe3d0; --aurora-c: #4f7dff; --aurora-d: #c9ffe6; }
+[data-aurora="symbol"] { --aurora-a: #3ee8d6; --aurora-b: #c77dff; --aurora-c: #ff9ed8; --aurora-d: #ffffff; }
+[data-aurora="quiet"] { --aurora-a: #1f9f95; --aurora-b: #1a8f6a; --aurora-c: #4b4499; --aurora-d: #7fbcc6; }
+:root[data-theme="light"] [data-aurora="scan"], [data-theme="light"][data-aurora="scan"] { --aurora-a: #16c6d6; --aurora-b: #19c9bc; --aurora-c: #7f9bf8; --aurora-d: #bfe9ff; }
+:root[data-theme="light"] [data-aurora="fault"], [data-theme="light"][data-aurora="fault"] { --aurora-a: #19c9bc; --aurora-b: #f0a46a; --aurora-c: #a58cf4; --aurora-d: #ffd8cc; }
+:root[data-theme="light"] [data-aurora="evidence"], [data-theme="light"][data-aurora="evidence"] { --aurora-a: #8fa2f8; --aurora-b: #19c9bc; --aurora-c: #d49cf0; --aurora-d: #e3e9ff; }
+:root[data-theme="light"] [data-aurora="monitor"], [data-theme="light"][data-aurora="monitor"] { --aurora-a: #13b98a; --aurora-b: #19c9bc; --aurora-c: #7fa0f8; --aurora-d: #d2f7e6; }
+:root[data-theme="light"] [data-aurora="symbol"], [data-theme="light"][data-aurora="symbol"] { --aurora-a: #19c9bc; --aurora-b: #c79af2; --aurora-c: #f2a7d6; --aurora-d: #ffffff; }
+:root[data-theme="light"] [data-aurora="quiet"], [data-theme="light"][data-aurora="quiet"] { --aurora-a: #8fd8d1; --aurora-b: #9cd9c0; --aurora-c: #b9b3ee; --aurora-d: #d6ecf5; }
+
+/* Scoped themes: any element with data-theme gets that theme's variables, so a Nocturne act can sit inside a
+   Pearl page (and the style guide can show both side by side). Scoped blocks are opaque (the page's field may
+   be the other theme) but never flat: they carry their own static glow. */
+:where([data-theme]):not(:root) { background-color: var(--bg); background-image: var(--scope-glow); color: var(--text); }
 
 @theme inline {
   /* Surfaces, lines, ink (names are a stable contract: other modules use them) */
   --color-bg: var(--bg);
+  --color-bg-deep: var(--bg-deep);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-surface-3: var(--surface-3);
@@ -132,10 +229,14 @@
   --color-low: var(--low);           --color-low-soft: var(--low-soft);           --color-low-ink: var(--low-text);
   --color-pass: var(--pass);         --color-pass-soft: var(--pass-soft);         --color-pass-ink: var(--pass-text);
   --color-untested: var(--untested); --color-untested-soft: var(--untested-soft);
+  /* Aurora (illumination only: glows, edges, the field. Never body text.) */
+  --color-aurora-a: var(--aurora-a); --color-aurora-b: var(--aurora-b); --color-aurora-c: var(--aurora-c);
+  --color-aurora-d: var(--aurora-d); --color-aurora-iris: var(--aurora-iris);
+  --color-lg-ink-smoke: var(--lg-ink-smoke);
 
   /* Type families */
   --font-sans: var(--font-instrument), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: var(--font-archivo), var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-mona), var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-martian), ui-monospace, "SF Mono", Menlo, monospace;
 
   /* Dense, fixed product scale (px): 11 12 13 14 16 20 24 32 44 60. Used by the app and report. */
@@ -162,10 +263,11 @@
   --container-content: 75rem;  /* 1200: app pages, reports */
   --container-prose: 40rem;    /* long-form reading measure */
   --spacing-gutter: clamp(1.25rem, 0.6rem + 3vw, 4rem);
-  --spacing-section: clamp(5rem, 3rem + 9vw, 11rem);
+  --spacing-section: clamp(4.5rem, 2.75rem + 7vw, 9rem);
 
-  /* Shape: crisp, instrument-like. Never rounded-full on rectangles. */
-  --radius-xs: 2px; --radius-sm: 3px; --radius-md: 4px; --radius-lg: 6px; --radius-xl: 10px;
+  /* Shape: optical, continuous curvature. App/report keep the small radii; glass uses 2xl/3xl/capsule. */
+  --radius-xs: 3px; --radius-sm: 5px; --radius-md: 8px; --radius-lg: 12px; --radius-xl: 16px;
+  --radius-2xl: 22px; --radius-3xl: 30px; --radius-capsule: 9999px;
   --shadow-sm: var(--shadow-sm); --shadow-md: var(--shadow-md); --shadow-lg: var(--shadow-lg);
 
   /* Easing (names mirror src/lib/motion.ts EASE) */
@@ -174,6 +276,8 @@
   --ease-reconstruct: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-fracture: cubic-bezier(0.7, 0, 0.84, 0);
   --ease-settle: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-liquid: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-lumen: cubic-bezier(0.45, 0, 0.2, 1);
 
   --animate-fade-in: fade-in var(--dur-base) var(--ease-standard) both;
   --animate-rise: rise var(--dur-base) var(--ease-standard) both;
@@ -182,6 +286,7 @@
   --animate-beam: beam-sweep 2.4s var(--ease-settle) infinite;
   --animate-live: live 1.8s var(--ease-settle) infinite;
   --animate-slip: slip var(--dur-slow) var(--ease-standard) both;
+  --animate-lumen: lumen 7s var(--ease-lumen) infinite;
 }
 
 @keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
@@ -192,7 +297,11 @@
 @keyframes live { 0%, 100% { opacity: 1 } 50% { opacity: 0.35 } }
 @keyframes slip { 0% { transform: translateY(0) } 35% { transform: translateY(var(--slip, 2px)) } 100% { transform: translateY(0) } }
 @keyframes crack-draw { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
-@keyframes lm-beam { from { transform: translateX(0) } to { transform: translateX(34px) } }
+@keyframes lumen { 0% { background-position: 120% 0 } 55%, 100% { background-position: -40% 0 } }
+@keyframes lm-trace { from { stroke-dashoffset: 1 } to { stroke-dashoffset: -1 } }
+@keyframes lm-sweep { to { transform: rotate(360deg) } }
+@keyframes stage-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes poster-drift { 0% { transform: translate3d(-1.5%, 0, 0) scale(1.04) } 100% { transform: translate3d(1.5%, -1%, 0) scale(1.06) } }
 
 @layer base {
   html {
@@ -203,6 +312,7 @@
     text-rendering: optimizeLegibility;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    background-color: var(--bg);
   }
   body { background: var(--bg); color: var(--text); font-size: 0.875rem; line-height: 1.375rem; }
   h1, h2, h3, h4 { letter-spacing: -0.012em; font-weight: 600; text-wrap: balance; }
@@ -221,51 +331,151 @@
 }
 
 @layer components {
-  /* ---------- Type ---------- */
-  /* Display: Archivo Expanded. Headlines only; never body text, never all-caps. */
-  .display { font-family: var(--font-display); font-stretch: 125%; font-weight: 640; letter-spacing: -0.035em; line-height: 0.98; text-wrap: balance; }
-  .display-xl { font-family: var(--font-display); font-stretch: 125%; font-weight: 660; font-size: var(--text-display-xl); line-height: 0.94; letter-spacing: -0.045em; text-wrap: balance; }
-  .display-l { font-family: var(--font-display); font-stretch: 125%; font-weight: 640; font-size: var(--text-display-l); line-height: 0.98; letter-spacing: -0.04em; text-wrap: balance; }
-  .display-m { font-family: var(--font-display); font-stretch: 118%; font-weight: 620; font-size: var(--text-display-m); line-height: 1.02; letter-spacing: -0.03em; text-wrap: balance; }
-  .display-s { font-family: var(--font-display); font-stretch: 112%; font-weight: 600; font-size: var(--text-display-s); line-height: 1.08; letter-spacing: -0.022em; text-wrap: balance; }
-  /* App page titles and large numerals: display face, narrower stretch */
-  .title { font-family: var(--font-display); font-stretch: 112%; font-weight: 600; letter-spacing: -0.02em; }
-  .numeral { font-family: var(--font-display); font-stretch: 112%; font-weight: 560; letter-spacing: -0.04em; font-variant-numeric: tabular-nums lining-nums; }
+  /* ---------- Type ----------
+     Display: Mona Sans (variable wdth 75-125, wght 200-900). Luminous, light weights at large sizes; the
+     weight steps up as size steps down. --display-wght compensates irradiation per theme (Pearl +20). */
+  .display { font-family: var(--font-display); font-stretch: 112%; font-weight: calc(400 + var(--display-wght)); letter-spacing: -0.035em; line-height: 0.98; text-wrap: balance; }
+  .display-xl { font-family: var(--font-display); font-stretch: 112%; font-weight: calc(360 + var(--display-wght)); font-size: var(--text-display-xl); line-height: 0.95; letter-spacing: -0.042em; text-wrap: balance; }
+  .display-l { font-family: var(--font-display); font-stretch: 112%; font-weight: calc(380 + var(--display-wght)); font-size: var(--text-display-l); line-height: 0.98; letter-spacing: -0.038em; text-wrap: balance; }
+  .display-m { font-family: var(--font-display); font-stretch: 110%; font-weight: calc(440 + var(--display-wght)); font-size: var(--text-display-m); line-height: 1.03; letter-spacing: -0.03em; text-wrap: balance; }
+  .display-s { font-family: var(--font-display); font-stretch: 106%; font-weight: calc(520 + var(--display-wght)); font-size: var(--text-display-s); line-height: 1.1; letter-spacing: -0.02em; text-wrap: balance; }
+  /* App page titles and large numerals: display face, narrower stretch, firmer weight */
+  .title { font-family: var(--font-display); font-stretch: 106%; font-weight: 580; letter-spacing: -0.02em; }
+  .numeral { font-family: var(--font-display); font-stretch: 104%; font-weight: 500; letter-spacing: -0.035em; font-variant-numeric: tabular-nums lining-nums; }
   .lede { font-size: var(--text-lede); line-height: 1.42; color: var(--text-2); letter-spacing: -0.006em; }
   .body-lg { font-size: var(--text-body-lg); line-height: 1.6; color: var(--text-2); }
-  /* Small text label in the text face. (.eyebrow is kept for old code and now renders the same; do not
-     put a label above every heading.) */
+  /* Small text label in the text face. (.eyebrow is kept for old code and renders the same; do not put a
+     label above every heading.) */
   .label, .eyebrow { font-family: var(--font-sans); font-size: 0.75rem; line-height: 1.125rem; font-weight: 550; letter-spacing: 0; text-transform: none; color: var(--text-3); }
   /* Mono: diagnostics only (URLs, selectors, HTTP statuses, timestamps, measurements). */
   .mono { font-family: var(--font-mono); font-stretch: 87.5%; font-weight: 420; font-feature-settings: "zero"; letter-spacing: -0.02em; }
   .diag { font-family: var(--font-mono); font-stretch: 87.5%; font-weight: 420; font-size: 0.6875rem; line-height: 1rem; letter-spacing: -0.01em; color: var(--text-2); font-variant-numeric: tabular-nums; }
 
+  /* Luminous ink (marketing display only, one phrase per view, never body text, never the app/report).
+     .ink-aurora: the aurora caught inside the letters (static). Contrast: every stop is >= 4.5:1 on its theme.
+     .ink-lumen: a band of light travels across a heading every few seconds (static under reduced motion). */
+  .ink-aurora { background: linear-gradient(100deg, var(--text) 0%, color-mix(in oklab, var(--aurora-a) 70%, var(--text)) 38%, color-mix(in oklab, var(--aurora-b) 55%, var(--text)) 62%, color-mix(in oklab, var(--aurora-c) 45%, var(--text)) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+  :root[data-theme="light"] .ink-aurora, [data-theme="light"] .ink-aurora { background-image: linear-gradient(100deg, var(--text) 0%, #00675f 40%, #0b6a4c 64%, #4a3fb0 100%); }
+  .ink-lumen { background: linear-gradient(100deg, var(--text) 0 40%, color-mix(in oklab, var(--aurora-d) 75%, var(--text)) 48%, var(--text) 56% 100%); background-size: 250% 100%; background-position: 120% 0; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; animation: lumen 7s var(--ease-lumen) 1.2s infinite; }
+  :root[data-theme="light"] .ink-lumen, [data-theme="light"] .ink-lumen { background-image: linear-gradient(100deg, var(--text) 0 40%, #2a7d84 48%, var(--text) 56% 100%); }
+  @media (prefers-reduced-motion: reduce) { .ink-lumen { animation: none; background-position: 0 0; } }
+  @media (forced-colors: active) { .ink-aurora, .ink-lumen { background: none; color: CanvasText; -webkit-text-fill-color: CanvasText; } }
+
   /* ---------- Texture (rare, intentional) ---------- */
   /* Deprecated: the graph-paper background is retired. Kept as a no-op so old markup does not break. */
   .paper-grid { background-image: none; }
-  /* Strata: fine horizontal lines, the Fault Field's static fallback. Not a page background. */
+  /* Strata: fine horizontal lines. Kept for the legacy Fault Field fallback. Not a page background. */
   .strata { background-image: repeating-linear-gradient(180deg, var(--grid-line) 0 1px, transparent 1px 7px); }
   .sheen { background: var(--sheen); }
+  /* Fine cinematic grain (static SVG noise). The stage already adds grain behind content; use this only on
+     opaque surfaces that sit above the stage and should not look like flat plastic (scoped acts, dialogs). */
+  .grain { position: relative; }
+  .grain::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background-image: var(--grain-noise); background-size: 180px 180px; opacity: 0.06; mix-blend-mode: overlay; }
+  :root[data-theme="light"] .grain::after, [data-theme="light"] .grain::after { opacity: 0.08; mix-blend-mode: multiply; }
+
+  /* Soft illumination behind important content (an interactive surface, the scan form, a selected plan).
+     Light, not a blob: two offset radial falloffs in the section's aurora colours, below the content.
+     Budget: at most two per viewport. Set --glow-x/--glow-y to aim it. */
+  .aurora-glow { position: relative; isolation: isolate; }
+  .aurora-glow::before { content: ""; position: absolute; inset: -20% -12%; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(48% 42% at var(--glow-x, 50%) var(--glow-y, 45%), color-mix(in oklab, var(--aurora-a) 24%, transparent), transparent 70%),
+      radial-gradient(36% 34% at calc(var(--glow-x, 50%) + 16%) calc(var(--glow-y, 45%) + 14%), color-mix(in oklab, var(--aurora-c) 14%, transparent), transparent 72%);
+    filter: blur(18px); opacity: var(--glow-o, 0.9); }
+  :root[data-theme="light"] .aurora-glow::before, [data-theme="light"] .aurora-glow::before { opacity: calc(var(--glow-o, 0.9) * 0.7); }
+
+  /* ---------- Liquid Glass: the CSS tier of the materials (docs/LIQUID_AURORA.md section 5) ----------
+     This is the baseline every browser gets. The Liquid Glass engine enhances it per component (SVG
+     displacement refraction in Chromium, WebGL lenses for hero objects) and drives --lg-x/--lg-y (specular
+     position, from the pointer) and --lg-angle (iridescent edge). Without the engine the material still
+     reads as glass: light enters from the top edge, the rim catches the key light, the body has thickness
+     (internal shadow), the edge reflects, and the drop shadow is coloured by the environment.
+     Uses ::before (specular) and ::after (edge reflection). Components that need their own pseudo-elements
+     wrap the content instead. */
+  .lg {
+    --lg-x: 28%; --lg-y: -10%;
+    --lg-tint: var(--lg-tint-frost); --lg-blur: var(--lg-blur-frost); --lg-spec-o: 1;
+    position: relative; isolation: isolate;
+    border-radius: var(--lg-radius, var(--radius-2xl));
+    background: linear-gradient(180deg, var(--lg-sheen), transparent 46%), var(--lg-tint);
+    -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness));
+    backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(var(--lg-brightness));
+    box-shadow:
+      inset 0 1px 0 0 var(--lg-rim-hi),
+      inset 0 -1px 0 0 var(--lg-rim-lo),
+      inset 0 0 0 1px var(--lg-hairline),
+      inset 0 -14px 24px -18px var(--lg-inner),
+      inset 0 16px 22px -20px var(--lg-inner-hi),
+      var(--lg-drop);
+  }
+  .lg::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+    background: radial-gradient(90% 70% at var(--lg-x) var(--lg-y), var(--lg-spec), transparent 52%);
+    opacity: var(--lg-spec-o); transition: opacity var(--dur-slow) var(--ease-standard); }
+  .lg::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; padding: 1px;
+    background: var(--lg-edge);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude; }
+  /* Clear liquid: controls floating over visually rich backgrounds (nav capsule over the hero, icon buttons,
+     segmented controls). Text only >= 14 px / 560 and only where the stage keeps the backdrop dark/pale. */
+  .lg-clear { --lg-tint: var(--lg-tint-clear); --lg-blur: var(--lg-blur-clear); }
+  /* Frosted liquid: the default for anything carrying text (menus, popovers, tooltips, nav when content
+     scrolls behind, cards for important product experiences). */
+  .lg-frost { --lg-tint: var(--lg-tint-frost); --lg-blur: var(--lg-blur-frost); }
+  /* Dark smoked: highest contrast, carries light text in BOTH themes (toasts, the scan console, the primary
+     action in Pearl, dialogs over busy scenes). */
+  .lg-smoke { --lg-tint: var(--lg-tint-smoke); --lg-blur: 18px; --lg-spec-o: 0.6; color: var(--lg-ink-smoke);
+    --lg-sheen: rgb(255 255 255 / 0.06); --lg-rim-hi: rgb(225 255 250 / 0.28); --lg-hairline: rgb(200 245 240 / 0.12); --lg-spec: rgb(215 255 250 / 0.22); }
+  /* Iridescent: frosted body + a spectral edge that turns with --lg-angle. Selection and the one signature
+     action per view (pricing selected plan, the scan button rim). Never more than one per viewport. */
+  .lg-iris { --lg-tint: var(--lg-tint-frost); --lg-blur: var(--lg-blur-frost); }
+  .lg-iris::after { background: var(--lg-edge-iris); padding: 1.25px; opacity: 0.85; }
+  /* Optical: almost no tint and no frost, a crisp rim and a strong specular. Lenses (evidence magnifier,
+     screenshot zoom), the scan input's lens edge, interactive demos. The engine adds refraction; never text
+     directly on it. */
+  .lg-optical { --lg-tint: var(--lg-tint-optical); --lg-blur: 0px; --lg-spec-o: 1.2; }
+  .lg-optical::after { padding: 1.5px; }
+  /* Shapes */
+  .lg-capsule { --lg-radius: var(--radius-capsule); }
+  .lg-round { --lg-radius: var(--radius-3xl); }
+
+  /* Fallbacks: no backdrop-filter (old browsers), reduced transparency, more contrast, forced colours. */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .lg-frost, .lg-iris, .lg:not(.lg-clear):not(.lg-optical) { --lg-tint: color-mix(in oklab, var(--surface) 94%, transparent); }
+    .lg-clear { --lg-tint: color-mix(in oklab, var(--surface) 70%, transparent); }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .lg, .lg-clear, .lg-frost, .lg-iris { --lg-tint: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .lg-smoke { --lg-tint: #0a1418; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+  @media (prefers-contrast: more) {
+    .lg { --lg-tint: var(--surface); --lg-hairline: var(--border-strong); }
+    .lg-smoke { --lg-tint: #05090b; }
+  }
+  @media (forced-colors: active) {
+    .lg { background: Canvas; border: 1px solid CanvasText; box-shadow: none; }
+    .lg::before, .lg::after { display: none; }
+  }
 
   /* ---------- Structure ---------- */
   .hairline-b { box-shadow: inset 0 -1px 0 var(--border); }
   .rule { border: 0; border-top: 1px solid var(--border); }
   .rule-strong { border: 0; border-top: 1px solid var(--border-strong); }
-  .skip-link { position: fixed; left: 1rem; top: 0.75rem; z-index: 100; transform: translateY(-200%); opacity: 0; background: var(--inverse); color: var(--inverse-text); padding: 0.625rem 0.875rem; font-size: 0.8125rem; font-weight: 600; border-radius: var(--radius-md); transition: transform var(--dur-quick) var(--ease-standard); }
+  /* A rule made of light: fades in from both ends, brightest where the key light falls (marketing). */
+  .rule-light { border: 0; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--aurora-a) 55%, var(--border)) 30%, color-mix(in oklab, var(--aurora-d) 40%, var(--border)) 52%, var(--border) 80%, transparent); }
+  .skip-link { position: fixed; left: 1rem; top: 0.75rem; z-index: 100; transform: translateY(-200%); opacity: 0; background: var(--inverse); color: var(--inverse-text); padding: 0.625rem 0.875rem; font-size: 0.8125rem; font-weight: 600; border-radius: var(--radius-capsule); transition: transform var(--dur-quick) var(--ease-standard); }
   .skip-link:focus-visible, .skip-link:focus { transform: none; opacity: 1; outline: 2px solid var(--accent); outline-offset: 2px; }
 
-  /* Loading: a beam passes over the placeholder (same idea as the scan). */
-  .skeleton { border-radius: var(--radius-sm); background-color: var(--surface-2); background-image: linear-gradient(100deg, transparent 30%, color-mix(in oklab, var(--surface-3) 80%, var(--accent) 6%) 48%, transparent 66%); background-size: 260% 100%; animation: shimmer 1.6s linear infinite; }
+  /* Loading: light passes over the placeholder (same idea as the scan). */
+  .skeleton { border-radius: var(--radius-sm); background-color: var(--surface-2); background-image: linear-gradient(100deg, transparent 30%, color-mix(in oklab, var(--surface-3) 80%, var(--accent) 8%) 48%, transparent 66%); background-size: 260% 100%; animation: shimmer 1.6s linear infinite; }
 
-  /* Live indicator: a beam-coloured dot that breathes while a scan runs */
-  .live-dot { display: inline-block; width: 6px; height: 6px; border-radius: 9999px; background: var(--accent); box-shadow: 0 0 0 3px var(--beam-glow); animation: live 1.8s var(--ease-settle) infinite; }
-  /* Indeterminate beam: a short segment sweeping along a 1px track (never a fake percentage) */
+  /* Live indicator: a turquoise dot that breathes while a scan runs */
+  .live-dot { display: inline-block; width: 6px; height: 6px; border-radius: 9999px; background: var(--accent); box-shadow: 0 0 0 3px var(--beam-glow), 0 0 10px 1px var(--glow-accent); animation: live 1.8s var(--ease-settle) infinite; }
+  /* Indeterminate beam: a short segment of light sweeping along a 1px track (never a fake percentage) */
   .beam-track { position: relative; overflow: hidden; height: 1px; background: var(--border); }
-  .beam-track::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 25%; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: beam-sweep 2.4s var(--ease-settle) infinite; }
+  .beam-track::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 25%; background: linear-gradient(90deg, transparent, var(--accent), transparent); box-shadow: 0 0 8px var(--glow-accent); animation: beam-sweep 2.4s var(--ease-settle) infinite; }
 
-  /* ---------- Buttons: fault micro-interaction ----------
-     Hover: a beam inspects the lower edge. Press: a hairline fault enters from both edges (never across
-     the label) and the face slips 1px. */
+  /* ---------- Buttons (legacy micro-interaction, kept until the Liquid Glass engine ships GlassButton) ----------
+     Hover: light inspects the lower edge. Press: a hairline fault enters from both edges and the face slips 1px. */
   .btn-fault { position: relative; overflow: hidden; isolation: isolate; }
   .btn-fault::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; transition: transform var(--dur-slow) var(--ease-reconstruct); pointer-events: none; }
   .btn-fault::before { content: ""; position: absolute; top: -2px; bottom: -2px; left: 71%; width: 1.5px; background: linear-gradient(180deg, var(--accent) 0 30%, transparent 30% 70%, var(--accent) 70% 100%); transform: skewX(-16deg) scaleY(0); transform-origin: 50% 0; transition: transform var(--dur-quick) var(--ease-fracture); pointer-events: none; z-index: 1; }
@@ -275,17 +485,21 @@
   .btn-fault[data-tone="accent"]::after { background: var(--accent-on); }
   .btn-fault[data-tone="accent"]::before { background: linear-gradient(180deg, var(--accent-on) 0 30%, transparent 30% 70%, var(--accent-on) 70% 100%); }
 
-  /* ---------- Logo mark states (src/components/brand/logo.tsx) ---------- */
-  .logo-mark .lm-r { transform: translate(-1.125px, 4.5px); transition: transform var(--dur-slow) var(--ease-reconstruct); }
-  .logo-mark[data-state="aligned"] .lm-r, .logo-mark[data-state="scanning"] .lm-r, .group:hover .logo-mark[data-state="idle"] .lm-r, .group:focus-visible .logo-mark[data-state="idle"] .lm-r { transform: translate(0, 0); }
-  .logo-mark[data-state="found"] .lm-r { transform: translate(-1.75px, 7px); transition: transform 260ms var(--ease-fracture); }
-  .logo-mark .lm-crack { opacity: 0; transition: opacity var(--dur-base) var(--ease-standard); }
-  .logo-mark[data-state="found"] .lm-crack { opacity: 1; }
-  .logo-mark .lm-beam { opacity: 0; }
-  .logo-mark[data-state="scanning"] .lm-beam { opacity: 1; animation: lm-beam 1.6s var(--ease-settle) infinite alternate; }
+  /* ---------- Nullora symbol states (src/components/brand/logo.tsx) ----------
+     idle: still. aligned / hover on a .group parent: one pulse of light runs along the ribbon.
+     scanning: light loops along the ribbon and a sweep turns around the ring. found: a short arc of the ring
+     turns critical and the ribbon dims (a disturbance in the field). */
+  .logo-mark .lm-trace { stroke-dasharray: 0.16 1.2; stroke-dashoffset: 1; opacity: 0; }
+  .group:hover .logo-mark[data-state="idle"] .lm-trace, .group:focus-visible .logo-mark[data-state="idle"] .lm-trace, .logo-mark[data-state="aligned"] .lm-trace { opacity: 1; animation: lm-trace 1.1s var(--ease-lumen) 1 both; }
+  .logo-mark[data-state="scanning"] .lm-trace { opacity: 1; animation: lm-trace 1.6s linear infinite; }
+  .logo-mark .lm-sweep { opacity: 0; transform-origin: 16px 16px; }
+  .logo-mark[data-state="scanning"] .lm-sweep { opacity: 1; animation: lm-sweep 2.4s linear infinite; }
+  .logo-mark .lm-fault { opacity: 0; transition: opacity var(--dur-base) var(--ease-standard); }
+  .logo-mark[data-state="found"] .lm-fault { opacity: 1; }
+  .logo-mark[data-state="found"] .lm-ribbon { opacity: 0.7; transition: opacity var(--dur-base); }
   @media (prefers-reduced-motion: reduce) {
-    .logo-mark .lm-r { transition: none; }
-    .logo-mark[data-state="scanning"] .lm-beam { animation: none; transform: translateX(10px); }
+    .logo-mark .lm-trace, .logo-mark .lm-sweep { animation: none !important; }
+    .logo-mark[data-state="scanning"] .lm-trace { stroke-dasharray: none; opacity: 0.6; }
   }
 
   /* ---------- Data tables ---------- */
@@ -299,7 +513,7 @@
   /* ---------- Long-form text (legal, docs pages) ---------- */
   .prose-fl { max-width: 40rem; font-size: 1rem; line-height: 1.65; color: var(--text-2); }
   .prose-fl > * + * { margin-top: 1em; }
-  .prose-fl h2 { font-family: var(--font-display); font-stretch: 112%; font-size: 1.5rem; line-height: 1.15; color: var(--text); margin-top: 2.25em; letter-spacing: -0.02em; }
+  .prose-fl h2 { font-family: var(--font-display); font-stretch: 108%; font-weight: 500; font-size: 1.5rem; line-height: 1.15; color: var(--text); margin-top: 2.25em; letter-spacing: -0.02em; }
   .prose-fl h3 { font-size: 1.0625rem; color: var(--text); margin-top: 1.75em; }
   .prose-fl a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
   .prose-fl code { font-family: var(--font-mono); font-size: 0.85em; background: var(--surface-2); padding: 0.1em 0.3em; border-radius: var(--radius-xs); }
@@ -307,7 +521,7 @@
   .prose-fl li { padding-left: 1.25em; position: relative; }
   .prose-fl li::before { content: ""; position: absolute; left: 0; top: 0.8em; width: 0.6em; height: 1px; background: var(--border-strong); }
 
-  /* Inline text link with a beam underline on hover */
+  /* Inline text link with a light underline on hover */
   .link { color: var(--accent-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in oklab, var(--accent-text) 45%, transparent); transition: text-decoration-color var(--dur-quick); }
   .link:hover { text-decoration-color: currentColor; }
 
@@ -319,6 +533,29 @@
     }
   }
 }
+
+/* ---------- The Stage (src/components/stage) ----------
+   One fixed layer behind all content: poster (CSS/SVG aurora, server-rendered, always present) -> WebGL canvas
+   (fades in after its first frame) -> grain. z-index -1 on a direct child of <body>: painted above the root
+   background, below every in-flow element. Never intercepts input. */
+:root { --grain-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 1.6 -0.3'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.stage { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; isolation: isolate; contain: strict; }
+.stage-poster, .stage-canvas, .stage-grain { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage-poster { background: radial-gradient(140% 90% at 50% 120%, var(--bg-deep), transparent 60%), var(--bg); }
+.stage-poster svg { position: absolute; inset: -6%; width: 112%; height: 112%; }
+.stage-poster .sp-curtain { mix-blend-mode: screen; }
+:root[data-theme="light"] .stage-poster .sp-curtain { mix-blend-mode: multiply; }
+:root[data-theme="light"] .stage-poster { --sp-o1: 0.30; --sp-o2: 0.22; --sp-o3: 0.16; --sp-edge: 0.30; --sp-o4: 0.30; }
+.stage[data-mode="calm"] .stage-poster svg { opacity: 0.55; }
+@media (prefers-reduced-motion: no-preference) {
+  .stage:not([data-ready]) .stage-poster svg { animation: poster-drift 26s var(--ease-settle) infinite alternate; }
+}
+.stage-canvas { display: block; opacity: 0; transition: opacity 900ms var(--ease-standard); }
+.stage[data-ready] .stage-canvas { opacity: 1; }
+.stage-grain { background-image: var(--grain-noise); background-size: 180px 180px; opacity: 0.07; mix-blend-mode: overlay; }
+:root[data-theme="light"] .stage-grain { opacity: 0.09; mix-blend-mode: multiply; }
+.stage[data-mode="off"] .stage-canvas { display: none; }
+@media print { .stage { display: none; } }
 
 /* TextReveal: hidden only between hydration and the split (needs JS, flagged by the theme script).
    Fail-safe: visible after 3 s even if the script never runs. */

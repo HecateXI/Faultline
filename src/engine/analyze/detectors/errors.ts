@@ -101,6 +101,9 @@ function deadImportantControls(p: PageSnapshot): Array<{ viewport: Viewport; con
 }
 
 function sourceOf(message: string): string | undefined {
+  // The collector appends the script location of the first stack frame as "    at <url>:<line>:<col>".
+  const frame = /\n\s*at\s+\(?(https?:\/\/[^\s()'"]+?)(?::\d+){1,2}\)?\s*$/m.exec(message);
+  if (frame) return frame[1];
   const m = /(https?:\/\/[^\s)'"]+?)(?::\d+){1,2}(?=[\s)]|$)/.exec(message) ?? /(https?:\/\/[^\s)'"]+)/.exec(message);
   return m ? m[1] : undefined;
 }
@@ -133,18 +136,23 @@ function scriptErrorCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraf
     const h = withDead?.h ?? hits.find((x) => x.page === ctx.home) ?? hits[0]!;
     const dead = withDead?.dead[0];
     const third = h.sourceUrl && !ctx.isInternal(h.sourceUrl) ? hostOf(h.sourceUrl) : null;
+    // The site's own code (a script file on the site, or a script written into the page) crashed: that is a
+    // defect we observed directly, whatever its visible effect. Errors from third-party services, or whose
+    // origin the browser did not report, stay suspected.
+    const ownCode = !!h.sourceUrl && ctx.isInternal(h.sourceUrl);
+    const keyPage = ERROR_CRITICAL_TYPES.includes(h.page.pageType);
     own.push({
       checkKey: 'errors.console_errors', category: 'errors', fingerprintParts: ['errors.console_errors', sig],
-      severity: dead ? 'high' : 'medium', confidence: dead ? 'confirmed' : 'suspected',
+      severity: dead ? 'high' : ownCode ? (keyPage ? 'medium' : 'low') : 'low', confidence: dead || ownCode ? 'confirmed' : 'suspected',
       title: dead
         ? `A script crashes on ${placeOf(h.page)} and ${q(dead.control.text || 'a button', 40)} appears to do nothing`
         : `A script on ${pages.length > 1 ? `${pages.length} pages` : placeOf(h.page)} stops with an error while loading`,
-      explanation: `While loading ${listUrls(pages)} the browser reported an uncaught script error: ${q(h.message, 160)}${third ? ` (from ${third}, a third-party service)` : ''}. ${dead
+      explanation: `While loading ${listUrls(pages)} the browser reported an uncaught script error: ${q(h.message, 160)}${third ? ` (from ${third}, a third-party service)` : ownCode ? ` (in your site's own code, ${shortUrl(h.sourceUrl!)})` : ''}. ${dead
         ? `On the same page the control ${q(dead.control.text || dead.control.selector, 60)} has no destination and no detectable action, so the crashed script may be what should have made it work.`
-        : 'A crashed script does not always affect visitors, but it can stop menus, forms, sliders or booking widgets from working. We did not click anything to confirm the effect.'}`,
+        : `When a script stops like this, the rest of it does not run, so whatever it was meant to do on the page (for example a switch, menu, form or slider) may not work. ${ownCode ? 'The error itself is certain; which feature it affects is not visible to our scanner, because we did not click anything.' : 'A crashed script does not always affect visitors, and we did not click anything to confirm the effect.'}`}`,
       impact: dead
         ? 'Visitors who press that control may find that nothing happens, and leave.'
-        : 'If the script drives something visitors use, such as a menu, form or booking widget, that feature may not work for them.',
+        : 'If the script drives something visitors use, such as a price switch, menu, form or booking widget, that feature may not work for them.',
       recommendation: `Send this error message and the page address to your web developer${third ? `, or to the provider of ${third}` : ''}; they can see it in the browser's developer console. ${WHO.developer}.`,
       difficulty: 'moderate', pageUrl: h.page.url, viewport: uniq(hits.map((x) => x.viewport)).length > 1 ? 'both' : h.viewport,
       evidence: compact<Evidence>([
@@ -179,7 +187,7 @@ function scriptErrorCheck(ctx: Ctx): { check: CheckResult; findings: FindingDraf
   const check = pagesInspected === 0
     ? mkCheck('errors.console_errors', 'untested', 'No rendered page view was captured, so script errors could not be recorded.', details)
     : own.length
-      ? mkCheck('errors.console_errors', confirmed ? 'failed' : 'suspected', `${plural(groups.size, 'distinct script error')} recorded on ${plural(uniq(Array.from(groups.values()).flat().map((h) => h.page.url)).length, 'page')}${confirmed ? ', on a page where a control also appears to do nothing' : ''}.`, details)
+      ? mkCheck('errors.console_errors', confirmed ? 'failed' : 'suspected', `${plural(groups.size, 'distinct script error')} recorded on ${plural(uniq(Array.from(groups.values()).flat().map((h) => h.page.url)).length, 'page')}${confirmed ? ' (at least one in the site\'s own code)' : ' (none confirmed in the site\'s own code)'}.`, details)
       : mkCheck('errors.console_errors', 'passed', `No uncaught script errors were recorded on the ${plural(pagesInspected, 'page')} we rendered.`, details);
   return { check, findings };
 }

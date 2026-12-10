@@ -3,12 +3,46 @@
  * Forms that call Server Actions with useActionState: pending state, inline success/error messages and
  * progressive enhancement (they post without JavaScript too). Messages come from the server in plain language.
  */
-import { useActionState, useEffect, useRef, type ReactNode } from 'react';
+import { useActionState, useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Button, type ButtonSize, type ButtonVariant } from '@/components/ui/button';
 import { IconCheck } from '@/components/icons';
 import { cn } from '@/lib/cn';
 import type { ActionState, FormAction } from './action-state';
+
+type Snapshot = Array<{ el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement; value: string; checked: boolean }>;
+
+/**
+ * React 19 resets a <form action={fn}> after every submission, so a rejected form would come back empty (the
+ * person retypes everything to fix one field). This keeps what was typed: it snapshots the fields on submit and
+ * puts them back when the action's state arrives (before paint). With `resetOnSuccess`, a successful submission
+ * is allowed to clear the form. Files and hidden fields are never touched.
+ */
+export function useKeptForm<D>(state: ActionState<D>, opts: { resetOnSuccess?: boolean } = {}): { ref: RefObject<HTMLFormElement | null>; onSubmit: () => void } {
+  const ref = useRef<HTMLFormElement>(null);
+  const snap = useRef<Snapshot | null>(null);
+  const onSubmit = () => {
+    const f = ref.current;
+    if (!f) return;
+    snap.current = Array.from(f.elements).flatMap((el) => {
+      if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) || !el.name) return [];
+      if (el instanceof HTMLInputElement && ['file', 'hidden', 'submit', 'button', 'reset', 'image'].includes(el.type)) return [];
+      return [{ el, value: el.value, checked: el instanceof HTMLInputElement ? el.checked : false }];
+    });
+  };
+  useLayoutEffect(() => {
+    const s = snap.current;
+    if (!state || !s) return;
+    snap.current = null;
+    if (state.ok && opts.resetOnSuccess) return;
+    for (const { el, value, checked } of s) {
+      if (!el.isConnected) continue;
+      if (el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio')) el.checked = checked;
+      else el.value = value;
+    }
+  }, [state, opts.resetOnSuccess]);
+  return { ref, onSubmit };
+}
 
 export function ActionForm<D = unknown>({ action, children, className, resetOnSuccess = false, showMessage = true, onSuccess, id, 'aria-label': ariaLabel, inline }: {
   action: FormAction<D>;
@@ -18,18 +52,15 @@ export function ActionForm<D = unknown>({ action, children, className, resetOnSu
   inline?: string[];
 }) {
   const [state, formAction, pending] = useActionState<ActionState<D>, FormData>(action, null);
-  const ref = useRef<HTMLFormElement>(null);
+  const { ref, onSubmit } = useKeptForm(state, { resetOnSuccess });
   const last = useRef<ActionState<D>>(null);
   useEffect(() => {
     if (!state || state === last.current) return;
     last.current = state;
-    if (state.ok) {
-      if (resetOnSuccess) ref.current?.reset();
-      onSuccess?.(state);
-    }
-  }, [state, resetOnSuccess, onSuccess]);
+    if (state.ok) onSuccess?.(state);
+  }, [state, onSuccess]);
   return (
-    <form ref={ref} action={formAction} className={className} id={id} aria-label={ariaLabel} noValidate={false}>
+    <form ref={ref} action={formAction} onSubmit={onSubmit} className={className} id={id} aria-label={ariaLabel} noValidate={false}>
       {typeof children === 'function' ? children({ state, pending }) : children}
       {showMessage && <FormMessage state={state && !state.ok && state.field && inline?.includes(state.field) ? null : state} />}
     </form>

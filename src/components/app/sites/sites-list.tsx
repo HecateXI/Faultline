@@ -81,7 +81,7 @@ export function SitesTable({ sites, now, agency, archived = false }: { sites: Si
               <th scope="col">Open issues</th>
               <th scope="col">Last scan</th>
               <th scope="col" className="hidden xl:table-cell">Schedule</th>
-              <th scope="col" className="w-8"><span className="sr-only">Verified</span></th>
+              <th scope="col" className="hidden lg:table-cell">Ownership</th>
             </tr>
           </thead>
           {groups.map((g) => (
@@ -104,7 +104,11 @@ export function SitesTable({ sites, now, agency, archived = false }: { sites: Si
                   <td><OpenCounts open={s.open} empty={s.lastScan ? 'None' : '—'} /></td>
                   <td><LastScan s={s} now={now} /></td>
                   <td className="hidden xl:table-cell"><Schedule s={s} now={now} /></td>
-                  <td>{s.verifiedAt ? <IconLock size={14} className="text-pass" title="Ownership verified" /> : <span className="sr-only">Not verified</span>}</td>
+                  <td className="hidden lg:table-cell">
+                    {s.verifiedAt
+                      ? <span className="inline-flex items-center gap-1.5 text-ink"><IconLock size={13} className="text-pass" />Verified</span>
+                      : <span className="text-ink-3">Not verified</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -129,6 +133,7 @@ export function SitesTable({ sites, now, agency, archived = false }: { sites: Si
                     <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-ink-2">
                       <OpenCounts open={s.open} empty={s.lastScan ? 'No open issues' : ''} />
                       <LastScan s={s} now={now} />
+                      {s.verifiedAt && <span className="inline-flex items-center gap-1"><IconLock size={11} className="text-pass" />Verified</span>}
                     </span>
                     {s.trend.length > 1 ? <Sparkline values={s.trend} width={64} height={20} /> : <span />}
                   </Link>

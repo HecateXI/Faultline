@@ -159,6 +159,18 @@ export interface ScanBrowser {
 const recorders = new WeakMap<Page, ViewRecorder>();
 
 /**
+ * "TypeError: message" plus, on a second line, the script location of the first stack frame that has one
+ * ("    at https://site/app.js:12:5"), so the analyzer can tell the site's own scripts from third-party ones.
+ */
+export function describePageError(e: { name?: string; message?: string; stack?: string }): string {
+  const head = `${e.name ? `${e.name}: ` : ''}${e.message ?? ''}`;
+  const frame = /\(?((?:https?):\/\/[^\s()]+?:\d+(?::\d+)?)\)?\s*$/m.exec(
+    String(e.stack ?? '').split('\n').slice(1).find((l) => /^\s*at\s.*https?:\/\//.test(l)) ?? '',
+  );
+  return frame ? `${head}\n    at ${frame[1].slice(0, 300)}` : head;
+}
+
+/**
  * Launch the scan browser. Network safety is layered:
  *  1. context.route('**\/*'): every request Playwright can intercept (documents, subresources, iframes) is
  *     checked by the guard; non-http(s) schemes and non-GET/HEAD navigations (form submissions) are aborted;
@@ -278,7 +290,7 @@ export async function launchScanBrowser(guard: NetworkGuard, viewports: Viewport
           const t = m.type();
           if (t === 'error' || t === 'warning') recorder.onConsole(t === 'error' ? 'error' : 'warning', m.text(), m.location()?.url || undefined);
         });
-        page.on('pageerror', (e) => recorder.onPageError(`${e.name ? `${e.name}: ` : ''}${e.message}`));
+        page.on('pageerror', (e) => recorder.onPageError(describePageError(e)));
         page.on('requestfailed', (r) => recorder.onRequestFailed(r));
         page.on('response', (r) => recorder.onResponse(r));
         page.on('request', (r) => {

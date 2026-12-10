@@ -2,6 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { buildPageSnapshot, classifyLink, describeNavError, imageSize, type ViewCapture } from '@/engine/collect/page';
 import type { RawPageData } from '@/engine/collect/inpage';
 import { makePng } from './site-server';
+import { describePageError } from '@/engine/collect/browser';
+
+describe('describePageError', () => {
+  it('keeps the message on the first line and adds the script location of the first stack frame', () => {
+    expect(describePageError({ name: 'TypeError', message: "Cannot read properties of null (reading 'addEventListener')", stack: "TypeError: Cannot read properties of null (reading 'addEventListener')\n    at http://127.0.0.1:4105/membership:57:41" }))
+      .toBe("TypeError: Cannot read properties of null (reading 'addEventListener')\n    at http://127.0.0.1:4105/membership:57:41");
+    expect(describePageError({ name: 'Error', message: 'boom', stack: 'Error: boom\n    at init (https://cdn.example.com/w.js?v=2:1:200)\n    at https://site.example/app.js:3:1' }))
+      .toBe('Error: boom\n    at https://cdn.example.com/w.js?v=2:1:200');
+    expect(describePageError({ name: 'Error', message: 'no stack' })).toBe('Error: no stack');
+    expect(describePageError({ message: 'eval', stack: 'Error: eval\n    at <anonymous>:1:1' })).toBe('eval');
+  });
+});
 
 describe('classifyLink', () => {
   it.each([

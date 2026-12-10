@@ -1,3 +1,5 @@
+> **Founder decision (2026-12-10):** the name is **Nullora**; preferred domain **nullora.io** (not yet purchased). "Nulora" was considered and rejected: nulora.com (2012), nulora.net (2026-05), nulora.io (2026-10) and getnulora.com (2026-07) are already registered.
+
 # Nullora: brand, trademark and domain check
 
 Date: 2026-12-10 (checks run 16:56 to 17:30 UTC). Name under review: **Nullora**, chosen by the founder on 2026-12-10, replacing the codename "Faultline" (see `FOUNDER_PRIORITIES.md` item 8).

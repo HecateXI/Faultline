@@ -25,6 +25,8 @@ export interface PriceBlock {
   text: string;
   /** Nearest preceding heading, if any. */
   heading: string | null;
+  /** Explicit item name for the block, e.g. the row header of a price table row. */
+  label?: string;
 }
 
 function findPrices(text: string): Array<{ raw: string; amount: number; currency: string; index: number }> {
@@ -54,13 +56,13 @@ export function extractPrices(blocks: PriceBlock[]): PriceMention[] {
     if (!text || text.length > 400) continue;
     const hits = findPrices(text);
     if (!hits.length) continue;
-    const rowLabel = labelFrom(text, block.heading);
+    const rowLabel = (block.label && collapse(block.label).slice(0, 80)) || labelFrom(text, block.heading);
     for (let i = 0; i < hits.length; i++) {
       const h = hits[i];
       // Several prices in one row ("Small €5 Large €8"): label each with the text between it and the previous
       // price; a price with no text of its own ("Wash & cut | €30 | €25") takes the row's label.
       let label = rowLabel;
-      if (hits.length > 1) {
+      if (hits.length > 1 && !block.label) {
         const prevEnd = i === 0 ? 0 : hits[i - 1].index + hits[i - 1].raw.length;
         label = labelFrom(text.slice(prevEnd, h.index), null) || rowLabel;
       }

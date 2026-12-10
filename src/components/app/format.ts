@@ -36,7 +36,7 @@ export function shortDate(iso: string): string {
 export const ORIGIN_LABEL: Record<string, string> = { dashboard: 'Manual', scheduled: 'Scheduled', retest: 'Retest', free: 'Free scan', lead: 'Prospect' };
 export const SCHEDULE_LABEL: Record<'manual' | 'weekly' | 'daily', string> = { manual: 'Manual only', weekly: 'Every week', daily: 'Every day' };
 export const SCAN_STATUS_LABEL: Record<string, string> = {
-  queued: 'Waiting for a scanner', running: 'Scanning', completed: 'Completed', failed: 'Failed', blocked: 'Not scanned', canceled: 'Canceled',
+  queued: 'Waiting for a scanner', running: 'Scanning', completed: 'Completed', failed: 'Failed', blocked: 'Could not scan', canceled: 'Canceled',
 };
 export const ROLE_LABEL: Record<MemberRole, string> = { owner: 'Owner', admin: 'Admin', member: 'Member', viewer: 'Viewer' };
 export const ROLE_HINT: Record<MemberRole, string> = {

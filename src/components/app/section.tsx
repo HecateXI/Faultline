@@ -6,8 +6,10 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
-export function PageTitle({ crumbs, title, sub, actions, badges, className }: {
+export function PageTitle({ crumbs, title, sub, actions, badges, className, compact = false }: {
   crumbs?: Array<{ href?: string; label: string }>; title: ReactNode; sub?: ReactNode; actions?: ReactNode; badges?: ReactNode; className?: string;
+  /** Smaller title for long, sentence-like titles (an issue's title). */
+  compact?: boolean;
 }) {
   return (
     <div className={cn('mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4', className)}>
@@ -24,7 +26,7 @@ export function PageTitle({ crumbs, title, sub, actions, badges, className }: {
             </ol>
           </nav>
         )}
-        <h1 className="title mt-1 text-2xl leading-tight break-words text-ink md:text-3xl">{title}</h1>
+        <h1 className={cn('title mt-1 leading-tight break-words text-ink', compact ? 'text-xl md:text-2xl' : 'text-2xl md:text-3xl')}>{title}</h1>
         {badges && <div className="mt-2.5 flex flex-wrap items-center gap-2">{badges}</div>}
         {sub && <div className="mt-1.5 text-sm text-ink-2">{sub}</div>}
       </div>

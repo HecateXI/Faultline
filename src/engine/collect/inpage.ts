@@ -265,7 +265,7 @@ export interface RawPageData {
   url: string; title: string; lang: string | null; metaDescription: string | null; ogSiteName: string | null; h1: string | null;
   text: string; links: RawLink[]; images: RawImage[]; forms: RawForm[];
   iframes: Array<{ src: string; selector: string; title: string | null; visible: boolean }>;
-  jsonLd: string[]; addressElements: Array<{ text: string; selector: string }>; priceBlocks: Array<{ text: string; heading: string | null }>;
+  jsonLd: string[]; addressElements: Array<{ text: string; selector: string }>; priceBlocks: Array<{ text: string; heading: string | null; label?: string }>;
 }
 export interface RawViewData {
   viewportWidth: number; viewportHeight: number; scrollHeight: number;
@@ -489,6 +489,12 @@ export function collectDom(arg: { pageLevel: boolean; maxText: number; maxLinks:
     if (!fields.length) continue;
     const submits = Array.from(form.querySelectorAll('button:not([type]), button[type="submit" i], input[type="submit" i], input[type="image" i]'));
     if (form.id) submits.push(...Array.from(document.querySelectorAll(`[form="${CSS.escape(form.id)}"]`)).filter((b) => /^(button|input)$/i.test(b.tagName)));
+    // A form without a real submit button may still be sent by a script behind another clickable control
+    // ("Send" as <button type="button"> or a role="button" element): count those too, so that "no submit
+    // control" means the form has nothing a visitor could press to send it.
+    if (!submits.length) {
+      submits.push(...Array.from(form.querySelectorAll('button, input[type="button" i], [role="button"], a[href^="javascript:" i], a[href="#"], [onclick]')));
+    }
     const submit = submits.find((s) => lib.visible(s)) || submits[0] || null;
     forms.push({
       selector: lib.selector(form), action: form.getAttribute('action') !== null ? form.action : null,
@@ -532,7 +538,7 @@ export function collectDom(arg: { pageLevel: boolean; maxText: number; maxLinks:
     .filter((a) => a.text.length > 0);
 
   /* ---------- page-level: price blocks (row-like container around each currency amount + nearest heading) */
-  const priceBlocks: Array<{ text: string; heading: string | null }> = [];
+  const priceBlocks: Array<{ text: string; heading: string | null; label?: string }> = [];
   if (body) {
     const CURRENCY = /[€$£]|\b(EUR|USD|GBP|euros?)\b/i;
     const seen = new Set<Element>();
@@ -545,7 +551,9 @@ export function collectDom(arg: { pageLevel: boolean; maxText: number; maxLinks:
       const parent = n.parentElement;
       if (!parent || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|OPTION)$/i.test(parent.tagName)) continue;
       let block: Element = parent;
-      const row = parent.closest('tr, li, dd, dt, [class*="price" i], [class*="item" i], [class*="card" i], [class*="product" i]');
+      let row = parent.closest('tr, li, dd, dt, [class*="price" i], [class*="item" i], [class*="card" i], [class*="product" i]');
+      // A price cell (<td class="price">) belongs to its table row: the item name sits in another cell of the row.
+      if (row && /^(TD|TH)$/.test(row.tagName)) row = row.closest('tr') || row;
       for (let el: Element | null = parent; el && el !== body; el = el.parentElement) {
         const len = collapse((el as HTMLElement).innerText || '').length;
         if (len > 200) break;
@@ -568,7 +576,15 @@ export function collectDom(arg: { pageLevel: boolean; maxText: number; maxLinks:
           if (last) heading = collapse((last as HTMLElement).innerText || last.textContent || '').slice(0, 120) || null;
         }
       }
-      priceBlocks.push({ text: blockText, heading });
+      // Table rows: the row header (or first cell) names the item; the other cells hold descriptions and prices.
+      let label: string | undefined;
+      if (block.tagName === 'TR') {
+        const cells = Array.from((block as HTMLTableRowElement).cells);
+        const head = cells.find((c) => c.tagName === 'TH') || cells[0];
+        const headText = head ? collapse((head as HTMLElement).innerText || head.textContent || '') : '';
+        if (headText && !CURRENCY.test(headText) && headText.length <= 80) label = headText;
+      }
+      priceBlocks.push({ text: blockText, heading, ...(label ? { label } : {}) });
     }
   }
 

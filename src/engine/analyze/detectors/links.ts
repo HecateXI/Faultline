@@ -1,7 +1,7 @@
 import type { CheckResult, ControlPurpose, Detector, Evidence, FindingDraft, InteractiveRef, PageSnapshot, Viewport } from '../../types';
 import {
-  WHO, capFindings, clean, clip, cmpStr, compact, controlShot, ctaCandidates, destIdentity, findControl, getCtx, hostOf, listUrls, mkCheck,
-  every, normUrl, pathOf, plural, q, reportedAsBrokenLink, shortUrl, uniq, verb, viewsOf, worst, type Ctx, type DestResult,
+  WHO, capFindings, clean, clip, cmpStr, compact, controlShot, ctaCandidates, destIdentity, findControl, getCtx, hostOf, isKeyPage, listUrls, mkCheck,
+  every, normUrl, pathOf, placeOf, plural, q, reportedAsBrokenLink, shortUrl, statusFromFindings, uniq, verb, viewsOf, worst, type Ctx, type DestResult,
 } from '../util';
 
 interface Source { pageUrl: string; text: string; selector: string; inNav: boolean }
@@ -57,8 +57,13 @@ function brokenLinkFinding(ctx: Ctx, key: 'links.internal_broken' | 'links.exter
   const inNav = d.sources.some((s) => s.inNav);
   const onHome = !!ctx.home && pagesFrom.includes(ctx.home.url);
   const missing = r.status === 404 || r.status === 410;
-  const what = r.status !== null ? (missing ? 'a page that does not exist' : `an error page (${r.status})`) : 'an address that does not respond';
-  const severity = d.internal ? (inNav || onHome || pagesFrom.length >= 3 ? 'high' : 'medium') : (inNav || pagesFrom.length >= 3 ? 'medium' : 'low');
+  // No HTTP answer at all (refused, DNS, reset): real at the time of the scan, but network failures can be
+  // temporary, so these stay suspected and are worded as "did not respond when we tried".
+  const noAnswer = r.status === null;
+  const target = d.internal ? ctx.pageByUrl.get(normUrl(d.url)) : undefined;
+  const keyTarget = !!target && isKeyPage(target);
+  const what = r.status !== null ? (missing ? 'a page that does not exist' : `an error page (${r.status})`) : 'an address that did not respond';
+  const severity = d.internal ? (keyTarget || inNav || onHome || pagesFrom.length >= 3 ? 'high' : 'medium') : (inNav || pagesFrom.length >= 3 ? 'medium' : 'low');
   const evidence: Evidence[] = [];
   for (const s of d.sources.slice(0, 5)) {
     evidence.push({ kind: 'http', url: d.url, method: r.method, status: r.status, error: r.error, foundOn: s.pageUrl, ...(s.text ? { linkText: clip(s.text, 100) } : {}) });
@@ -75,11 +80,15 @@ function brokenLinkFinding(ctx: Ctx, key: 'links.internal_broken' | 'links.exter
   const from = pagesFrom[0];
   return {
     checkKey: key, category: 'navigation', fingerprintParts: [key, destIdentity(d.url, d.internal)],
-    severity, confidence: 'confirmed',
-    title: text
-      ? `The link ${q(text)} leads to ${d.internal ? what : `${what} on ${hostOf(d.url)}`}`
-      : `A link to ${shortUrl(d.url, 50)} leads to ${what}`,
+    severity, confidence: noAnswer ? 'suspected' : 'confirmed',
+    title: noAnswer
+      ? (text ? `The link ${q(text)} did not respond when we tried it` : `A link to ${shortUrl(d.url, 50)} did not respond when we tried it`)
+      : text
+        ? `The link ${q(text)} leads to ${d.internal ? what : `${what} on ${hostOf(d.url)}`}`
+        : `A link to ${shortUrl(d.url, 50)} leads to ${what}`,
     explanation: `We requested ${shortUrl(d.url)} and ${r.status !== null ? `the server answered with status ${r.status}` : `got no answer (${clip(r.error ?? 'connection failed', 80)})`}. `
+      + (noAnswer ? 'A server that does not answer at all can be a temporary outage, so please try the link yourself. ' : '')
+      + (keyTarget && target ? `This is the address of ${placeOf(target)}. ` : '')
       + (pagesFrom.length ? `The link appears on ${plural(pagesFrom.length, 'page')}: ${listUrls(pagesFrom)}.` : 'We found this address while scanning your site, but could not tell which page links to it.')
       + (ctaTexts.length ? ` It is also where the ${ctaTexts.map((t) => q(t, 40)).join(' and ')} button leads, which is reported separately under call-to-action buttons; one fix solves both.` : '')
       + (d.internal ? '' : ' External sites change without notice, so this can break without anything changing on your side.'),
@@ -93,7 +102,7 @@ function brokenLinkFinding(ctx: Ctx, key: 'links.internal_broken' | 'links.exter
     reproSteps: compact([
       from ? `Open ${from}.` : null,
       text ? `Click the link ${q(text)}.` : `Open ${d.url} directly.`,
-      missing ? 'A "not found" page appears.' : 'An error appears instead of the page.',
+      missing ? 'A "not found" page appears.' : noAnswer ? 'Check whether the page opens or the browser reports that the site cannot be reached.' : 'An error appears instead of the page.',
     ]),
     affectedCount: Math.max(1, pagesFrom.length),
   };
@@ -103,7 +112,7 @@ function summarizeBroken(key: 'links.internal_broken' | 'links.external_broken',
   const internal = key === 'links.internal_broken';
   return {
     checkKey: key, category: 'navigation', fingerprintParts: [key, 'more'],
-    severity: worst(rest.map((f) => f.severity)), confidence: 'confirmed',
+    severity: worst(rest.map((f) => f.severity)), confidence: rest.some((f) => f.confidence === 'confirmed') ? 'confirmed' : 'suspected',
     title: `${plural(rest.length, 'more broken link')} to ${internal ? 'pages on your site' : 'other websites'}`,
     explanation: `In addition to the broken links listed separately, ${plural(rest.length, 'more link target')} answered with an error when we requested ${rest.length === 1 ? 'it' : 'them'}. Each is listed in the evidence with the page it was found on.`,
     impact: 'A site with many dead links feels neglected, and visitors give up on finding what they came for.',
@@ -193,7 +202,7 @@ export const linksDetector: Detector = {
         unchecked ? `${plural(unchecked, 'target')} ${unchecked === 1 ? 'was' : 'were'} not checked within the scan limits` : null,
       ]).join('; ');
       if (mine.length === 0) checks.push(mkCheck(key, 'not_applicable', `No ${where} were found on the pages we visited.`, details));
-      else if (own.length > 0) checks.push(mkCheck(key, 'failed', `${plural(own.length, 'link target')} of ${judged} checked ${own.length === 1 ? 'is' : 'are'} broken${partial ? `; ${partial}` : ''}.`, details));
+      else if (own.length > 0) checks.push(mkCheck(key, statusFromFindings(own), `${plural(own.length, 'link target')} of ${judged} checked ${own.length === 1 ? 'is' : 'are'} broken or did not respond${partial ? `; ${partial}` : ''}.`, details));
       else if (judged === 0) checks.push(mkCheck(key, 'untested', `None of the ${plural(mine.length, 'link target')} could be judged${partial ? `: ${partial}` : ''}.`, details));
       else checks.push(mkCheck(key, 'passed', `${every(ok, 'checked link target')} for ${where} responded normally${partial ? `; ${partial}` : ''}.`, details));
     }

@@ -4,9 +4,22 @@ import {
   normUrl, pageShot, parseUrl, pathOf, placeOf, plural, q, reportedAsBrokenLink, shortUrl, statusFromFindings, uniq, upperFirst, worst,
 } from '../util';
 
+/** Browser network errors in words a site owner understands (the raw code stays in the evidence). */
+export function navErrorWords(error: string | null): string {
+  const e = String(error ?? '');
+  if (/TOO_MANY_REDIRECTS/i.test(e)) return 'it keeps redirecting in a loop, so the browser gives up';
+  if (/^timeout|TIMED_OUT/i.test(e)) return 'it did not finish loading in time';
+  if (/NAME_NOT_RESOLVED|ENOTFOUND|dns/i.test(e)) return 'the domain name could not be found';
+  if (/CONNECTION_REFUSED|ECONNREFUSED/i.test(e)) return 'the server refused the connection';
+  if (/CONNECTION_(RESET|CLOSED)|EMPTY_RESPONSE|ECONNRESET|socket hang up/i.test(e)) return 'the server closed the connection without sending the page';
+  if (/CERT|SSL|TLS/i.test(e)) return 'the secure connection failed (a certificate problem)';
+  if (/^download/i.test(e)) return 'it starts a file download instead of showing a page';
+  return `it could not be opened (${clip(e || 'connection failed', 90)})`;
+}
+
 function failureWords(status: number | null, error: string | null): string {
-  if (status !== null) return `answered with error ${status}`;
-  return `could not be opened (${clip(error ?? 'connection failed', 90)})`;
+  if (status !== null && !error) return `answered with error ${status}`;
+  return `could not be opened: ${navErrorWords(error)}`;
 }
 
 /** Finding for a start page that cannot be opened. Also used for snapshots blocked as 'unreachable'. */
@@ -18,7 +31,7 @@ export function unreachableFinding(snapshot: SiteSnapshot, status: number | null
   return {
     checkKey: 'availability.site_reachable', category: 'availability', fingerprintParts: ['availability.site_reachable'],
     severity: 'critical', confidence: 'confirmed',
-    title: `Your website ${failureWords(status, error)} when we visited`,
+    title: status !== null && !error ? `Your website answered with error ${status} when we visited` : 'Your website could not be opened when we visited',
     explanation: `We opened ${shortUrl(url)} in a real browser and it ${failureWords(status, error)}. Nothing else on the site could be checked because of this. This is what we observed from our scanner at the time of the scan; a short outage or a block on automated visitors can look the same.`,
     impact: 'If customers see the same thing, they cannot view any page, find your contact details or book. Search engines may also lower or drop pages that do not load.',
     recommendation: `Open the address yourself on a phone using mobile data (not your office wifi). If it fails there too, contact your hosting provider straight away and check that the domain and hosting are paid and active. ${WHO.host}.`,
@@ -66,6 +79,23 @@ export const availabilityDetector: Detector = {
     }
     for (const p of others) {
       if (isLoaded(p)) continue;
+      // The page started but did not finish loading in time (or never answered): real when it happens, but a
+      // slow moment can look the same, so it is reported as suspected and the visitor is asked to try it.
+      if (p.navError && /^timeout|TIMED_OUT/i.test(p.navError)) {
+        own.push({
+          checkKey: 'availability.pages_load', category: 'availability', fingerprintParts: ['availability.pages_load', 'timeout', pathOf(p.url)],
+          severity: 'medium', confidence: 'suspected',
+          title: `${upperFirst(placeOf(p))} did not finish loading when we tried`,
+          explanation: `When we opened ${shortUrl(p.url)} ${p.status !== null ? `the server started answering (status ${p.status}) but the page` : 'the page'} had still not finished loading when our time limit ran out.${p.discoveredFrom ? ` The page is linked from ${shortUrl(p.discoveredFrom)}.` : ''} This can be a temporary slowdown, so please open it yourself.`,
+          impact: 'Visitors who open this page wait without seeing it finish, and most will leave before it does.',
+          recommendation: `Open the page yourself. If it hangs for you too, ask your web developer or host to look at what the page waits for (a slow database query, a file that never arrives). ${WHO.host}.`,
+          difficulty: 'moderate', pageUrl: p.url, viewport: 'both',
+          evidence: [{ kind: 'http', url: p.url, method: 'BROWSER', status: p.status, error: p.navError, ...(p.discoveredFrom ? { foundOn: p.discoveredFrom } : {}) }],
+          reproSteps: compact([p.discoveredFrom ? `Open ${p.discoveredFrom}.` : null, `Open ${p.url} in a browser.`, 'Wait and check whether the page finishes loading.']),
+          affectedCount: 1,
+        });
+        continue;
+      }
       const state = classifyStatus(p.status, p.navError, true);
       if (state === 'inconclusive') { inconclusive++; continue; }
       // A missing page (404/410) that we reached through a link is a broken link: reported once, under links
@@ -78,7 +108,7 @@ export const availabilityDetector: Detector = {
       own.push({
         checkKey: 'availability.pages_load', category: 'availability', fingerprintParts: ['availability.pages_load', 'error', pathOf(p.url)],
         severity: key ? 'critical' : 'high', confidence: 'confirmed',
-        title: `${upperFirst(placeOf(p))} ${p.status === null ? 'does not open' : missing ? `is missing ("not found", ${p.status})` : serverError ? `shows a server error (${p.status})` : `shows an error (${p.status})`}`,
+        title: `${upperFirst(placeOf(p))} ${p.status === null || p.navError ? 'does not open' : missing ? `is missing ("not found", ${p.status})` : serverError ? `shows a server error (${p.status})` : `shows an error (${p.status})`}`,
         explanation: `When we opened ${shortUrl(p.url)} it ${failureWords(p.status, p.navError)} instead of showing the page.${p.discoveredFrom ? ` The page is linked from ${shortUrl(p.discoveredFrom)}.` : ''}`
           + (ctaTexts.length ? ` It is also where the ${ctaTexts.map((t) => q(t, 40)).join(' and ')} button leads, which is reported separately under call-to-action buttons; one fix solves both.` : '')
           + ' This is what our browser received during the scan.',

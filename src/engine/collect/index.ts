@@ -272,7 +272,7 @@ export async function collectSite(target: ScanTarget, limits: ScanLimits, hooks:
       const external: LinkTarget[] = [];
       for (const t of targets.values()) {
         const trap = trapReason(t.url);
-        if (trap === 'state_changing_path' || trap === 'state_changing_param') { skip(t.url, `not_checked_${trap}`); continue; }
+        if (trap === 'state_changing_path' || trap === 'state_changing_param' || trap === 'embedded_private_address') { skip(t.url, `not_checked_${trap}`); continue; }
         if (t.internal && enforceRobots && !(await robots.isAllowed(t.url))) {
           preJudged.push({ url: t.url, kind: t.kind, internal: true, status: null, ok: false, error: 'robots_disallowed: robots.txt asks robots not to open this address', finalUrl: null, method: 'HEAD', inconclusive: true, sources: t.sources });
           continue;

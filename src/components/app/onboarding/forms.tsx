@@ -5,14 +5,15 @@ import { Field, inputClass, inputClassLg } from '@/components/ui/form';
 import { IconArrowRight, IconScan } from '@/components/icons';
 import { cn } from '@/lib/cn';
 import type { ActionState, FormAction } from '../action-state';
-import { fieldError, FormMessage } from '../action-form';
+import { fieldError, FormMessage, useKeptForm } from '../action-form';
 
 const input = cn(inputClass, 'h-11 px-3 text-md');
 
 export function OrgForm({ action, defaultName }: { action: FormAction; defaultName: string }) {
   const [state, formAction, pending] = useActionState<ActionState, FormData>(action, null);
+  const kept = useKeptForm(state);
   return (
-    <form action={formAction} className="space-y-7">
+    <form ref={kept.ref} onSubmit={kept.onSubmit} action={formAction} className="space-y-7">
       <Field label="Workspace name" htmlFor="org-name" hint="Usually your business or agency name. You can change it later." error={fieldError(state, 'name')}>
         <input id="org-name" name="name" required minLength={2} maxLength={80} defaultValue={defaultName} autoComplete="organization" className={input} aria-invalid={!!fieldError(state, 'name') || undefined} />
       </Field>
@@ -44,8 +45,9 @@ export function OrgForm({ action, defaultName }: { action: FormAction; defaultNa
 
 export function SiteForm({ action, agency }: { action: FormAction; agency: boolean }) {
   const [state, formAction, pending] = useActionState<ActionState, FormData>(action, null);
+  const kept = useKeptForm(state);
   return (
-    <form action={formAction} className="space-y-6">
+    <form ref={kept.ref} onSubmit={kept.onSubmit} action={formAction} className="space-y-6">
       <Field label="Website address" htmlFor="site-url" hint="The public address customers type, for example yourbusiness.com." error={fieldError(state, 'url')}>
         <input id="site-url" name="url" required inputMode="url" autoComplete="url" spellCheck={false} placeholder="yourbusiness.com" className={inputClassLg} aria-invalid={!!fieldError(state, 'url') || undefined} />
       </Field>

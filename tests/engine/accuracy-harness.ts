@@ -8,13 +8,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { analyzeSite, runScan } from '@/engine';
-import type { AnalysisResult, ArtifactRef, ArtifactSink, CheckResult, Evidence, RankedFinding, ScanLimits, SiteSnapshot, Viewport } from '@/engine/types';
+import { VIEWPORTS, type AnalysisResult, type ArtifactRef, type ArtifactSink, type CheckResult, type Evidence, type RankedFinding, type ScanLimits, type SiteSnapshot, type Viewport } from '@/engine/types';
 import { PLANS } from '@/lib/plans';
 import {
   isFalsePositiveControl, pageMatches, severityAtLeast, statusSatisfies,
   type ExpectedProblem, type FixtureSiteTruth,
 } from '../../fixtures/manifest';
-import type { LoggedRequest, SeenRequest } from '../../fixtures/server';
+import { startFixtures, type LoggedRequest, type SeenRequest } from '../../fixtures/server';
 
 /** Professional-plan scan limits with a 20-page cap (every fixture page is reachable within it). */
 export const ACCURACY_LIMITS: ScanLimits = { ...PLANS.professional.scan, maxPages: 20 };
@@ -41,6 +41,38 @@ export function directorySink(dir: string): ArtifactSink & { stored: Map<string,
       return { id, width: input.width, height: input.height };
     },
   };
+}
+
+/* ------------------------------------------------------------------ fixture servers */
+
+export interface FixtureHandle {
+  /** True when the servers were already running (started by someone else) and are reused as they are. */
+  reused: boolean;
+  /** Stops the servers this harness started; never stops servers it did not start. */
+  stop(): Promise<void>;
+}
+
+/**
+ * Start the fixture servers for these sites. When their ports are already taken by a running "pnpm fixtures"
+ * (another developer or agent using them), check that every port really serves the expected fixture and reuse
+ * it instead of failing; such servers are left running afterwards.
+ */
+export async function ensureFixtures(sites: FixtureSiteTruth[]): Promise<FixtureHandle> {
+  try {
+    const running = await startFixtures({ sites: sites.map((s) => s.name), logFile: false });
+    return { reused: false, stop: () => running.stop() };
+  } catch (e) {
+    if (!(e instanceof Error) || e.name !== 'FixturePortInUse') throw e;
+    for (const site of sites) {
+      let name: string | null = null;
+      try {
+        const res = await fetch(`${site.baseUrl}/__fixture/requests`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
+        name = res.ok ? ((await res.json()) as { site?: string }).site ?? null : null;
+      } catch { /* not a fixture server */ }
+      if (name !== site.name) throw new Error(`${e.message}\nPort ${site.port} is busy but does not serve the ${site.name} fixture (it answered as ${name ?? 'nothing'}).`);
+    }
+    return { reused: true, stop: async () => undefined };
+  }
 }
 
 /* ------------------------------------------------------------------ running */
@@ -220,9 +252,12 @@ function evidenceProblems(run: SiteRun): string[] {
       }
       const w = art.width ?? e.width, h = art.height ?? e.height;
       if (e.highlight) {
+        // Highlights are in CSS px of the viewport; images are stored at the viewport's device scale (phone 2x).
         const r = e.highlight;
+        const scale = w ? w / VIEWPORTS[e.viewport].width : 1;
+        const cssW = w ? w / scale : 0, cssH = h ? h / scale : 0;
         if (!(r.width > 0 && r.height > 0)) out.push(`${tag}: empty highlight ${JSON.stringify(r)}`);
-        else if (w && h && (r.x < -2 || r.y < -2 || r.x + r.width > w + 2 || r.y + r.height > h + 2)) out.push(`${tag}: highlight ${JSON.stringify(r)} outside the ${w}x${h} screenshot ${e.artifactId}`);
+        else if (cssW && cssH && (r.x < -2 || r.y < -2 || r.x + r.width > cssW + 2 || r.y + r.height > cssH + 2)) out.push(`${tag}: highlight ${JSON.stringify(r)} outside the ${Math.round(cssW)}x${Math.round(cssH)} CSS px captured by screenshot ${e.artifactId}`);
         if (own && !own.full) out.push(`${tag}: highlight drawn on element screenshot ${e.artifactId}`);
       }
       if (e.width && art.width && e.width !== art.width) out.push(`${tag}: evidence width ${e.width} != artifact width ${art.width}`);

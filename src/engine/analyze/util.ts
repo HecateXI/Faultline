@@ -186,12 +186,20 @@ export function listUrls(urls: string[], max = 3): string {
   return rest > 0 ? `${shown.join(', ')} and ${rest} more` : shown.join(', ');
 }
 
-const SOFT_404_TITLE = /\b(page|file|site)?\s*not found\b|\b404\b|page (doesn['’]?t|does not) exist|no longer (available|exists)|nothing (was )?found here/i;
+/**
+ * An error-page title: the title, or its first segment before the site name ("404 - Page not found | Shop",
+ * "Page not found – Bakery", "Oops! That page can’t be found."), IS the error message. A title that merely
+ * mentions 404 ("What a 404 page should say") is an ordinary page.
+ */
+const SOFT_404_TITLE = /^(?:(?:error|fout|erreur|fehler)\s*[:\-–—]?\s*)?(?:404|410)\b(?:\s*[:\-–—|]?\s*(?:error|not found|page not found|file not found|niet gevonden|introuvable|nicht gefunden|page introuvable|seite nicht gefunden)?[.!]?)?$|^(?:oops[!.,]?\s*)?(?:(?:the\s+)?(?:page|file|site|pagina|seite)\s+)?(?:not found|niet gevonden|introuvable|nicht gefunden|can['’]?t be found|could not be found|cannot be found|was not found)[.!]?$|^(?:oops[!.,]?\s*)?(?:that|this) page can['’]?t be found[.!]?$|^page (?:doesn['’]?t|does not) exist[.!]?$|^nothing (?:was )?found(?: here)?[.!]?$|^(?:page|pagina|seite) (?:introuvable|niet gevonden)[.!]?$/i;
+function titleSegment(title: string): string {
+  return clean(title).split(/\s+[|–—-]\s+|\s+[·•]\s+/)[0]!.trim();
+}
 const SOFT_404_TEXT = /page (you (are|were|['’]re) looking for )?(was not|wasn['’]?t|could ?n['o]t be|cannot be|can['’]?t be|not) found|\b404\b[^.]{0,40}\bnot found\b|\bnot found\b[^.]{0,40}\b404\b|page (doesn['’]?t|does not|no longer) exists?|this page (is no longer|isn['’]?t) available|oops[^.]{0,60}(can['’]?t|cannot|couldn['’]?t) find (that|this|the) page/i;
 /** A page that answers 200 but only says "page not found". Heuristic => suspected. */
 export function isSoft404(p: PageSnapshot): boolean {
   if (!isLoaded(p) || p.depth === 0 && p.pageType === 'home' && clean(p.text).length > 1500) return false;
-  if (SOFT_404_TITLE.test(clean(p.title))) return true;
+  if (SOFT_404_TITLE.test(titleSegment(p.title)) || SOFT_404_TITLE.test(clean(p.title))) return true;
   const text = clean(p.text);
   return text.length < 1200 && SOFT_404_TEXT.test(text);
 }
@@ -231,11 +239,12 @@ export function classifyLinkCheck(lc: LinkCheck): DestState {
 
 /**
  * A crawled page that answered 404/410 and was reached through a link is reported once, as a broken link
- * (links.internal_broken), unless it is a key page (contact, booking, checkout): those are reported under
- * availability.pages_load with critical severity. Every other failed page is reported under availability.
+ * (links.internal_broken), as the catalogue describes: the link is what is broken. This includes key pages
+ * (contact, booking, checkout); the customer-journey checks report the consequence for those separately.
+ * Every other failed page (server errors, failed navigations, a missing start page) is reported under availability.
  */
 export function reportedAsBrokenLink(p: PageSnapshot): boolean {
-  return (p.status === 404 || p.status === 410) && !!p.discoveredFrom && !isKeyPage(p);
+  return (p.status === 404 || p.status === 410) && !!p.discoveredFrom;
 }
 
 /* ------------------------------------------------------------------ analysis context */

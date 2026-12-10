@@ -102,7 +102,7 @@ export default async function ScanPage({ params }: { params: Promise<{ id: strin
             <Link href={`/app/scans/${h.previousScanId}`} className="link">
               {delta === null ? 'Previous scan' : delta === 0 ? 'Same score as the previous scan' : `${delta > 0 ? '+' : '−'}${Math.abs(delta)} since the previous scan`}
             </Link>
-          ) : h.siteId ? <span className="text-ink-3">First scan of this site: its findings are the starting point</span> : null}
+          ) : h.siteId ? <span className="text-ink-3">First completed scan of this site: its findings are the starting point</span> : null}
         </div>
         {canScan && <RunScanForm action={startScanAction} siteId={h.siteId!} label="Scan again" />}
       </div>

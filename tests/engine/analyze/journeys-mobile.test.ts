@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { InteractiveRef, SiteSnapshot } from '@/engine/types';
 import { cleanSite, control, facts, form, linkCheck, page, pageAt, site, url } from './factory';
 import { analyze, check, kinds, only } from './helpers';
+import { crowdedTarget } from '@/engine/analyze/detectors/mobile';
 
 const addControl = (s: SiteSnapshot, path: string, c: InteractiveRef, viewports: Array<'desktop' | 'mobile'> = ['desktop', 'mobile']) => {
   for (const vp of viewports) pageAt(s, path).views[vp]!.interactive.push({ ...c });
@@ -92,12 +93,30 @@ describe('journeys: forms', () => {
     expect(c.status).toBe('untested');
     expect(c.details).toMatchObject({ formsFound: forms.length, reason: 'public scans are passive' });
   });
-  it('contact form without a submit control: suspected high', () => {
+  it('contact form with several text fields and nothing to press: confirmed high (it cannot be sent at all)', () => {
     const s = cleanSite();
     pageAt(s, '/contact').forms = [form({ hasSubmitControl: false, submitText: null })];
     const r = analyze(s);
+    expect(check(r, 'journeys.form_integrity').status).toBe('failed');
+    const f = only(r, 'journeys.form_integrity');
+    expect(f).toMatchObject({ severity: 'high', confidence: 'confirmed' });
+    expect(f.explanation).toMatch(/cannot be sent with the Enter key/);
+  });
+  it('a one-field form without a button can still be sent with Enter: suspected only', () => {
+    const s = cleanSite();
+    pageAt(s, '/contact').forms = [form({ hasSubmitControl: false, submitText: null, fields: [{ name: 'email', type: 'email', label: 'Email', required: true }] })];
+    const r = analyze(s);
     expect(check(r, 'journeys.form_integrity').status).toBe('suspected');
-    expect(only(r, 'journeys.form_integrity')).toMatchObject({ severity: 'high', confidence: 'suspected' });
+    expect(only(r, 'journeys.form_integrity')).toMatchObject({ confidence: 'suspected' });
+  });
+  it('regression (shop /enquiry): a contact form that cannot be sent is not counted as a way to get in touch', () => {
+    const s = cleanSite();
+    for (const p of s.pages) { p.facts.phones = []; p.facts.emails = []; p.links = p.links.filter((l) => l.kind !== 'tel' && l.kind !== 'mailto'); p.forms = []; }
+    pageAt(s, '/contact').forms = [form({ hasSubmitControl: false, submitText: null })];
+    const r = analyze(s);
+    expect(check(r, 'journeys.contact_method_present').status).toBe('suspected');
+    pageAt(s, '/contact').forms = [form()];
+    expect(check(analyze(s), 'journeys.contact_method_present').status).toBe('passed');
   });
   it('form posting to an internal URL known to be broken: confirmed high', () => {
     const s = cleanSite();
@@ -145,14 +164,15 @@ describe('mobile', () => {
     expect(check(analyze(s), 'mobile.horizontal_overflow').status).toBe('passed');
   });
 
-  it("'Book now' covered by the cookie banner on phones: critical confirmed, the cover described in words", () => {
+  it("'Book now' covered by the cookie banner on phones: high confirmed (dismissible), the cover described in words", () => {
     const s = cleanSite();
     addControl(s, '/', control({ text: 'Book now', selector: 'a.book', href: url('/contact'), purpose: 'booking', isPrimaryCta: true, rect: { x: 20, y: 700, width: 350, height: 52 }, obstruction: cookieBanner }), ['mobile']);
     const r = analyze(s);
     expect(check(r, 'mobile.cta_obstructed').status).toBe('failed');
     const f = only(r, 'mobile.cta_obstructed');
-    expect(f).toMatchObject({ severity: 'critical', confidence: 'confirmed', viewport: 'mobile', title: "'Book now' is covered by the cookie banner on phones" });
+    expect(f).toMatchObject({ severity: 'high', confidence: 'confirmed', viewport: 'mobile', title: "'Book now' is covered by the cookie banner on phones" });
     expect(f.explanation).toContain("a fixed banner containing the text 'We use cookies to improve your experience. Accept all'");
+    expect(f.explanation).toContain('until the visitor accepts or closes the cookie banner');
     expect(f.evidence[0]).toMatchObject({ kind: 'screenshot', viewport: 'mobile', artifactId: 'shot-mobile-home', highlight: { x: 20, y: 700, width: 350, height: 52 } });
     expect(f.reproSteps[0]).toMatch(/390 px wide/);
     expect(check(r, 'layout.cta_obstructed').status).toBe('passed');
@@ -168,19 +188,33 @@ describe('mobile', () => {
     expect(check(r, 'mobile.cta_obstructed').status).toBe('passed');
   });
 
-  it('small tap targets: reported for main buttons (medium), ignored when few and minor', () => {
+  it('small tap targets: reported for crowded main buttons (medium), ignored when few and minor', () => {
+    // Undersized controls stacked 18 px apart: their 24 px circles overlap (WCAG 2.5.8 fails).
+    const tight = (i: number) => ({ x: 20, y: 600 + i * 18, width: 60, height: 16 });
     const s = cleanSite();
-    for (const c of pageAt(s, '/').views.mobile!.interactive) if (c.isPrimaryCta) c.smallTapTarget = true;
+    pageAt(s, '/').views.mobile!.interactive.forEach((c) => { if (c.isPrimaryCta) Object.assign(c, { smallTapTarget: true, rect: tight(0) }); });
+    pageAt(s, '/').views.mobile!.interactive.push(control({ text: 'Neighbour', selector: 'a.neighbour', rect: tight(1) }));
     const r = analyze(s);
     expect(only(r, 'mobile.tap_targets')).toMatchObject({ severity: 'medium', confidence: 'confirmed' });
 
     const s2 = cleanSite();
-    pageAt(s2, '/').views.mobile!.interactive.push(control({ text: 'Privacy', selector: 'a.privacy', smallTapTarget: true }));
+    pageAt(s2, '/').views.mobile!.interactive.push(control({ text: 'Privacy', selector: 'a.privacy', smallTapTarget: true, rect: tight(0) }), control({ text: 'Terms', selector: 'a.terms', smallTapTarget: true, rect: tight(1) }));
     expect(check(analyze(s2), 'mobile.tap_targets').status).toBe('passed');
 
     const s3 = cleanSite();
-    for (let i = 0; i < 12; i++) pageAt(s3, '/about').views.mobile!.interactive.push(control({ text: `Tag ${i}`, selector: `a.tag${i}`, smallTapTarget: true }));
+    for (let i = 0; i < 12; i++) pageAt(s3, '/about').views.mobile!.interactive.push(control({ text: `Tag ${i}`, selector: `a.tag${i}`, smallTapTarget: true, rect: tight(i) }));
     expect(only(analyze(s3), 'mobile.tap_targets').severity).toBe('low');
+  });
+
+  it('regression (shop breadcrumbs): small links with enough space around them pass (WCAG 2.5.8 spacing exception)', () => {
+    const s = cleanSite();
+    const crumbs = ['Shop', 'Aprons', 'Linen apron'].map((text, i) => control({ text, selector: `nav.crumbs a:nth-of-type(${i + 1})`, purpose: 'menu', smallTapTarget: true, rect: { x: 20 + i * 70, y: 198, width: 37, height: 19 } }));
+    for (const p of s.pages) p.views.mobile!.interactive.push(...crumbs);
+    const r = analyze(s);
+    expect(check(r, 'mobile.tap_targets').status).toBe('passed');
+    expect(check(r, 'mobile.tap_targets').details).toMatchObject({ small: 0 });
+    expect(crowdedTarget(crumbs[0]!, crumbs)).toBe(false);
+    expect(crowdedTarget(crumbs[0]!, [...crumbs, control({ text: 'x', rect: { x: 20, y: 219, width: 37, height: 19 } })])).toBe(true);
   });
 
   it('small text ratio above 0.3: suspected low', () => {

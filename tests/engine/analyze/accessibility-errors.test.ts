@@ -73,17 +73,37 @@ describe('errors', () => {
     expect(only(r, 'availability.pages_load').confidence).toBe('suspected');
   });
 
-  it('uncaught script error: suspected medium with console evidence; benign ResizeObserver noise ignored', () => {
+  it("uncaught error in the site's own script: confirmed low, with console evidence; benign ResizeObserver noise ignored", () => {
     const s = cleanSite();
     pageAt(s, '/menu').views.desktop!.pageErrors = [
       "TypeError: Cannot read properties of undefined (reading 'price')\n    at https://clean-bakery.test/js/menu.js:12:5",
       'ResizeObserver loop completed with undelivered notifications.',
     ];
     const r = analyze(s);
-    expect(check(r, 'errors.console_errors').status).toBe('suspected');
+    expect(check(r, 'errors.console_errors').status).toBe('failed');
     const f = only(r, 'errors.console_errors');
-    expect(f).toMatchObject({ severity: 'medium', confidence: 'suspected' });
+    expect(f).toMatchObject({ severity: 'low', confidence: 'confirmed' });
     expect(f.evidence[0]).toMatchObject({ kind: 'console', level: 'error', pageUrl: url('/menu'), sourceUrl: 'https://clean-bakery.test/js/menu.js' });
+    expect(f.explanation).toContain("in your site's own code");
+    expect(f.explanation).not.toMatch(/\bwill\b|definitely/);
+  });
+
+  it('regression (gym /membership): an inline script crash, located by the stack frame the collector appends, is confirmed', () => {
+    const s = cleanSite();
+    pageAt(s, '/menu').views.desktop!.pageErrors = [`TypeError: Cannot read properties of null (reading 'addEventListener')\n    at ${url('/menu')}:57:41`];
+    const f = only(analyze(s), 'errors.console_errors');
+    expect(f).toMatchObject({ confidence: 'confirmed', severity: 'low' });
+    expect(f.evidence[0]).toMatchObject({ kind: 'console', message: "TypeError: Cannot read properties of null (reading 'addEventListener')" });
+  });
+
+  it('errors from a third-party script, or with no known origin, stay suspected (low)', () => {
+    for (const err of ["TypeError: x is undefined\n    at https://widgets.example-chat.com/w.js:1:200", 'TypeError: x is undefined']) {
+      const s = cleanSite();
+      pageAt(s, '/menu').views.desktop!.pageErrors = [err];
+      const r = analyze(s);
+      expect(check(r, 'errors.console_errors').status).toBe('suspected');
+      expect(only(r, 'errors.console_errors')).toMatchObject({ confidence: 'suspected', severity: 'low' });
+    }
   });
 
   it('script error on a page where a menu control is dead: confirmed high', () => {

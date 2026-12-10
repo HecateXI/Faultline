@@ -32,7 +32,7 @@ const MAX_CONTROLS = 80;
 const MAX_OBSTRUCTION_TESTS = 24;
 const MAX_ELEMENT_SHOTS_PER_VIEW = 4;
 const ELEMENT_SHOT_MARGIN = 120;
-const AXE_RULES = ['image-alt', 'color-contrast', 'label', 'html-has-lang', 'document-title', 'link-name', 'button-name'];
+const AXE_RULES = ['image-alt', 'input-image-alt', 'color-contrast', 'label', 'select-name', 'html-has-lang', 'html-lang-valid', 'document-title', 'link-name', 'button-name'];
 /** Patterns strong enough to report even when the text could not be pinned to an element. */
 const STRONG_ERROR_PATTERNS = new Set(['php_error', 'php_fatal', 'sql', 'database', 'stack_trace', 'asp_error', 'uncaught', 'http_404_server']);
 
